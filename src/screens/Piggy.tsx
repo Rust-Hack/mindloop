@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONFIG } from '../config'
-import { longDate } from '../lib/dates'
+import { longDate, plural } from '../lib/dates'
 import { POS_LABEL, backOf, choiceAllowed, flagEmoji, flagsWork, frontOf, loadDeck, type Deck, type Item } from '../lib/deck'
 import {
   SET_HINT, SET_IDS, SET_SIZE, SET_TITLE, dayCounts, directionOf, doneToday, dueCards, learnedCount, makeChoice, nextDueDate, pickNew, tomorrowCount, unseenOf,
@@ -228,7 +228,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
           <li key={s}>
             <button className="set-btn" data-testid={`set-${s}`} aria-pressed={sets.includes(s)} onClick={() => toggle(s)}>
               <b>{SET_TITLE[s]}</b>
-              <span className="hint small">{SET_SIZE[s]} {s === 'words' ? 'слов' : 'стран'}: {SET_HINT[s]}</span>
+              <span className="hint small">{SET_SIZE[s]} {s === 'words' ? plural(SET_SIZE[s], 'слово', 'слова', 'слов') : plural(SET_SIZE[s], 'страна', 'страны', 'стран')}: {SET_HINT[s]}</span>
               <span className="hint small">Выучено: {learnedCount(save.cards, s)}</span>
             </button>
           </li>
