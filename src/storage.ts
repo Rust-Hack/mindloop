@@ -3,14 +3,16 @@
 // Игра должна работать и без него: тогда данные живут в памяти до закрытия страницы.
 // Ключ v1 хранит всю игру; версия схемы — поле `schema`. Поля «под будущее» (тренировка, копилка, замер)
 // уже есть и пока пустые: добавлять их позже можно без переписывания.
+import { SET_IDS, emptyPiggy, type CardState, type PiggyData, type SetId } from './lib/piggy'
 import type { Progress } from './lib/progress'
 import type { DayRecord, TaskResult } from './lib/score'
 import { emptyTraining } from './lib/training'
 import type { BlockLog, PalaceSave, ProbeRecord, SetRecord, TrainSession, TrainingData } from './lib/trainTypes'
 
 export const STORAGE_KEY = 'mindloop.v1'
-/** Схема 2 (версия 0.3): тренировка с уровнями, ходом и днями; замер. Схема 1 (0.2) читается и дополняется запасными значениями. */
-export const SCHEMA = 2
+/** Схема 3 (версия 0.5): «Копилка» — карточки по коробкам и выбранные наборы. Схема 2 (0.3): тренировка с уровнями, ходом и днями; замер.
+ *  Схема 1 (0.2) читается и дополняется запасными значениями. Старые поля при подъёме схемы не теряются. */
+export const SCHEMA = 3
 
 export interface SaveData {
   v: 1
@@ -24,15 +26,17 @@ export interface SaveData {
   seenHowTo: Record<string, boolean>
   /** Версия 0.3: уровни тренировки по заданиям (1..20), история подходов, дни, начатое занятие. */
   training: TrainingData
-  /** Версия 3: карточки «Копилки» с коробками Лейтнера. */
-  cards: unknown[]
+  /** Версия 0.5: карточки «Копилки» с коробками Лейтнера (только те, на которые отвечал). */
+  cards: CardState[]
+  /** Версия 0.5: выбранные наборы и дневные счётчики «Копилки». */
+  piggy: PiggyData
   /** Версия 0.3: результаты контрольного замера (раз в 4 недели). */
   probes: ProbeRecord[]
 }
 
 export const emptySave = (): SaveData => ({
   v: 1, schema: SCHEMA, days: {}, progress: null, soundOn: true, seenHowTo: {},
-  training: emptyTraining(), cards: [], probes: [],
+  training: emptyTraining(), cards: [], piggy: emptyPiggy(), probes: [],
 })
 
 let memory: SaveData | null = null
@@ -147,6 +151,24 @@ function parseProbe(x: unknown): ProbeRecord | null {
   return rec
 }
 
+function parseCard(x: unknown): CardState | null {
+  if (!isObj(x) || typeof x.id !== 'string' || !SET_IDS.includes(x.set as SetId) || typeof x.due !== 'string') return null
+  const box = Math.round(num(x.box))
+  if (box < 1 || box > 5) return null
+  return { id: x.id, set: x.set as SetId, box, due: x.due, seen: Math.max(0, Math.round(num(x.seen))), last: str(x.last) }
+}
+function parseCards(x: unknown): CardState[] {
+  if (!Array.isArray(x)) return []
+  const byId = new Map<string, CardState>()
+  for (const c of x.map(parseCard)) if (c) byId.set(c.id, c)
+  return [...byId.values()]
+}
+function parsePiggy(x: unknown): PiggyData {
+  if (!isObj(x)) return emptyPiggy()
+  const sets = Array.isArray(x.sets) ? SET_IDS.filter((s) => (x.sets as unknown[]).includes(s)) : []
+  return { sets, day: str(x.day), newDone: Math.max(0, Math.round(num(x.newDone))), revDone: Math.max(0, Math.round(num(x.revDone))), revOk: Math.max(0, Math.round(num(x.revOk))) }
+}
+
 function parse(raw: string | null): SaveData | null {
   if (!raw) return null
   try {
@@ -166,7 +188,8 @@ function parse(raw: string | null): SaveData | null {
       soundOn: x.soundOn !== false,
       seenHowTo: isObj(x.seenHowTo) ? Object.fromEntries(Object.entries(x.seenHowTo).map(([k, v]) => [k, v === true])) : {},
       training: parseTraining(x.training),
-      cards: Array.isArray(x.cards) ? x.cards : [],
+      cards: parseCards(x.cards),
+      piggy: parsePiggy(x.piggy),
       probes: Array.isArray(x.probes) ? x.probes.map(parseProbe).filter((p): p is ProbeRecord => !!p) : [],
     }
   } catch {

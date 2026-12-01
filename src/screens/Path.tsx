@@ -1,12 +1,15 @@
 import { useMemo } from 'react'
+import { CONFIG } from '../config'
 import { shortDate, plural } from '../lib/dates'
 import { probePoints, trainStats } from '../lib/pathStats'
 import { PROBE_NOTE, PROBE_PLAN, headline, lines } from '../lib/probe'
 import { TASKS, dayShare, streakInfo } from '../lib/score'
 import { seriesPoints, type Pick } from '../lib/series'
 import { POOL, TITLE } from '../lib/tasks'
+import { SET_SIZE, boxCounts, learnedCount } from '../lib/piggy'
 import { getSave, today } from '../state'
 import { Chart } from '../ui/Chart'
+import { learnedLine } from './cards-text'
 
 const SERIES: { title: string; pick: Pick }[] = [
   ...TASKS.map((t) => ({ title: t.title, pick: ((d) => d.tasks[t.id]) as Pick })),
@@ -65,6 +68,30 @@ export function Path({ onBack }: { onBack: () => void }) {
               )
             })}
             {days.length < 3 && <p className="hint">Сыграно мало дней, график пока ничего не говорит. Посмотрим через неделю.</p>}
+          </>
+        )}
+      </section>
+
+      <section className="path-block" data-testid="path-piggy" aria-labelledby="piggy-path-title">
+        <h2 id="piggy-path-title">Копилка</h2>
+        {save.cards.length === 0 ? (
+          <p className="hint">Карточек пока нет. Открой «Копилку» на главном экране и выбери набор.</p>
+        ) : (
+          <>
+            <p className="lead small" data-testid="path-learned">{learnedLine(learnedCount(save.cards, 'words'), learnedCount(save.cards, 'countries'))}</p>
+            <div className="chart-card">
+              <h3>Где лежат карточки</h3>
+              <ul className="bars" data-testid="path-boxes">
+                {boxCounts(save.cards).map((n, k) => (
+                  <li key={k}>
+                    <span>{CONFIG.piggy.intervals[k]} дн.</span>
+                    <span className="bar" aria-hidden="true"><i style={{ width: `${Math.round((n / Math.max(1, save.cards.length)) * 100)}%` }} /></span>
+                    <b>{n}</b>
+                  </li>
+                ))}
+              </ul>
+              <p className="hint small">Коробка — через сколько дней карточка вернётся. Из слов открыто {save.cards.filter((c) => c.set === 'words').length} из {SET_SIZE.words}, из стран {save.cards.filter((c) => c.set === 'countries').length} из {SET_SIZE.countries}. «Выучено» — карточка в последней коробке: её вспомнили после перерыва в две недели. Это про карточки в игре, не про жизнь.</p>
+            </div>
           </>
         )}
       </section>

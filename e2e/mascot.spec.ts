@@ -13,19 +13,19 @@ test('герой в шапке; на итоге дня wink при хороше�
   const box = await hero.boundingBox()
   expect(box!.width).toBeGreaterThanOrEqual(40)
   expect(box!.width).toBeLessThanOrEqual(56)
-  expect(await loaded(page, 'mascot-hero')).toBe(true)
+  await expect.poll(() => loaded(page, 'mascot-hero')).toBe(true)
 
   await page.evaluate(() => window.mindloop!.loadDemo(true)) // 16 из 20 = 80%
   await expect(page.getByTestId('summary')).toBeVisible()
   await expect(page.getByTestId('summary').getByTestId('mascot-wink')).toBeVisible()
   await expect(page.getByTestId('mascot-oops')).toHaveCount(0)
-  expect(await loaded(page, 'mascot-wink')).toBe(true)
+  await expect.poll(() => loaded(page, 'mascot-wink')).toBe(true)
 
   // 59% — слабый (ниже порога 60%), ровно 60% — ещё хороший
   const day = (correct: number) => ({ '2026-12-13': { date: '2026-12-13', memorized: true, yesterday: null, tasks: { find: { correct, total: 100 } } } })
   await page.evaluate((d) => window.mindloop!.inject({ days: d }), day(59))
   await expect(page.getByTestId('summary').getByTestId('mascot-oops')).toBeVisible()
-  expect(await loaded(page, 'mascot-oops')).toBe(true)
+  await expect.poll(() => loaded(page, 'mascot-oops')).toBe(true)
   await page.evaluate((d) => window.mindloop!.inject({ days: d }), day(60))
   await expect(page.getByTestId('summary').getByTestId('mascot-wink')).toBeVisible()
   expect(errors).toEqual([])

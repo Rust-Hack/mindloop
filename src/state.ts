@@ -1,6 +1,7 @@
 // Общее состояние игры: сохранение, «сегодня», тестовый режим. Читается через useSyncExternalStore.
 import { minskDateKey, pairQuestion } from './lib/daily'
 import { addDays, isDateKey } from './lib/dates'
+import { answer, doneToday, type SetId } from './lib/piggy'
 import type { Progress } from './lib/progress'
 import type { ProbeRecord, TrainingData } from './lib/trainTypes'
 import { dayShare, streakInfo, type DayRecord, type StreakInfo, type TaskResult } from './lib/score'
@@ -30,6 +31,9 @@ export const speed = TEST ? Math.min(1, Math.max(0.05, Number(q.get('speed') ?? 
 export const SHORT = TEST && q.get('short') === '1'
 export const PLAN_OVERRIDE: string[] | null = TEST && q.get('plan') ? (q.get('plan') as string).split(',') : null
 
+/** Тестовый режим: `&choice=1` — на каждом повторении в Копилке выбор из 4 вариантов (иначе он выпадает примерно раз в четыре карточки). */
+export const FORCE_CHOICE = TEST && q.get('choice') === '1'
+
 /** Пересчитать «сегодня» (после полуночи по Минску). */
 export const refresh = () => emit()
 
@@ -54,6 +58,24 @@ export function setTraining(t: TrainingData, notify = false): void {
 }
 export function addProbe(rec: ProbeRecord): void {
   save = { ...save, probes: [...save.probes, rec] }
+  writeSave(save)
+  emit()
+}
+
+/** Копилка: выбранные наборы (можно оба). */
+export function setPiggySets(sets: SetId[]): void {
+  save = { ...save, piggy: { ...save.piggy, sets } }
+  writeSave(save)
+  emit()
+}
+/** Копилка: записывает ответ по карточке сразу (вышел — ничего не потеряно) и считает дневные лимиты. */
+export function answerPiggy(id: string, set: SetId, ok: boolean): void {
+  const date = today()
+  const prev = save.cards.find((c) => c.id === id)
+  const next = answer(prev, id, set, ok, date)
+  const cards = prev ? save.cards.map((c) => (c.id === id ? next : c)) : [...save.cards, next]
+  const d = doneToday(save.piggy, date)
+  save = { ...save, cards, piggy: { ...save.piggy, day: date, newDone: d.newDone + (prev ? 0 : 1), revDone: d.revDone + (prev ? 1 : 0), revOk: d.revOk + (prev && ok ? 1 : 0) } }
   writeSave(save)
   emit()
 }

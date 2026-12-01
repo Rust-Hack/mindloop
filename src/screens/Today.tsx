@@ -8,10 +8,11 @@ import { getProgress, getSave, getStreak, patch, TEST, today, yesterdayRecord } 
 import { setSoundEnabled } from '../sound'
 import { Glyph } from '../ui/Glyph'
 import { WeekDots } from '../ui/WeekDots'
+import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
 import { TrainCard } from './TrainCard'
 
-export type Route = 'today' | 'challenge' | 'path' | 'about' | 'training' | 'probe'
+export type Route = 'today' | 'challenge' | 'path' | 'about' | 'training' | 'probe' | 'piggy'
 
 /** Миниатюры заданий на плитках: по ним сразу видно, что это за задание. */
 const TILES = [
@@ -80,7 +81,7 @@ export function Today({ go }: { go: (r: Route, date?: string) => void }) {
         </>
       )}
 
-      <TrainCard go={go} rerender={() => patch({})} />
+      <TrainCard go={go} rerender={() => patch({})} piggy={<PiggyCard go={go} />} />
 
       <nav className="links">
         <button className="btn secondary" onClick={() => go('path')}>Мой путь</button>
