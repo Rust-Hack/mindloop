@@ -1,0 +1,53 @@
+import { useEffect, useMemo, useState } from 'react'
+import { genNext } from '../../lib/next'
+import { glyphName } from '../../lib/glyphs'
+import { speed, TEST } from '../../state'
+import { feedback } from '../../ui/feedback'
+import { Glyph } from '../../ui/Glyph'
+import type { TaskProps } from './props'
+
+/** «Что дальше»: ряд чисел или фигур с пропуском в конце; выбери, что идёт следом. Без времени на ответ. */
+export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone }: TaskProps) {
+  const set = useMemo(() => genNext(seed, level, rounds), [seed, level, rounds])
+  const [i, setI] = useState(startAt)
+  const [picked, setPicked] = useState<string | null>(null)
+  const it = set.items[i]
+
+  useEffect(() => {
+    if (picked === null) return
+    const t = setTimeout(() => {
+      if (i + 1 >= set.items.length) onDone()
+      else { setI(i + 1); setPicked(null) }
+    }, 900 * Math.max(speed, 0.25))
+    return () => clearTimeout(t)
+  }, [picked, i, set.items.length, onDone])
+
+  if (!it) return null
+  const choose = (o: string) => {
+    if (picked !== null) return
+    const ok = o === it.answer
+    feedback(ok)
+    onAnswer(ok)
+    setPicked(o)
+  }
+  const show = (v: string, size: number) => (it.kind === 'num' ? v : <Glyph id={v} size={size} />)
+  return (
+    <div className="task center" data-testid="next" data-answer={TEST && picked === null ? it.answer : undefined}>
+      <p className="prompt">{i + 1} из {set.items.length}. Что дальше?</p>
+      <ol className="seq" aria-label="Ряд">
+        {it.shown.map((v, k) => <li key={k} className={it.kind === 'num' ? 'seq-num' : 'seq-glyph'} aria-label={it.kind === 'glyph' ? glyphName(v) : undefined}>{show(v, 36)}</li>)}
+        <li className="seq-gap" aria-label="Пропуск">?</li>
+      </ol>
+      <div className={it.kind === 'num' ? 'opts2' : 'opts2 glyphs'}>
+        {it.options.map((o) => {
+          const cls = picked === null ? '' : o === it.answer ? 'good' : o === picked ? 'bad' : ''
+          return (
+            <button key={o} className={`opt ${it.kind === 'glyph' ? 'glyph-opt' : ''} ${cls}`} data-option={o} disabled={picked !== null} onClick={() => choose(o)} aria-label={it.kind === 'glyph' ? glyphName(o) : undefined}>
+              {show(o, 44)}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,156 @@
+// Набор дня без сервера: одна и та же дата даёт один и тот же набор у всех игроков.
+// День считается по Минску (UTC+3 круглый год), а не по часам телефона.
+// Параметры заданий — по таблице «Параметры по уровню» из описания; вызов дня идёт на фиксированном уровне CONFIG.level.
+import { CONFIG } from '../config'
+import { levelForDate } from './difficulty'
+import { ALL_GLYPHS } from './glyphs'
+import { WORDS } from './words'
+
+const MINSK_OFFSET_MS = 3 * 60 * 60 * 1000
+
+/** Дата по Минску в виде ГГГГ-ММ-ДД. */
+export function minskDateKey(now: Date = new Date()): string {
+  return new Date(now.getTime() + MINSK_OFFSET_MS).toISOString().slice(0, 10)
+}
+
+/** Строка в 32-битное число (FNV-1a). */
+export function hashString(s: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i)
+    h = Math.imul(h, 0x01000193)
+  }
+  return h >>> 0
+}
+
+/** Детерминированный генератор случайных чисел (mulberry32): числа от 0 до 1. */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Зерно: дата ГГГГММДД + название набора. */
+export const rngFor = (date: string, salt: string) => mulberry32(hashString(`mindloop:${salt}:${date.replace(/-/g, '')}`))
+
+type Rng = () => number
+const int = (r: Rng, n: number) => Math.floor(r() * n)
+
+export function shuffle<T>(arr: readonly T[], r: Rng): T[] {
+  const a = [...arr]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = int(r, i + 1)
+    ;[a[i], a[j]] = [a[j] as T, a[i] as T]
+  }
+  return a
+}
+
+/** Значение параметра на уровне L по трём опорным точкам (уровни 1, 10, 20), линейно между ними. */
+export function atLevel(v1: number, v10: number, v20: number, L: number): number {
+  return L <= 10 ? v1 + ((v10 - v1) * (L - 1)) / 9 : v10 + ((v20 - v10) * (L - 10)) / 10
+}
+
+// ---------- «Найди на месте» ----------
+export interface FindRound {
+  /** Значки по клеткам: индекс клетки → значок или null. */
+  cells: (string | null)[]
+  /** Какой значок спрашиваем и в какой клетке он стоял. */
+  ask: string
+  answer: number
+}
+export interface FindSet { grid: number; showMs: number; rounds: FindRound[] }
+
+export function genFind(date: string, L: number = levelForDate(date), n: number = CONFIG.rounds.find): FindSet {
+  const r = rngFor(date, 'find')
+  const count = Math.round(atLevel(3, 6, 10, L))
+  const grid = Math.round(atLevel(3, 4, 5, L))
+  const showMs = Math.round(atLevel(4000, 2500, 1500, L))
+  const rounds: FindRound[] = []
+  for (let k = 0; k < n; k++) {
+    const glyphs = shuffle(ALL_GLYPHS, r).slice(0, count)
+    const spots = shuffle(Array.from({ length: grid * grid }, (_, i) => i), r).slice(0, count)
+    const cells: (string | null)[] = Array(grid * grid).fill(null)
+    glyphs.forEach((g, i) => (cells[spots[i] as number] = g))
+    const q = int(r, count)
+    rounds.push({ cells, ask: glyphs[q] as string, answer: spots[q] as number })
+  }
+  return { grid, showMs, rounds }
+}
+
+// ---------- «Где мигнуло» ----------
+export interface BlinkRound { dir: number; distractors: number[] }
+export interface BlinkSet { dirs: number; flashMs: number; rounds: BlinkRound[] }
+
+export function genBlink(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.blink): BlinkSet {
+  const r = rngFor(date, 'blink')
+  const dirs = Math.round(atLevel(3, 8, 8, L))
+  const flashMs = Math.round(atLevel(500, 150, 50, L))
+  const nd = Math.min(dirs - 1, Math.round(atLevel(0, 4, 8, L)))
+  const rounds: BlinkRound[] = []
+  for (let k = 0; k < rn; k++) {
+    const dir = int(r, dirs)
+    const others = shuffle(Array.from({ length: dirs }, (_, i) => i).filter((i) => i !== dir), r)
+    rounds.push({ dir, distractors: others.slice(0, nd) })
+  }
+  return { dirs, flashMs, rounds }
+}
+
+// ---------- «Счёт на лету» ----------
+export interface CountProblem {
+  terms: number[]
+  /** Действия между числами: ops[i] стоит перед terms[i + 1]. */
+  ops: ('+' | '−')[]
+  options: number[]
+  answer: number
+}
+export interface CountSet { seconds: number; problems: CountProblem[] }
+
+export function genCount(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.count): CountSet {
+  const r = rngFor(date, 'count')
+  const n = Math.round(atLevel(2, 3, 4, L))
+  const max = Math.round(atLevel(20, 50, 100, L))
+  const seconds = Math.round(atLevel(8, 5, 4, L))
+  // С уровня 6 неверные варианты стоят рядом с верным (±1…3), ниже — ещё и далёкие (±10).
+  const nearSteps = L >= 6 ? [1, -1, 2, -2, 3, -3] : [1, -1, 2, -2, 10, -10]
+  const problems: CountProblem[] = []
+  for (let k = 0; k < rn; k++) {
+    const terms = [2 + int(r, max - 1)]
+    const ops: ('+' | '−')[] = []
+    let acc = terms[0] as number
+    for (let i = 1; i < n; i++) {
+      const minus = r() < 0.5 && acc > 2
+      const b = minus ? 2 + int(r, Math.min(max, acc) - 1) : 2 + int(r, max - 1)
+      ops.push(minus ? '−' : '+')
+      terms.push(b)
+      acc = minus ? acc - b : acc + b
+    }
+    const opts = new Set<number>([acc])
+    for (const d of shuffle(nearSteps, r)) if (opts.size < 4 && acc + d >= 0) opts.add(acc + d)
+    problems.push({ terms, ops, answer: acc, options: shuffle([...opts], r) })
+  }
+  return { seconds, problems }
+}
+
+// ---------- «Вчерашнее» ----------
+export interface Pair { word: string; glyph: string }
+
+/** Пары дня выводятся только из даты: «вчерашние» пары берём от вчерашней даты, хранить их не нужно. */
+export function pairsFor(date: string): Pair[] {
+  const r = rngFor(date, 'pairs')
+  const words = shuffle(WORDS, r).slice(0, CONFIG.pairs)
+  const glyphs = shuffle(ALL_GLYPHS, r).slice(0, CONFIG.pairs)
+  return words.map((word, i) => ({ word, glyph: glyphs[i] as string }))
+}
+
+/** Вопрос по паре с номером i: слово и 6 значков на выбор. */
+export function pairQuestion(date: string, i: number): { word: string; options: string[]; answer: string } {
+  const pair = pairsFor(date)[i] as Pair
+  const r = rngFor(date, `pairq${i}`)
+  const others = shuffle(ALL_GLYPHS.filter((g) => g !== pair.glyph), r).slice(0, CONFIG.options - 1)
+  return { word: pair.word, options: shuffle([pair.glyph, ...others], r), answer: pair.glyph }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Mindloop",
+  "short_name": "Mindloop",
+  "description": "Вызов дня для памяти и внимания: три задания, около 4 минут.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ef6a50",
+  "theme_color": "#ef6a50",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

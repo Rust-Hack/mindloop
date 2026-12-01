@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { genBlink, genCount, genFind, hashString, minskDateKey, mulberry32, pairQuestion, pairsFor } from './daily'
+import { CONFIG } from '../config'
+import { levelForDate } from './difficulty'
+
+describe('набор дня', () => {
+  it('день считается по Минску (UTC+3)', () => {
+    expect(minskDateKey(new Date('2026-12-01T20:59:59Z'))).toBe('2026-12-01')
+    expect(minskDateKey(new Date('2026-12-01T21:00:00Z'))).toBe('2026-12-02')
+    expect(minskDateKey(new Date('2026-12-31T21:30:00Z'))).toBe('2027-01-01')
+  })
+
+  it('генератор повторяется и даёт числа от 0 до 1', () => {
+    const a = mulberry32(42), b = mulberry32(42)
+    const xs = Array.from({ length: 50 }, a)
+    expect(xs).toEqual(Array.from({ length: 50 }, b))
+    expect(xs.every((x) => x >= 0 && x < 1)).toBe(true)
+    expect(new Set(xs).size).toBe(50)
+  })
+
+  it('хэш даты стабилен', () => {
+    expect(hashString('2026-12-01')).toBe(hashString('2026-12-01'))
+    expect(hashString('2026-12-01')).not.toBe(hashString('2026-12-02'))
+  })
+
+  it('набор одной даты одинаков у всех, разных дат — разный', () => {
+    const a = '2026-12-01', b = '2026-12-02'
+    expect(genFind(a)).toEqual(genFind(a))
+    expect(genBlink(a)).toEqual(genBlink(a))
+    expect(genCount(a)).toEqual(genCount(a))
+    expect(pairsFor(a)).toEqual(pairsFor(a))
+    expect(genFind(a)).not.toEqual(genFind(b))
+    expect(genBlink(a)).not.toEqual(genBlink(b))
+    expect(genCount(a)).not.toEqual(genCount(b))
+    expect(pairsFor(a)).not.toEqual(pairsFor(b))
+  })
+
+  it('«Найди на месте»: значки в клетках, ответ — клетка со спрошенным значком', () => {
+    const s = genFind('2026-12-01')
+    expect(s.rounds).toHaveLength(CONFIG.rounds.find)
+    for (const r of s.rounds) {
+      expect(r.cells).toHaveLength(s.grid * s.grid)
+      expect(r.cells[r.answer]).toBe(r.ask)
+      expect(r.cells.filter((c) => c === r.ask)).toHaveLength(1)
+    }
+  })
+
+  it('«Где мигнуло»: направления и отвлекающие не совпадают с целью', () => {
+    const s = genBlink('2026-12-01')
+    expect(s.dirs).toBe(6) // вторник, уровень 7
+    for (const r of s.rounds) {
+      expect(r.dir).toBeLessThan(s.dirs)
+      expect(r.distractors).not.toContain(r.dir)
+    }
+  })
+
+  it('«Счёт на лету»: верный ответ среди четырёх разных вариантов', () => {
+    for (const p of genCount('2026-12-01').problems) {
+      expect(p.options).toContain(p.answer)
+      expect(new Set(p.options).size).toBe(p.options.length)
+      expect(p.terms.slice(1).reduce((acc, t, i) => (p.ops[i] === '+' ? acc + t : acc - t), p.terms[0] as number)).toBe(p.answer)
+      expect(p.answer).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  it('«Вчерашнее»: пары — из даты, значки разные, в вопросе 6 вариантов и верный среди них', () => {
+    const pairs = pairsFor('2026-12-01')
+    expect(pairs).toHaveLength(CONFIG.pairs)
+    expect(new Set(pairs.map((p) => p.glyph)).size).toBe(CONFIG.pairs)
+    expect(new Set(pairs.map((p) => p.word)).size).toBe(CONFIG.pairs)
+    pairs.forEach((p, i) => {
+      const q = pairQuestion('2026-12-01', i)
+      expect(q.word).toBe(p.word)
+      expect(q.answer).toBe(p.glyph)
+      expect(q.options).toHaveLength(CONFIG.options)
+      expect(new Set(q.options).size).toBe(CONFIG.options)
+      expect(q.options).toContain(p.glyph)
+    })
+  })
+
+  it('вопросы «завтра» идут по парам «сегодняшней» даты, а не завтрашней', () => {
+    expect(pairQuestion('2026-12-01', 0).word).toBe(pairsFor('2026-12-01')[0]?.word)
+    expect(pairQuestion('2026-12-02', 0).word).not.toBe(pairsFor('2026-12-01')[0]?.word)
+  })
+})
+
+describe('сложность по дням недели', () => {
+  // 2026-11-30 — понедельник … 2026-12-06 — воскресенье
+  const week = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06']
+
+  it('понедельник легче всего, воскресенье труднее всего, уровень не падает в течение недели', () => {
+    const lv = week.map(levelForDate)
+    expect(lv).toEqual([6, 7, 8, 9, 10, 12, 14])
+    expect(Math.min(...lv)).toBe(lv[0])
+    expect(Math.max(...lv)).toBe(lv[6])
+  })
+
+  it('чем труднее день, тем короче показ и вспышка и больше значков, мест и чисел', () => {
+    const f = week.map((d) => genFind(d)), b = week.map((d) => genBlink(d)), c = week.map((d) => genCount(d))
+    const count = (d: ReturnType<typeof genFind>) => d.rounds[0]?.cells.filter(Boolean).length ?? 0
+    expect(f[6]!.showMs).toBeLessThan(f[0]!.showMs)
+    expect(count(f[6]!)).toBeGreaterThan(count(f[0]!))
+    expect(b[6]!.flashMs).toBeLessThan(b[0]!.flashMs)
+    expect(b[6]!.dirs).toBeGreaterThan(b[0]!.dirs)
+    expect(b[6]!.rounds[0]!.distractors.length).toBeGreaterThan(b[0]!.rounds[0]!.distractors.length)
+    const maxTerm = (s: ReturnType<typeof genCount>) => Math.max(...s.problems.flatMap((p) => p.terms))
+    expect(maxTerm(c[6]!)).toBeGreaterThan(maxTerm(c[0]!))
+  })
+
+  it('«Счёт на лету»: два действия в будни, варианты ответа рядом с верным', () => {
+    for (const d of week.slice(0, 5)) {
+      for (const p of genCount(d).problems) {
+        expect(p.ops).toHaveLength(2)
+        expect(p.options.every((o) => Math.abs(o - p.answer) <= 3)).toBe(true)
+      }
+    }
+  })
+
+  it('день недели считается по дате (Минск), одинаково у всех', () => {
+    expect(genFind('2026-12-02')).toEqual(genFind('2026-12-02'))
+    expect(levelForDate('2026-12-02')).toBe(levelForDate('2026-12-09'))
+  })
+})
