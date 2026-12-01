@@ -5,7 +5,7 @@ export const CONFIG = {
   /** Ссылка, которая уходит в чат вместе с квадратами. Поменять, когда появится бот. */
   link: 'https://rust-hack.github.io/mindloop/',
   /** Ссылка на мини-приложение в Telegram вида https://t.me/<бот>/<приложение> (или https://t.me/<бот>?startapp). Пока пусто: в чат уходит ссылка на сайт. */
-  tgAppLink: '',
+  tgAppLink: 'https://t.me/mindloop_brain_bot?startapp',
   /** Квадрат: зелёный от 85% верных, жёлтый от 60%, иначе красный. */
   green: 0.85,
   yellow: 0.6,
