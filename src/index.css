@@ -92,9 +92,6 @@ p { margin: 0; }
 .top-text { min-width: 0; }
 .streak { font-size: 17px; font-weight: 600; }
 .streak.warn { color: var(--text); background: var(--card); padding: 10px 12px; border-radius: 12px; font-weight: 500; }
-.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.badge { display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 12px; padding: 10px 12px; min-height: 48px; font-size: 16px; }
-.badge.off { opacity: 0.75; }
 .sq { font-size: 22px; line-height: 1; }
 .links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
 .today .btn { max-width: none; }
@@ -186,11 +183,7 @@ p { margin: 0; }
 .find-cell { box-shadow: inset 0 0 0 1px rgba(127, 140, 170, 0.35); }
 
 .result-card { background: var(--card); border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
-.sq-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-.sqcard { background: var(--bg); border-radius: 14px; padding: 8px 6px; display: flex; flex-direction: column; align-items: center; gap: 0; }
 .sq-big { font-size: 44px; line-height: 1.1; }
-.sq-title { font-size: 16px; font-weight: 600; }
-.sq-count { font-size: 16px; color: var(--hint); }
 .vs { font-size: 20px; }
 .warm { font-size: 16px; }
 .warm:empty { display: none; }
@@ -210,13 +203,8 @@ p { margin: 0; }
   .today { gap: 6px; padding-top: 10px; padding-bottom: 10px; }
 }
 
-.sq-text { display: flex; flex-direction: column; }
 .status:empty { display: none; }
 @media (max-height: 680px) {
-  .sqcard { flex-direction: row; justify-content: flex-start; gap: 8px; text-align: left; padding: 4px 8px; }
-  .sq-text { min-width: 0; }
-  .sq-title { font-size: 16px; line-height: 1.2; }
-  .sq-count { line-height: 1.2; }
   .hero .hint { display: none; }
   .hero { gap: 0; }
   .week .dot { width: 20px; height: 20px; }
@@ -321,11 +309,6 @@ p { margin: 0; }
 
 .sq-row { display: flex; gap: 10px; justify-content: center; margin: 0; }
 .result-card.compact { gap: 4px; padding: 8px 12px; }
-.more-details { width: 100%; text-align: left; }
-.more-details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); }
-.more-details .sqcard { flex-direction: row; justify-content: flex-start; gap: 8px; text-align: left; padding: 4px 8px; }
-.more-details .sq-big { font-size: 28px; }
-.sqcard .sq-text { min-width: 0; }
 .path-block h3.sub { font-size: 18px; margin: 4px 0 8px; }
 .task > .task { width: 100%; }
 
@@ -378,3 +361,124 @@ p { margin: 0; }
 .train-more:has(.extra.open) { background: var(--card); padding: 12px; }
 .pbuttons .btn.outlined { border: 2px solid var(--hint); background: transparent; }
 @media (max-height: 680px) { .today .duo { order: 5; } .today .train-more { order: 5; } }
+
+/* Друзья (версия 0.6) */
+.consent { align-items: center; text-align: center; justify-content: center; }
+.consent .btn, .friends .btn { max-width: none; }
+.consent-hero { margin: 0 auto; }
+.friends-card .btn { max-width: none; min-height: 48px; }
+.friends-card .when { margin: 0; }
+.friends-sum { margin: 0; font-size: 20px; font-weight: 600; }
+.friends-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; background: var(--card); border-radius: 16px; padding: 12px; }
+.friends-empty p { margin: 0; }
+.frows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.frow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2px 10px; background: var(--card); border-radius: 12px; padding: 8px 12px; min-height: 48px; }
+.frow.me { box-shadow: inset 0 0 0 2px var(--accent); }
+.frow.idle { opacity: 0.85; }
+.fname { font-weight: 600; overflow-wrap: anywhere; }
+.fsq { font-size: 22px; letter-spacing: 2px; }
+.fpct { font-weight: 700; min-width: 3.2em; text-align: right; }
+.fstreak { grid-column: 1 / -1; min-height: 0; margin-top: -4px; }
+.fwait { grid-column: 2 / -1; min-height: 0; text-align: right; }
+.friends-me { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+.friends-me p { margin: 0; }
+.name-edit { display: flex; flex-direction: column; gap: 6px; }
+.name-edit input { font: inherit; font-size: 18px; min-height: 48px; border-radius: 12px; border: 2px solid var(--hint); background: var(--bg); color: var(--text); padding: 0 12px; }
+.duo2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.link.danger { color: var(--coral); text-align: left; min-height: 44px; }
+
+/* Пауза: открыто окно «Выйти?» или игру свернули. Условие спрятано, полоска времени стоит. */
+.play[data-paused] .task, .play[data-paused] .stage { visibility: hidden; }
+.play[data-paused] .timer.run::after { animation-play-state: paused; }
+.load-failed { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; }
+.load-failed p { margin: 0; }
+.explain { width: 100%; max-width: 360px; background: var(--card); border-left: 4px solid var(--coral); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.explain p { margin: 0; font-size: 16px; }
+.old-attempt { display: flex; flex-direction: column; gap: 4px; }
+.old-attempt p { margin: 0; }
+.link-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.facts-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; text-align: left; max-width: 360px; }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; max-width: 360px; text-align: left; background: var(--card); border-radius: 12px; padding: 10px 12px; }
+.check input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
+.friends-chat p { margin: 0; }
+.fdrop { grid-column: 1 / -1; justify-self: end; }
+
+/* «Капсула на завтра» */
+.capsule-card { background: var(--card); border-left: 5px solid var(--coral); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.capsule-card h2 { font-size: 20px; }
+.capsule-card .btn.secondary { background: var(--bg); }
+.scene { max-width: 360px; font-size: 18px; min-height: 54px; }
+.link-row.center { justify-content: center; }
+.forecast { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.forecast .opt { width: 60px; min-height: 60px; }
+.build-preview { min-height: 104px; display: flex; align-items: center; justify-content: center; }
+.build-row { display: grid; gap: 6px; width: 100%; max-width: 360px; }
+.build-row.shapes { grid-template-columns: repeat(6, 1fr); }
+.build-row.colors { grid-template-columns: repeat(5, 1fr); }
+.build-row .opt { min-height: 52px; padding: 0; }
+.build-row .opt[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--accent); background: var(--bg); }
+.task .btn:disabled { opacity: 0.5; cursor: default; }
+.capsule-verdict { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.capsule-verdict .scene { min-height: 0; }
+.capsule-rows { width: 100%; }
+.capsule-rows li { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
+.capsule-rows li span { margin-left: auto; color: var(--hint); }
+.tomorrow { font-weight: 600; }
+@media (max-height: 680px) {
+  .capsule-card { padding: 8px 10px; gap: 4px; }
+  .capsule-card h2 { font-size: 18px; }
+  .capsule-card .play-btn { min-height: 52px; }
+  .build-preview { min-height: 98px; }
+  .pair-card { padding: 14px 32px; gap: 8px; }
+}
+
+/* Подбор уровня */
+.fit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fit-row { width: 100%; min-height: 48px; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 44px 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--card); color: var(--text); font: inherit; font-size: 16px; position: relative; }
+button.fit-row { cursor: pointer; }
+.fit-row span { color: var(--hint); }
+.fit-row[aria-pressed='true'] { border-color: var(--accent); }
+.fit-row[aria-pressed='true']::after { content: '✓'; position: absolute; top: 9px; right: 14px; font-size: 18px; font-weight: 700; color: var(--accent); }
+.fit-row:disabled { cursor: default; opacity: 0.7; }
+.fit-why, [data-testid='fit-result'] .fit-row span { flex-basis: 100%; }
+[data-testid='fit-result'] .fit-row { align-items: flex-start; }
+.fit-skip { align-self: center; }
+.bar-pause { margin-left: auto; padding: 0; }
+.set-btn.slim { min-height: 48px; justify-content: center; font-size: 16px; }
+.block-intro .set-btn.slim { min-height: 48px; }
+.block-intro .btn:disabled { opacity: 0.5; cursor: default; }
+.notice p { margin: 0; }
+
+/* Главная кнопка длинного списка всегда под пальцем */
+.stick { position: sticky; bottom: 0; padding: 8px 0; background: var(--bg); }
+.stick .btn { width: 100%; }
+.plan-rows.roomy { display: grid; gap: 8px; }
+
+/* «Итоги теста» */
+.msg-line { display: block; margin-bottom: 6px; }
+.msg-line:last-child { margin-bottom: 0; }
+.pilot-head { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 6px; background: var(--card); border-radius: 14px; font-size: 17px; }
+.ask { border: 0; margin: 0; padding: 0; min-width: 0; }
+.ask legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.ask-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-opts button { min-height: 44px; padding: 6px 14px; border-radius: 22px; border: 2px solid var(--hint); background: var(--bg); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
+.ask-opts button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.more-link { align-self: flex-start; }
+.sets-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.sets-now .link { padding: 0; }
+
+/* Разбор ошибки, выбор занятия, «Мой путь» */
+.explain b { font-size: 18px; }
+.plan-rows, .stage-rows { list-style: none; margin: 0; padding: 0; }
+.plan-rows li, .stage-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+.plan-rows li { min-height: 44px; }
+.stage-rows li { padding: 4px 0; }
+.block-intro .set-btn { min-height: 84px; }
+.summary .btn.secondary { background: var(--bg); }
+.try-grid { max-width: 264px; }
+.try-ask { min-height: 48px; display: flex; align-items: center; gap: 10px; font-size: 18px; }
+.review .btn, .path .btn { max-width: none; }
+.pbuttons.two { grid-template-columns: 1fr 1fr; }
+.duo .tile .btn { line-height: 1.2; }
+/* Семь фигур в одну строку на узком телефоне */
+@media (max-width: 380px) { .seq { gap: 4px; } .seq .seq-glyph, .seq .seq-gap { padding: 0 2px; } }

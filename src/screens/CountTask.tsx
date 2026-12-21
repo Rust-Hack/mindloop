@@ -1,28 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
-import { genCount } from '../lib/daily'
+import { useMemo, useState } from 'react'
+import { genCount, type CountProblem } from '../lib/daily'
 import { speed } from '../state'
 import { feedback } from '../ui/feedback'
+import { useCountdown } from '../ui/pause'
 
-export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, quiet }: { quiet?: boolean; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
+export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMiss, quiet }: { quiet?: boolean; /** Неверный ответ или время вышло (picked = null): пример можно разобрать. */ onMiss?: (p: CountProblem, picked: number | null) => void; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
   const set = useMemo(() => genCount(date, level, rounds), [date, level, rounds])
   const [round, setRound] = useState(startAt)
   const [picked, setPicked] = useState<number | null | undefined>(undefined) // undefined — ещё не ответил, null — время вышло
   const p = set.problems[round]
 
-  useEffect(() => {
-    if (picked !== undefined) return
-    const t = setTimeout(() => { feedback(false); onAnswer(false); setPicked(null) }, set.seconds * 1000)
-    return () => clearTimeout(t)
-  }, [picked, round, set.seconds, onAnswer])
-
-  useEffect(() => {
-    if (picked === undefined) return
-    const t = setTimeout(() => {
-      if (round + 1 >= set.problems.length) onDone()
-      else { setRound(round + 1); setPicked(undefined) }
-    }, 700 * Math.max(speed, 0.2))
-    return () => clearTimeout(t)
-  }, [picked, round, set.problems.length, onDone])
+  useCountdown(picked === undefined, set.seconds * 1000, round, () => { feedback(false); onAnswer(false); if (p) onMiss?.(p, null); setPicked(null) })
+  useCountdown(picked !== undefined, 700 * Math.max(speed, 0.2), round, () => {
+    if (round + 1 >= set.problems.length) onDone()
+    else { setRound(round + 1); setPicked(undefined) }
+  })
 
   if (!p) return null
   const choose = (v: number) => {
@@ -30,6 +22,7 @@ export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, quie
     const ok = v === p.answer
     feedback(ok)
     onAnswer(ok)
+    if (!ok) onMiss?.(p, v)
     setPicked(v)
   }
 

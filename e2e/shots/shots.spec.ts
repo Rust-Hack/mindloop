@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { test } from '@playwright/test'
-import { open, playDay, quiz } from '../helpers.ts'
+import { open, playDay } from '../helpers.ts'
 
 const DIR = 'screenshots'
 mkdirSync(DIR, { recursive: true })
@@ -30,7 +30,24 @@ for (const run of RUNS) {
     await page.evaluate(() => window.mindloop!.setDate('2026-12-02'))
     await shot('today-waits')
     if (run.full) {
-      await playDay(page, '2026-12-02', { yesterdayDate: '2026-12-01', yesterdayRight: true, step: async (n) => { if (n === 'yesterday-quiz') await shot('yesterday-quiz') } })
+      await page.getByRole('button', { name: 'Открыть капсулу' }).click()
+      await shot('capsule-word')
+      await page.getByRole('button', { name: 'Собрать значок' }).click()
+      await page.locator('[data-shape="star"]').click()
+      await page.locator('[data-color="red"]').click()
+      await shot('capsule-build')
+      await page.getByRole('button', { name: 'Проверить' }).click()
+      await shot('capsule-verdict')
+      await page.getByTestId('capsule-verdict').getByRole('button').click()
+      await page.getByRole('button', { name: 'Показать варианты' }).click()
+      await shot('capsule-options')
+      for (let k = 0; k < 2; k++) {
+        await page.getByRole('button', { name: 'Не помню' }).click()
+        await page.getByTestId('capsule-verdict').getByRole('button').click()
+      }
+      await shot('capsule-result')
+      await page.getByRole('button', { name: 'К вызову дня' }).click()
+      await playDay(page, '2026-12-02', { seen: true, started: true })
       await shot('summary-day2')
       await page.getByRole('button', { name: 'Как это работает' }).click()
       await shot('about')
@@ -43,4 +60,3 @@ for (const run of RUNS) {
     await ctx.close()
   })
 }
-void quiz

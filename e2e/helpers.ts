@@ -52,13 +52,10 @@ export async function exitAndResume(page: Page, answered: number) {
   await page.getByRole('button', { name: 'Продолжить' }).click()
 }
 
-export async function playDay(page: Page, date: string, opts: { yesterdayDate?: string; yesterdayRight?: boolean; step?: Step; wrongRounds?: number[]; exitAfterFind?: number; midnightAfterFind?: { at: number; next: string }; noSummary?: boolean } = {}) {
+export async function playDay(page: Page, _date: string, opts: { /** «Как играть» уже видел. */ seen?: boolean; /** Вызов уже открыт. */ started?: boolean; forecast?: number | null; step?: Step; wrongRounds?: number[]; exitAfterFind?: number; midnightAfterFind?: { at: number; next: string }; noSummary?: boolean } = {}) {
   const step = opts.step
-  const first = !opts.yesterdayDate // в первый день у каждого задания есть «Как играть»
-  await page.getByRole('button', { name: 'Играть' }).click()
-  if (opts.yesterdayDate) {
-    await quiz(page, opts.yesterdayDate, [0, 1, 2, 3, 4], opts.yesterdayRight ?? true, step, 'yesterday-quiz')
-  }
+  const first = !opts.seen // в первый день у каждого задания есть «Как играть»
+  if (!opts.started) await page.getByRole('button', { name: 'Играть' }).click()
   // Найди на месте
   await howto(page, first, step, 'find')
   for (let k = 0; k < 6; k++) {
@@ -78,12 +75,16 @@ export async function playDay(page: Page, date: string, opts: { yesterdayDate?: 
     if (k === 1) await step?.('find-feedback')
     await expect(grid).toHaveCount(0)
   }
-  // Показ пар
-  await howto(page, first, step, 'pairs')
-  for (let k = 0; k < 5; k++) {
-    if (k === 0) await step?.('pairs-show')
-    await page.getByRole('button', { name: 'Дальше' }).click({ timeout: 5000 }).catch(() => {})
-  }
+  // Капсула на завтра: пары листаем сами, потом прогноз
+  await howto(page, first, step, 'capsule')
+  const pairs = page.getByTestId('capsule-show')
+  await expect(pairs).toBeVisible()
+  await step?.('capsule-show')
+  for (const name of ['Дальше', 'Дальше', 'Запомнил']) await pairs.getByRole('button', { name, exact: true }).click()
+  await expect(page.getByTestId('capsule-forecast')).toBeVisible()
+  await step?.('capsule-forecast')
+  if (opts.forecast === undefined || opts.forecast === null) await page.getByRole('button', { name: 'Без прогноза' }).click()
+  else await page.locator(`[data-forecast="${opts.forecast}"]`).click()
   // Где мигнуло (Phaser)
   await howto(page, first, step, 'blink')
   for (let k = 0; k < 8; k++) {
@@ -107,7 +108,25 @@ export async function playDay(page: Page, date: string, opts: { yesterdayDate?: 
     await expect(page.locator('.opts2 button:disabled').first()).toBeVisible()
     if (k < 5) await expect(expr).not.toHaveText(`${shown} = ?`)
   }
-  // Проверка первой пары
-  await quiz(page, date, [0], true, step, 'recall')
-  if (!opts.noSummary) await expect(page.getByTestId('summary')).toBeVisible()
+  if (!opts.noSummary) await expect(page.getByTestId('summary')).toBeVisible() // после вызова всегда итог, а не вопрос про друзей
+}
+
+/** Экран укладывается в ширину, текст от 16 px, кнопки от 44 px; то же по ширине — с шрифтом на треть крупнее. */
+export async function checkScreen(page: Page) {
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(await wide()).toBeLessThanOrEqual(0)
+  const bad = await page.evaluate(() => {
+    const text = [...document.querySelectorAll('main *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => `мелко: ${e.textContent}`)
+    const low = [...document.querySelectorAll('main button')].filter((b) => b.getClientRects().length > 0 && b.getBoundingClientRect().height < 43.5).map((b) => `низкая кнопка: ${b.textContent}`)
+    return [...text, ...low]
+  })
+  expect(bad).toEqual([])
+  // крупный системный шрифт: на треть больше, потом возвращаем как было
+  await page.evaluate(() => {
+    const all = [...document.querySelectorAll<HTMLElement>('main, main *')]
+    const sizes = all.map((e) => parseFloat(getComputedStyle(e).fontSize))
+    all.forEach((e, i) => { e.dataset.fs = e.style.fontSize; e.style.fontSize = `${(sizes[i] as number) * 1.3}px` })
+  })
+  expect(await wide()).toBeLessThanOrEqual(0)
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('main, main *').forEach((e) => { e.style.fontSize = e.dataset.fs ?? ''; delete e.dataset.fs }))
 }

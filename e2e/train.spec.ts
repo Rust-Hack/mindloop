@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { exitAndResume as _unused, open, watchErrors } from './helpers.ts'
-import { ROUNDS, answerSet, session, startBlock, withProbe } from './trainhelpers.ts'
+import { ROUNDS, answerSet, beginTraining, session, startBlock, withProbe } from './trainhelpers.ts'
 
 void _unused
 
 const MON = '2026-12-07' // понедельник
 const TUE = '2026-12-08'
 
-const startTraining = async (page: Page) => { await page.getByTestId('train-start').click(); await expect(page.getByTestId('block-intro')).toBeVisible() }
+const startTraining = (page: Page) => beginTraining(page)
 const exitFromPlay = async (page: Page) => {
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
@@ -78,7 +78,7 @@ test('перезагрузка страницы посреди трениров�
   await page.evaluate(() => { window.localStorage.clear() })
   await page.reload()
   await withProbe(page)
-  await page.getByTestId('train-start').click()
+  await beginTraining(page)
   await startBlock(page)
   await answerSet(page, 'find', 4, [1])
   await page.reload()
@@ -105,7 +105,7 @@ test('лесенка видна игроку: «Уровень N», строка
   await startBlock(page)
   await expect(page.getByTestId('level-chip')).toHaveText('Уровень 4')
   await answerSet(page, 'shift', 20, true)
-  await expect(page.getByTestId('block-intro')).toContainText('0 из 20 — уровень 3 ↓, так учиться быстрее')
+  await expect(page.getByTestId('block-intro')).toContainText('0 из 20 — уровень 3 ↓, следующий подход легче')
   await startBlock(page)
   await answerSet(page, 'next', 10, [0, 1]) // 8 из 10
   await expect(page.getByTestId('block-intro')).toContainText('8 из 10 — держим уровень 4')
@@ -176,7 +176,7 @@ test('выход посреди тренировки: «Продолжить» �
   await expect(page.getByTestId('block-intro')).toBeVisible()
   expect((await session(page))).toMatchObject({ block: 1, set: 0, done: 0 })
   // выход на паузе между блоками: продолжить — со 2-го блока
-  await page.getByRole('button', { name: 'Закончить на сегодня' }).click()
+  await page.getByRole('button', { name: 'Продолжить позже' }).click()
   await expect(page.getByTestId('train-start')).toHaveText('Продолжить тренировку · блок 2 из 4')
   await page.getByTestId('train-start').click()
   await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 4')
@@ -221,7 +221,11 @@ test('тренировка не ломает вызов дня: он играе�
   await startTraining(page)
   await startBlock(page)
   await answerSet(page, 'find', 10)
-  await page.getByRole('button', { name: 'Закончить на сегодня' }).click()
+  await page.getByRole('button', { name: 'Завершить занятие' }).click()
+  await expect(page.getByTestId('train-verdict')).toHaveText('Готово 1 из 4')
+  await page.getByRole('button', { name: 'Готово' }).click()
+  await expect(page.getByTestId('train-start')).toHaveText('Начать тренировку')
+  expect((await page.evaluate(() => window.mindloop!.save())).training.done).toEqual([]) // часть занятия — не полная тренировка
   // уровень тренировки поднялся, а уровень вызова дня остался по дню недели
   expect((await page.evaluate(() => window.mindloop!.save())).training.levels.find).toBe(5)
   await expect(page.getByTestId('level')).toHaveText('Сегодня: вторник, легко')

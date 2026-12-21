@@ -1,6 +1,6 @@
 // Контрольный замер: три задания, которых нет в тренировках. Условия всегда одни и те же, подстройки нет.
 // Меняются только наборы (значки и числа) и порядок, тип заданий тот же. Чистая логика: проверяется Vitest.
-import { COLORS, SHAPES } from './glyphs'
+import { COLORS, SHAPES, glyphName } from './glyphs'
 import { rngFor, shuffle } from './daily'
 import type { BackResult, ProbeId, ProbeRecord, RuleResult, StopResult } from './trainTypes'
 
@@ -17,6 +17,12 @@ export const STOP_COUNT = 70
 export const STOP_SHOW_MS = 900
 export const STOP_GAP_MS = 600
 export const STOP_GO_SHARE = 0.7
+
+/** Подпись к паре: «Зелёная звезда — жми, красный ромб — нет». Берётся из самой пары, а не пишется отдельно. */
+export function stopPrompt(p: { go: string; stop: string }): string {
+  const go = glyphName(p.go)
+  return `${go.charAt(0).toUpperCase()}${go.slice(1)} — жми, ${glyphName(p.stop)} — нет`
+}
 
 export interface StopSet { pair: { go: string; stop: string }; seq: boolean[] }
 /** true — «зелёный, жми». Три одинаковых подряд бывает, четыре — нет. */
@@ -114,26 +120,32 @@ export function backStep(s: BackState, ok: boolean): BackState {
 export const backResult = (s: BackState): BackResult => ({ span: s.best, tries: s.tries })
 
 // ---------- Сравнение с прошлым замером ----------
-export type Change = 'up' | 'same' | 'down'
+/** `mixed` — скорость и точность разошлись: быстрее, но с ошибками (или наоборот). */
+export type Change = 'up' | 'same' | 'down' | 'mixed'
 export interface ProbeLine { task: ProbeId; prev: number; cur: number; change: Change; text: string }
 
 const primary = (p: ProbeRecord, t: ProbeId): number | undefined => (t === 'stop' ? p.stop?.acc : t === 'rulefind' ? p.rulefind?.acc : p.back?.span)
 
-export function changeFor(task: ProbeId, prev: ProbeRecord, cur: ProbeRecord): Change {
-  const a = primary(prev, task)
-  const b = primary(cur, task)
-  if (a === undefined || b === undefined) return 'same'
-  if (task === 'back') return b >= a + 1 ? 'up' : b <= a - 1 ? 'down' : 'same'
-  if (task === 'stop' && prev.stop && cur.stop) {
-    const faster = cur.stop.rt > 0 && prev.stop.rt > 0 && cur.stop.rt <= prev.stop.rt * 0.95
-    return b >= a + 3 || (faster && b >= a - 2) ? 'up' : b <= a - 3 && !faster ? 'down' : 'same'
-  }
-  if (task === 'rulefind' && prev.rulefind && cur.rulefind) {
-    const faster = cur.rulefind.secs > 0 && prev.rulefind.secs > 0 && cur.rulefind.secs <= prev.rulefind.secs * 0.9
-    return b >= a + 5 || (faster && b >= a - 5) ? 'up' : b <= a - 5 && !faster ? 'down' : 'same'
-  }
-  return 'same'
+type Dir = 'up' | 'same' | 'down'
+const dir = (delta: number, step: number): Dir => (delta >= step ? 'up' : delta <= -step ? 'down' : 'same')
+/** Быстрее — лучше: время стало меньше хотя бы на долю `part`. */
+const speedDir = (prev: number, cur: number, part: number): Dir => (prev <= 0 || cur <= 0 ? 'same' : cur <= prev * (1 - part) ? 'up' : cur >= prev * (1 + part) ? 'down' : 'same')
+const both = (acc: Dir, fast: Dir): Change => (acc === fast || fast === 'same' ? acc : acc === 'same' ? fast : 'mixed')
+
+/** Точность и скорость задания по отдельности; у «Чисел назад» скорости нет. */
+function partsFor(task: ProbeId, prev: ProbeRecord, cur: ProbeRecord): { acc: Dir; fast: Dir } | null {
+  if (task === 'back') return prev.back && cur.back ? { acc: dir(cur.back.span - prev.back.span, 1), fast: 'same' } : null
+  if (task === 'stop') return prev.stop && cur.stop ? { acc: dir(cur.stop.acc - prev.stop.acc, 3), fast: speedDir(prev.stop.rt, cur.stop.rt, 0.05) } : null
+  return prev.rulefind && cur.rulefind ? { acc: dir(cur.rulefind.acc - prev.rulefind.acc, 5), fast: speedDir(prev.rulefind.secs, cur.rulefind.secs, 0.1) } : null
 }
+
+export function changeFor(task: ProbeId, prev: ProbeRecord, cur: ProbeRecord): Change {
+  const p = partsFor(task, prev, cur)
+  return p ? both(p.acc, p.fast) : 'same'
+}
+
+const ACC: Record<Dir, string> = { up: 'точность выше', same: 'точность та же', down: 'точность ниже' }
+const FAST: Record<Dir, string> = { up: 'быстрее', same: 'скорость та же', down: 'медленнее' }
 
 export const primaryOf = primary
 export function lines(prev: ProbeRecord, cur: ProbeRecord): ProbeLine[] {
@@ -142,15 +154,27 @@ export function lines(prev: ProbeRecord, cur: ProbeRecord): ProbeLine[] {
     const b = primary(cur, task)
     if (a === undefined || b === undefined) return []
     const change = changeFor(task, prev, cur)
-    const text = change === 'up' ? 'выше, чем в прошлый раз' : change === 'down' ? 'ниже, чем в прошлый раз' : 'без изменений'
+    const p = partsFor(task, prev, cur)
+    const text = change === 'same' || !p ? 'без изменений'
+      : task === 'back' ? (change === 'up' ? 'ряд длиннее, чем в прошлый раз' : 'ряд короче, чем в прошлый раз')
+      : `${ACC[p.acc]}, ${FAST[p.fast]}`
     return [{ task, prev: a, cur: b, change, text }]
   })
 }
 
-/** Итоговая строка: если ничего не выросло — честно «Пока без изменений». */
+const COUNT = ['', 'один', 'два', 'три']
+/** Итог сравнения: сколько показателей выше, ниже, без изменений и где скорость разошлась с точностью. Ничего не прячем. */
 export function headline(ls: ProbeLine[]): string {
   if (ls.length === 0) return 'Это первая точка. С ней будем сравнивать через 4 недели.'
-  return ls.some((l) => l.change === 'up') ? 'Кое-что выросло' : 'Пока без изменений'
+  const n = (c: Change) => ls.filter((l) => l.change === c).length
+  if (n('same') === ls.length) return 'Пока без изменений'
+  if (n('up') === ls.length) return ls.length === 1 ? 'Показатель выше' : 'Все показатели выше'
+  if (n('down') === ls.length) return ls.length === 1 ? 'Показатель ниже' : 'Все показатели ниже'
+  const parts = ([['up', 'выше'], ['down', 'ниже'], ['same', 'без изменений'], ['mixed', '— скорость и точность разошлись']] as const)
+    .filter(([c]) => n(c) > 0)
+    .map(([c, t], i) => `${COUNT[n(c)] ?? n(c)}${i === 0 ? (n(c) === 1 ? ' показатель' : ' показателя') : ''} ${t}`)
+  const line = parts.join(', ')
+  return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
 export const PROBE_NOTE = 'Контрольный замер: задания, которых нет в тренировках. Это не диагноз и не лечение.'

@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CELLS, genOrder } from '../../lib/order'
 import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
+import { useCountdown } from '../../ui/pause'
 import type { TaskProps } from './props'
 
 type Phase = 'show' | 'input' | 'result'
@@ -11,35 +12,23 @@ export function OrderTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
   const set = useMemo(() => genOrder(seed, level, rounds), [seed, level, rounds])
   const [i, setI] = useState(startAt)
   const [phase, setPhase] = useState<Phase>('show')
-  const [lit, setLit] = useState(-1)
+  const [step, setStep] = useState(0) // шаг показа: 0 — пауза перед началом, 1, 3, 5… — горит клетка, 2, 4… — пауза между ними
   const [taps, setTaps] = useState<number[]>([])
   const [ok, setOk] = useState(true)
   const answered = useRef(false)
   const r = set.rounds[i]
   const pace = Math.max(speed, 0.25)
 
-  useEffect(() => {
-    if (phase !== 'show' || !r) return
-    let k = -1
-    const timers: ReturnType<typeof setTimeout>[] = []
-    const step = () => {
-      k++
-      if (k >= r.seq.length) { setLit(-1); setPhase('input'); return }
-      setLit(r.seq[k] as number)
-      timers.push(setTimeout(() => { setLit(-1); timers.push(setTimeout(step, 250 * pace)) }, set.showMs * pace))
-    }
-    timers.push(setTimeout(step, 600 * pace))
-    return () => timers.forEach(clearTimeout)
-  }, [phase, i, r, set.showMs, pace])
+  const lit = phase === 'show' && step % 2 === 1 ? (r?.seq[(step - 1) / 2] ?? -1) : -1
 
-  useEffect(() => {
-    if (phase !== 'result') return
-    const t = setTimeout(() => {
-      if (i + 1 >= set.rounds.length) onDone()
-      else { setI(i + 1); setTaps([]); setOk(true); answered.current = false; setPhase('show') }
-    }, 1000 * pace)
-    return () => clearTimeout(t)
-  }, [phase, i, set.rounds.length, onDone, pace])
+  useCountdown(phase === 'show' && !!r, (step === 0 ? 600 : step % 2 === 1 ? set.showMs : 250) * pace, `${i}:${step}`, () => {
+    if (step >= (r?.seq.length ?? 0) * 2) setPhase('input')
+    else setStep(step + 1)
+  })
+  useCountdown(phase === 'result', 1000 * pace, i, () => {
+    if (i + 1 >= set.rounds.length) onDone()
+    else { setI(i + 1); setTaps([]); setOk(true); setStep(0); answered.current = false; setPhase('show') }
+  })
 
   if (!r) return null
   const tap = (c: number) => {

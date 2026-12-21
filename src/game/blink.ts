@@ -13,6 +13,9 @@ export interface BlinkHooks {
   testTarget?(p: { x: number; y: number } | null): void
   /** Во сколько раз быстрее паузы между попытками (1 — обычно; в тестовом режиме меньше). */
   pace?: number
+  /** Подбор уровня: принимаем только касание не дальше стольких точек от кружка; мимо — `onMissTap`, ответ ещё ждём. */
+  tapRadius?: number
+  onMissTap?(): void
 }
 
 type Phase = 'intro' | 'ready' | 'flash' | 'answer' | 'feedback'
@@ -24,6 +27,12 @@ class BlinkScene extends Phaser.Scene {
   private phase: Phase = 'intro'
   private round = 0
   private picked = -1
+
+  /** Пауза (окно «Выйти?», свернули игру) и нужно ли после неё показать попытку заново. */
+  private held = false
+  private replay = false
+  /** Нажали мимо кружков (только с `tapRadius`): подсказываем, куда нажимать. */
+  private missed = false
 
   private set: BlinkSet
   private hooks: BlinkHooks
@@ -42,7 +51,25 @@ class BlinkScene extends Phaser.Scene {
     this.round = this.hooks.startRound ?? 0
     this.scale.on('resize', () => this.render())
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.tap(p.x, p.y))
-    this.startRound()
+    if (this.held) { this.replay = true; this.render() } else this.startRound()
+  }
+
+  /** Пауза. Если место вспышки ещё не спросили, после паузы попытка показывается заново: недосмотренная вспышка — не ошибка. */
+  setHeld(on: boolean): void {
+    if (on === this.held) return
+    this.held = on
+    if (!this.gfx) return // сцена ещё не создана: create() посмотрит на held
+    if (on) {
+      if (this.phase === 'intro' || this.phase === 'ready' || this.phase === 'flash') {
+        this.time.removeAllEvents()
+        this.replay = true
+        this.phase = 'intro'
+        this.render()
+      } else this.time.paused = true
+    } else {
+      this.time.paused = false
+      if (this.replay) { this.replay = false; this.startRound() }
+    }
   }
 
   private pos(k: number): { x: number; y: number } {
@@ -54,6 +81,7 @@ class BlinkScene extends Phaser.Scene {
   private startRound(): void {
     this.phase = 'intro'
     this.picked = -1
+    this.missed = false
     this.render()
     const pace = this.hooks.pace ?? 1
     this.time.delayedCall(700 * pace, () => {
@@ -71,7 +99,7 @@ class BlinkScene extends Phaser.Scene {
   }
 
   private tap(x: number, y: number): void {
-    if (this.phase !== 'answer') return
+    if (this.phase !== 'answer' || this.held) return
     let best = 0
     let bd = Infinity
     for (let k = 0; k < this.set.dirs; k++) {
@@ -81,6 +109,7 @@ class BlinkScene extends Phaser.Scene {
     }
     const r = this.set.rounds[this.round]
     if (!r) return
+    if (this.hooks.tapRadius && bd > this.hooks.tapRadius ** 2) { this.missed = true; this.hooks.onMissTap?.(); this.render(); return }
     const ok = best === r.dir
     this.picked = best
     this.phase = 'feedback'
@@ -102,7 +131,7 @@ class BlinkScene extends Phaser.Scene {
     this.count.setText(`${Math.min(this.round + 1, this.set.rounds.length)} из ${this.set.rounds.length}`)
     if (this.phase === 'ready') g.lineStyle(3, 0x7cc4ff, 1).strokeCircle(w / 2, h / 2, 14)
     g.fillStyle(this.phase === 'ready' ? 0x7cc4ff : 0xffffff, 0.9).fillCircle(w / 2, h / 2, 6)
-    const msg = this.phase === 'intro' ? 'Смотри на точку в центре' : this.phase === 'answer' ? 'Где мигнуло? Нажми на место' : ''
+    const msg = this.phase === 'intro' ? 'Смотри на точку в центре' : this.phase === 'answer' ? (this.missed ? 'Нажми на кружок у края' : 'Где мигнуло? Нажми на место') : ''
     this.label.setText(msg).setPosition(w / 2, h / 2 - 64).setWordWrapWidth(Math.max(120, w - 140))
     if (this.phase === 'flash') {
       for (const d of r.distractors) {
@@ -131,16 +160,17 @@ class BlinkScene extends Phaser.Scene {
   }
 }
 
-export interface RunningGame { destroy(): void }
+export interface RunningGame { destroy(): void; hold(on: boolean): void }
 
 export function startBlink(parent: HTMLElement, set: BlinkSet, hooks: BlinkHooks): RunningGame {
+  const scene = new BlinkScene(set, hooks)
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
     backgroundColor: '#1f2a44',
     scale: { mode: Phaser.Scale.RESIZE, width: parent.clientWidth || 360, height: parent.clientHeight || 420 },
     audio: { noAudio: true }, // звуки играет само приложение (src/sound.ts)
-    scene: new BlinkScene(set, hooks),
+    scene,
   })
-  return { destroy: () => game.destroy(true) }
+  return { destroy: () => game.destroy(true), hold: (on) => scene.setHeld(on) }
 }

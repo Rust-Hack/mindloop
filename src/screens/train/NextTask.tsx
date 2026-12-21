@@ -1,26 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
-import { genNext } from '../../lib/next'
+import { useMemo, useState } from 'react'
+import { explainNext, genNext, type NextItem } from '../../lib/next'
 import { glyphName } from '../../lib/glyphs'
 import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
 import { Glyph } from '../../ui/Glyph'
+import { useCountdown } from '../../ui/pause'
 import type { TaskProps } from './props'
 
-/** «Что дальше»: ряд чисел или фигур с пропуском в конце; выбери, что идёт следом. Без времени на ответ. */
-export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone }: TaskProps) {
+/** «Что дальше»: ряд чисел или фигур с пропуском в конце; выбери, что идёт следом. Без времени на ответ.
+ *  После ошибки — объяснение правила; дальше — по кнопке, чтобы его можно было дочитать. */
+export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone, onMiss }: TaskProps & { onMiss?: (it: NextItem, picked: string) => void }) {
   const set = useMemo(() => genNext(seed, level, rounds), [seed, level, rounds])
   const [i, setI] = useState(startAt)
   const [picked, setPicked] = useState<string | null>(null)
   const it = set.items[i]
 
-  useEffect(() => {
-    if (picked === null) return
-    const t = setTimeout(() => {
-      if (i + 1 >= set.items.length) onDone()
-      else { setI(i + 1); setPicked(null) }
-    }, 900 * Math.max(speed, 0.25))
-    return () => clearTimeout(t)
-  }, [picked, i, set.items.length, onDone])
+  const next = () => {
+    if (i + 1 >= set.items.length) onDone()
+    else { setI(i + 1); setPicked(null) }
+  }
+  useCountdown(picked !== null && picked === it?.answer, 900 * Math.max(speed, 0.25), i, next)
 
   if (!it) return null
   const choose = (o: string) => {
@@ -28,6 +27,7 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone }: Tas
     const ok = o === it.answer
     feedback(ok)
     onAnswer(ok)
+    if (!ok) onMiss?.(it, o)
     setPicked(o)
   }
   const show = (v: string, size: number) => (it.kind === 'num' ? v : <Glyph id={v} size={size} />)
@@ -48,6 +48,12 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone }: Tas
           )
         })}
       </div>
+      {picked !== null && picked !== it.answer && (
+        <div className="explain" data-testid="next-explain" role="status">
+          {explainNext(it).map((l) => <p key={l}>{l}</p>)}
+          <button className="btn" onClick={next}>Понятно, дальше</button>
+        </div>
+      )}
     </div>
   )
 }

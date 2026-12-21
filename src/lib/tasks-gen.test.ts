@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { glyphName } from './glyphs'
-import { genNext, stepsFor } from './next'
+import { explainNext, genNext, stepsFor } from './next'
 import { forwardLength, genOrder, isReverse, reverseLength } from './order'
 import { PLACES, genPalace, palaceLength } from './palace'
 import { genShift, shiftInterval, shiftSeconds } from './shift'
@@ -44,10 +44,23 @@ describe('«Что дальше»', () => {
           const seq = [...it.shown, it.answer].map(Number)
           expect(seq.every((n) => n >= 0)).toBe(true)
           const d = seq.slice(1).map((v, i) => v - (seq[i] as number))
-          const period = it.rule.includes('/') ? it.rule.split('/').length : 1
+          const period = it.steps!.length
           for (let i = period; i < d.length; i++) expect(d[i]).toBe(d[i - period])
         }
       }
+    }
+  })
+  it('объяснение после ошибки — словами, а не «3/-1»', () => {
+    const num = explainNext({ kind: 'num', shown: ['4', '7', '6', '9', '8'], options: [], answer: '11', steps: [3, -1] })
+    expect(num).toEqual(['Чередуются +3 и −1.', 'После 8 шаг +3: получается 11.'])
+    expect(explainNext({ kind: 'num', shown: ['20', '16', '12', '8'], options: [], answer: '4', steps: [-4] })).toEqual(['Каждый раз −4.', 'После 8 шаг −4: получается 4.'])
+    const fig = explainNext({ kind: 'glyph', shown: ['star-red', 'circle-blue', 'star-red', 'circle-blue'], options: [], answer: 'star-red', shapes: ['star', 'circle'], colors: ['red', 'blue'] })
+    expect(fig[0]).toMatch(/^Форма по кругу: /)
+    expect(fig[1]).toMatch(/^Цвет по своему кругу: /)
+    for (let L = 1; L <= 20; L++) for (const it of genNext(`e${L}`, L, 9).items) {
+      const t = explainNext(it).join(' ')
+      expect(t).not.toMatch(/undefined|NaN|\d\/|-\d/)
+      if (it.kind === 'num') expect(t).toContain(`получается ${it.answer}.`)
     }
   })
   it('на высоких уровнях правила сложнее: шагов больше', () => {

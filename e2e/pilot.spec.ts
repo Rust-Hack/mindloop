@@ -1,0 +1,367 @@
+// «Итоги теста»: согласие, счёт по-настоящему сыгранного, сроки, сообщение, удаление. Ничего не уходит в сеть.
+import { expect, test, type Page } from '@playwright/test'
+import { WORDS_EN } from '../src/data/words-en.ts'
+import { checkScreen, open, playDay, watchErrors } from './helpers.ts'
+import { ROUNDS, answerSet, startBlock, withProbe } from './trainhelpers.ts'
+
+const D1 = '2026-12-21'
+const D2 = '2026-12-22'
+const saved = (page: Page) => page.evaluate(() => window.mindloop!.save())
+const pilot = async (page: Page) => (await saved(page)).pilot!
+const inject = (page: Page, p: Record<string, unknown>) => page.evaluate((x) => window.mindloop!.inject(x as never), p)
+const seenHowTo = { find: true, blink: true, count: true, shift: true, next: true, order: true, palace: true, capsule: true }
+const training = (over: Record<string, unknown> = {}) => ({ levels: {}, acc: {}, trials: {}, fitNo: {}, blocks: [], days: [1, 3, 6], done: [], short: [], lastPlan: [], session: null, probe: null, ...over })
+const setDay = (page: Page, d: string, t = '12:00') => page.evaluate(([x, y]) => { window.mindloop!.setClock(y as string); window.mindloop!.setDate(x as string) }, [d, t])
+
+/** Сразу после согласия и удаления экран полсекунды не принимает касаний: это защита от двойного нажатия. */
+const human = (page: Page) => page.waitForTimeout(500)
+
+async function toPilot(page: Page) {
+  await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('pilot-open').click()
+}
+async function agree(page: Page) {
+  await toPilot(page)
+  await page.getByRole('button', { name: 'Начать 14 дней' }).click()
+  await expect(page.getByTestId('pilot-on')).toBeVisible()
+  await human(page)
+}
+async function home(page: Page) {
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
+}
+
+test('без согласия ничего не считается; «Не сейчас» ничего не меняет; старое в тест не попадает', async ({ page }) => {
+  await open(page, D1)
+  await inject(page, {
+    seenHowTo, progress: { v: 2, date: D1, hadYesterday: false, n: 2, done: 3, correct: 3, tasks: { find: { correct: 5, total: 6 } }, yesterday: null },
+    capsule: { id: 'c1', day: '2026-12-20', madeOn: '2026-12-20', madeAt: Date.parse('2026-12-20T10:00:00+03:00'), pairs: [{ word: 'маяк', glyph: 'star-blue' }], forecast: null, answers: [], hintNow: false },
+  })
+  await toPilot(page)
+  await expect(page.getByTestId('pilot-off')).toContainText('Ничего не отправим автоматически')
+  await page.getByRole('button', { name: 'Что именно считаем' }).click()
+  await expect(page.getByTestId('pilot-what')).toContainText('Итог хранится ещё 7 дней')
+  await page.getByRole('button', { name: 'Не сейчас' }).click()
+  expect((await saved(page)).pilot).toBeNull()
+  await page.getByTestId('pilot-open').click()
+  await page.getByRole('button', { name: 'Начать 14 дней' }).dblclick()
+  await expect(page.getByTestId('pilot-term')).toHaveText('День 1 из 14 · до 3 января включительно')
+  await expect(page.getByTestId('pilot-head')).toContainText('Пока нет игровых ответов')
+  await human(page)
+  await home(page)
+  // вчерашняя капсула и начатый до согласия вызов — не события теста
+  await page.getByRole('button', { name: 'Открыть капсулу' }).click()
+  await page.getByRole('button', { name: 'Не помню' }).click()
+  const p = await pilot(page)
+  expect(p.calls).toEqual({ started: 0, answered: 0, done: 0 })
+  expect(p.caps).toMatchObject({ made: 0, due: 0, opened: 0, done: 0 })
+  expect(p.days[0]).toBe(1) // но день игровой: ответ был
+})
+
+test('первый вызов целиком, назавтра капсула: числа, три строки, вопросы и текст сообщения', async ({ page, context }) => {
+  test.setTimeout(60_000)
+  const errors = watchErrors(page)
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await open(page, D1)
+  await agree(page)
+  await page.getByRole('button', { name: 'К игре' }).click()
+  // начал и вышел до ответа, потом продолжил: это один вызов
+  await page.getByRole('button', { name: 'Играть' }).click()
+  await page.getByTestId('howto').getByRole('button', { name: 'Понятно' }).click()
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+  expect((await pilot(page)).calls).toEqual({ started: 1, answered: 0, done: 0 })
+  expect((await pilot(page)).stop).toBe('start')
+  await inject(page, { seenHowTo })
+  await page.getByRole('button', { name: 'Продолжить' }).click()
+  await playDay(page, D1, { seen: true, started: true })
+  let p = await pilot(page)
+  expect(p.calls).toEqual({ started: 1, answered: 1, done: 1 })
+  expect(p.stop).toBe('done')
+  expect(p.caps.made).toBe(1)
+  await setDay(page, D2, '19:00')
+  await page.getByRole('button', { name: 'Открыть капсулу' }).click()
+  for (let k = 0; k < 3; k++) {
+    await page.getByRole('button', { name: 'Не помню' }).click()
+    if (k < 2) await page.getByTestId('capsule-verdict').getByRole('button').click()
+  }
+  // вышел, не открыв «Итог»: завершение уже засчитано, второй раз не прибавится
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await page.getByRole('button', { name: 'Продолжить капсулу' }).click()
+  await page.getByRole('button', { name: 'На главный экран' }).click()
+  p = await pilot(page)
+  expect(p.caps).toMatchObject({ made: 1, due: 1, opened: 1, nextDay: 1, done: 1, missed: 3 })
+  expect(p.week).toEqual([2])
+  expect(p.days.slice(0, 3)).toEqual([1, 1, 0])
+
+  const words = (await saved(page)).capsules.flatMap((c) => c.words as string[])
+  const calls: string[] = []
+  page.on('request', (r) => calls.push(r.url()))
+  await toPilot(page)
+  await expect(page.getByTestId('pilot-head')).toHaveText('Играл 2 дня из 2Первый вызов прошёл до концаПервую капсулу открыл и завершил на следующий день')
+  await page.getByRole('button', { name: /Как идут две недели/ }).click()
+  await expect(page.getByTestId('pilot-capsules')).toContainText('На следующий день открыл 1 из 1 доступной')
+  await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
+  await expect(page.getByTestId('pilot-ask').locator('legend')).toHaveText(['К первой капсуле ты вернулся сам?', 'Что хотелось повторить?', 'С одним и тем же другом вы оба проходили вызов одного дня?']) // про подбор не спрашиваем: его не было
+  await page.getByRole('button', { name: 'Сам', exact: true }).click()
+  await page.getByRole('button', { name: 'Капсулу', exact: true }).click()
+  await page.getByRole('button', { name: 'Посмотреть текст' }).click()
+  const text = (await page.getByTestId('pilot-message').textContent()) as string
+  expect(text).toContain('Mindloop 1.1 · Промежуточный итог · идёт день 2 из 14')
+  expect(text).toContain('Первая капсула · открыл и закончил на следующий день, сам')
+  expect(text).toContain('Хотелось повторить · капсулу')
+  for (const w of words) expect(text).not.toContain(w)
+  await page.getByRole('button', { name: 'Скопировать итог' }).click()
+  await expect(page.getByTestId('pilot-text')).toContainText('Скопировано. Открой личный чат с автором игры')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text)
+  await page.getByRole('button', { name: 'Закрыть' }).click()
+  // ответы жили только в черновике
+  await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
+  await expect(page.locator('.ask-opts button[aria-pressed="true"]')).toHaveCount(0)
+  expect(JSON.stringify((await saved(page)).pilot)).not.toMatch(/сам|капсулу/)
+  expect(calls).toEqual([]) // ни одного запроса
+  expect(errors).toEqual([])
+})
+
+test('старт подбора — один на задание: пропуск на правиле считается, «Повторить отдельно» второй раз не считается', async ({ page }) => {
+  await open(page, D1, '&fit=6')
+  await withProbe(page)
+  await inject(page, { training: training({ levels: { count: 6, next: 6 } }), seenHowTo })
+  await agree(page)
+  await home(page)
+  await page.getByTestId('train-start').click()
+  const pair = async () => {
+    await page.getByTestId('fit-open').click()
+    await page.locator('[data-task="count"]').click()
+    await page.locator('[data-task="next"]').click()
+    await page.getByRole('button', { name: 'Начать подбор' }).click()
+    await answerSet(page, 'count', 8)
+  }
+  await pair()
+  await page.getByTestId('fit-ready').getByRole('button', { name: 'Пропустить' }).click()
+  await expect(page.getByTestId('fit-result')).toBeVisible()
+  expect((await pilot(page)).fit).toMatchObject({ started: 2, done: 1 })
+  await page.getByRole('button', { name: 'Оставить как было' }).click()
+  await pair()
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  await page.getByRole('button', { name: 'Повторить отдельно' }).click({ timeout: 12_000 })
+  await expect(page.getByTestId('fit-play')).toBeVisible()
+  expect((await pilot(page)).fit).toMatchObject({ started: 4, done: 2 })
+})
+
+test('подбор и тренировки: два задания, одно пропущено; две короткие за день, одна — раньше; просмотр графиков не игра', async ({ page }) => {
+  test.setTimeout(60_000)
+  await open(page, D1, '&short=1&plan=count,find')
+  await withProbe(page)
+  await inject(page, { training: training({ levels: { count: 6, find: 6 } }), seenHowTo })
+  await agree(page)
+  await home(page)
+  await page.getByTestId('train-start').click()
+  await page.getByTestId('fit-open').click()
+  await page.locator('[data-task="count"]').click()
+  await page.locator('[data-task="find"]').click()
+  await page.getByRole('button', { name: 'Начать подбор' }).click()
+  await answerSet(page, 'count', 8)
+  await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  await page.getByRole('button', { name: 'Пропустить задание' }).click()
+  let p = await pilot(page)
+  expect(p.fit).toMatchObject({ started: 2, done: 1, taken: 0 })
+  expect(p.days[0]).toBe(0) // подбор — ещё не игра
+  await page.getByRole('button', { name: 'Попробовать в тренировке' }).click()
+  await startBlock(page)
+  await answerSet(page, 'count', 10, [1])
+  await expect(page.getByTestId('ladder-note')).toHaveText('Счёт на лету: 9 из 10 на уровне 15. Оставляем 15')
+  p = await pilot(page)
+  expect(p.fit).toMatchObject({ taken: 1, dropped: 0, low: 0, mid: 1, high: 0, all: 0 })
+  expect(p.short).toEqual({ started: 1, done: 0, early: 0 })
+  await page.getByRole('button', { name: 'Завершить занятие' }).click()
+  await page.getByRole('button', { name: 'Готово' }).click()
+  // вторая короткая за тот же день
+  await page.getByTestId('train-start').click()
+  await page.getByTestId('format-short').click()
+  for (const id of ['count', 'find']) { await startBlock(page); await answerSet(page, id, ROUNDS[id] as number, [0]) }
+  await page.getByRole('button', { name: 'Готово' }).click()
+  p = await pilot(page)
+  expect(p.short).toEqual({ started: 2, done: 1, early: 1 })
+  expect(p.days.reduce((a, b) => a + b, 0)).toBe(1)
+  await setDay(page, D2)
+  await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('path-more').click()
+  expect((await pilot(page)).days[1]).toBe(0)
+})
+
+test('Копилка: 40 с, три минуты в фоне и ещё 20 с — минута игры и два занятия, а не одно', async ({ page }) => {
+  await page.clock.install({ time: new Date(`${D1}T12:00:00+03:00`) })
+  await open(page, D1)
+  const cards = WORDS_EN.slice(0, 5).map(([w]) => ({ id: `w:${w}`, set: 'words', box: 2, due: D1, seen: 1, last: '2026-12-18' }))
+  await inject(page, { cards, piggy: { sets: ['words'], day: '', newDone: 0, revDone: 0, revOk: 0 } })
+  await agree(page)
+  await home(page)
+  const see = (state: 'hidden' | 'visible') => page.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, state)
+  await page.getByTestId('piggy-open').click()
+  await page.getByTestId('piggy-start').click()
+  await expect(page.getByTestId('piggy-card')).toBeVisible()
+  await page.clock.fastForward(40_000)
+  await see('hidden')
+  await page.clock.fastForward(180_000)
+  await see('visible')
+  await page.clock.fastForward(20_000)
+  await see('hidden')
+  const p = await pilot(page)
+  expect(p.piggy.secs).toBeGreaterThanOrEqual(60)
+  expect(p.piggy.secs).toBeLessThan(64)
+  expect(p.piggy.runs).toBe(2)
+})
+
+test('Копилка: остаток сверх лимита — наибольший за день; занятия и время', async ({ page }) => {
+  await open(page, D1)
+  const cards = WORDS_EN.slice(0, 35).map(([w]) => ({ id: `w:${w}`, set: 'words', box: 2, due: D1, seen: 1, last: '2026-12-18' }))
+  await inject(page, { cards, piggy: { sets: ['words'], day: '', newDone: 0, revDone: 0, revOk: 0 } })
+  await agree(page)
+  await home(page)
+  for (let k = 0; k < 2; k++) {
+    await page.getByTestId('piggy-open').click()
+    await page.getByTestId('piggy-start').click()
+    await expect(page.getByTestId('piggy-card')).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.getByRole('button', { name: 'Выйти' }).click()
+    if (await page.getByTestId('exit-dialog').isVisible()) await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+    const back = page.getByRole('button', { name: 'Назад' })
+    if (await back.isVisible()) await back.click()
+    await expect(page.getByTestId('piggy-open')).toBeVisible()
+  }
+  const p = await pilot(page)
+  expect(p.later.filter(Boolean)).toEqual([5])
+  expect(p.piggy.runs).toBe(2)
+  expect(p.piggy.secs).toBeGreaterThan(0.5)
+  expect(p.piggy.secs).toBeLessThan(6)
+  expect(p.days[0]).toBe(0) // карточку показали, но ответа не было
+})
+
+test('сроки: 14-й день, 15-й — итог заморожен, до 21-го лежит, на 22-й его нет, а игра на месте', async ({ page }) => {
+  await open(page, D1)
+  await inject(page, { cards: [{ id: 'w:apple', set: 'words', box: 2, due: '2027-01-20', seen: 2, last: D1 }], training: training({ levels: { count: 7 } }) })
+  await agree(page)
+  await setDay(page, '2027-01-03')
+  await expect(page.getByTestId('pilot-term')).toHaveText('День 14 из 14 · до 3 января включительно')
+  await setDay(page, '2027-01-04')
+  await expect(page.getByTestId('pilot-term')).toHaveText('Тест завершён · 14 дней')
+  await expect(page.getByTestId('pilot-on')).toContainText('Итог доступен до 10 января включительно')
+  const was = await pilot(page)
+  await home(page)
+  await page.getByRole('button', { name: 'Играть' }).click()
+  await page.getByTestId('howto').getByRole('button', { name: 'Понятно' }).click()
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+  expect(await pilot(page)).toEqual(was)
+  await setDay(page, '2027-01-10')
+  expect((await saved(page)).pilot).not.toBeNull()
+  await setDay(page, '2027-01-11')
+  const s = await saved(page)
+  expect(s.pilot).toBeNull()
+  expect(s.cards).toHaveLength(1)
+  expect(s.training.levels.count).toBe(7)
+})
+
+test('часы телефона ушли назад: предупреждаем и не считаем', async ({ page }) => {
+  await open(page, D2)
+  await agree(page)
+  await setDay(page, D1)
+  await expect(page.getByTestId('pilot-on')).toContainText('Проверь дату телефона. Подсчёт пока приостановлен.')
+  await setDay(page, D2)
+  await expect(page.getByTestId('pilot-on')).not.toContainText('Проверь дату телефона')
+})
+
+test('удалить итог: метки и числа стёрты, уровни, капсула и карточки остались; можно начать заново', async ({ page }) => {
+  await open(page, D1)
+  await inject(page, { training: training({ levels: { count: 6 } }), cards: [{ id: 'w:apple', set: 'words', box: 2, due: D2, seen: 2, last: D1 }], seenHowTo })
+  await agree(page)
+  await page.getByRole('button', { name: 'К игре' }).click()
+  await page.getByRole('button', { name: 'Играть' }).click()
+  await answerSet(page, 'find', 1)
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+  expect((await saved(page)).progress).toMatchObject({ done: 1, pt: 1 })
+  await toPilot(page)
+  await page.getByRole('button', { name: 'Остановить и удалить' }).click()
+  await expect(page.getByTestId('pilot-delete')).toContainText('Уровни, капсулы и карточки останутся')
+  await page.getByRole('button', { name: 'Отмена' }).click()
+  expect((await saved(page)).pilot).not.toBeNull()
+  await page.getByRole('button', { name: 'Остановить и удалить' }).click()
+  await page.getByRole('button', { name: 'Удалить данные теста' }).click()
+  await expect(page.getByTestId('pilot-off')).toBeVisible()
+  await human(page)
+  const s = await saved(page)
+  expect(s.pilot).toBeNull()
+  expect(s.progress).toMatchObject({ done: 1 })
+  expect(s.progress).not.toHaveProperty('pt')
+  expect(s.training.levels).toEqual({ count: 6 })
+  expect(s.cards).toHaveLength(1)
+  await page.getByRole('button', { name: 'Начать 14 дней' }).click()
+  await human(page)
+  await home(page)
+  await page.getByRole('button', { name: 'Продолжить' }).click()
+  await answerSet(page, 'find', 1)
+  expect((await pilot(page)).calls).toEqual({ started: 0, answered: 0, done: 0 }) // вызов начат до нового теста
+})
+
+test('буфер недоступен: говорим прямо и даём выделить текст', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('нет')) } }))
+  await open(page, D1)
+  await agree(page)
+  await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
+  await page.getByRole('button', { name: 'Пропустить вопросы' }).click()
+  await page.getByRole('button', { name: 'Скопировать итог' }).click()
+  await expect(page.getByTestId('pilot-text')).toContainText('Выдели текст, скопируй и вставь в личный чат')
+  await page.getByRole('button', { name: 'Выделить текст' }).click()
+  expect(await page.evaluate(() => getSelection()!.toString().trim())).toBe(((await page.getByTestId('pilot-message').textContent()) as string).trim())
+})
+
+test('два окна: старое не затирает новое и просит обновить; удаление теста из другого окна переживает его', async ({ context }) => {
+  const url = `./?test=1&persist=1&date=${D1}`
+  const a = await context.newPage()
+  await a.goto(url)
+  await agree(a)
+  const b = await context.newPage()
+  await b.goto(url)
+  await toPilot(b)
+  await b.getByRole('button', { name: 'Остановить и удалить' }).click()
+  await b.getByRole('button', { name: 'Удалить данные теста' }).click()
+  await a.getByRole('button', { name: 'К игре' }).click()
+  await a.getByRole('button', { name: 'Играть' }).click()
+  await expect(a.getByTestId('conflict')).toContainText('Игра открыта ещё в одном окне')
+  expect(await b.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string).pilot)).toBeNull()
+  await a.getByRole('button', { name: 'Обновить' }).click()
+  await expect(a.getByRole('button', { name: 'Играть' })).toBeVisible()
+  expect((await saved(a)).pilot).toBeNull()
+  await a.evaluate(() => localStorage.clear())
+})
+
+test('телефон не сохраняет: тест не начинается, игра без него доступна', async ({ page }) => {
+  await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('места нет') } })
+  await page.goto(`./?test=1&persist=1&date=${D1}`)
+  await toPilot(page)
+  await page.getByRole('button', { name: 'Начать 14 дней' }).click()
+  await expect(page.getByTestId('pilot-off')).toContainText('Сейчас телефон не сохраняет итог. Можно играть без теста.')
+  await page.getByRole('button', { name: 'Играть без теста' }).click()
+  expect((await saved(page)).pilot).toBeNull()
+})
+
+for (const [w, h] of [[360, 640], [390, 844]] as const) for (const scheme of ['light', 'dark'] as const) {
+  test(`«Итоги теста» на ${w}×${h}, ${scheme === 'light' ? 'светлая' : 'тёмная'}: ничего не вылезает, текст от 16 px, крупный шрифт`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: w, height: h })
+    await open(page, D1)
+    await toPilot(page)
+    await checkScreen(page)
+    await page.getByRole('button', { name: 'Начать 14 дней' }).click()
+    await expect(page.getByRole('button', { name: 'К игре' })).toBeInViewport()
+    await human(page)
+    await page.getByRole('button', { name: /Как идут две недели/ }).click()
+    await checkScreen(page)
+    await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
+    await checkScreen(page)
+    await page.getByRole('button', { name: 'Посмотреть текст' }).click()
+    await checkScreen(page)
+  })
+}

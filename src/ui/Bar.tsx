@@ -1,24 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { hold } from './pause'
 
-/** Шапка задания: «Выйти» (с подтверждением), подпись шага и полоска шагов вызова. */
-export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.' }: { label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string }) {
-  const [ask, setAsk] = useState(false)
+/** Шапка задания: «Выйти» (с подтверждением), подпись шага и полоска шагов вызова.
+ *  Пока окно открыто, задание на паузе. `timed` — задание на время: если игру свернули, ждёт кнопки «Продолжить». */
+export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false }: { /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
+  const [open, setOpen] = useState<'exit' | 'away' | 'pause' | null>(null)
+  useEffect(() => (open ? hold() : undefined), [open])
+  useEffect(() => {
+    if (!timed) return
+    const v = () => { if (document.visibilityState === 'hidden') setOpen((o) => o ?? 'away') }
+    v()
+    document.addEventListener('visibilitychange', v)
+    return () => document.removeEventListener('visibilitychange', v)
+  }, [timed])
   return (
     <>
       <header className="bar">
-        <button className="link" onClick={() => setAsk(true)}>Выйти</button>
+        <button className="link" onClick={() => setOpen('exit')}>Выйти</button>
         <span className="bar-label">{label}</span>
+        {pause && <button className="link bar-pause" onClick={() => setOpen('pause')}>Пауза</button>}
       </header>
       <ol className="steps" aria-label={`Шаг ${current + 1} из ${steps}`}>
         {Array.from({ length: steps }, (_, i) => <li key={i} className={i < current ? 'done' : i === current ? 'now' : ''} />)}
       </ol>
-      {ask && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" data-testid="exit-dialog">
+      {open && (
+        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" data-testid={open === 'exit' ? 'exit-dialog' : 'pause-dialog'}>
           <div className="modal-card">
-            <h2 id="exit-title">Выйти из {what}?</h2>
-            <p>{note}</p>
-            <button className="btn" onClick={onExit}>Выйти</button>
-            <button className="btn secondary" onClick={() => setAsk(false)}>Остаться</button>
+            <h2 id="exit-title">{open === 'exit' ? (title ?? `Выйти из ${what}?`) : 'Пауза'}</h2>
+            <p>{open === 'exit' ? note : open === 'pause' ? 'Время стоит, условие спрятано.' : awayNote}</p>
+            {open === 'exit' ? (
+              <>
+                <button className="btn" onClick={onExit}>Выйти</button>
+                <button className="btn secondary" onClick={() => setOpen(null)}>Остаться</button>
+                {finish && <button className="link" onClick={finish.onClick}>{finish.label}</button>}
+              </>
+            ) : (
+              <>
+                <button className="btn" onClick={() => setOpen(null)}>Продолжить</button>
+                <button className="btn secondary" onClick={onExit}>Выйти</button>
+              </>
+            )}
           </div>
         </div>
       )}

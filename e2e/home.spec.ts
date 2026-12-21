@@ -7,7 +7,11 @@ test('«Сегодня» открывается без ошибок, без Phas
   page.on('request', (r) => scripts.push(r.url()))
   await page.goto('./?test=1&date=2026-12-02')
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
-  await expect(page.getByText('3 задания и «Вчерашнее», около 4 минут')).toBeVisible()
+  await expect(page.getByText('Три задания, около 4 минут')).toBeVisible()
+  // новичку — что будет, а не пустая неделя и нули
+  await expect(page.getByTestId('first-note')).toHaveText('Три задания сегодня. Завтра проверим, что ты запомнишь.')
+  await expect(page.getByTestId('streak')).toHaveCount(0)
+  await expect(page.getByTestId('capsule-card')).toHaveCount(0)
   await expect(page.getByTestId('level')).toHaveText('Сегодня: среда, средне')
   const play = page.getByRole('button', { name: 'Играть' })
   await expect(play).toBeVisible()
@@ -35,6 +39,8 @@ test('полный вызов дня без ошибок; Phaser грузитс�
   expect(Object.keys(saved.days)).toEqual(['2026-12-01'])
   expect(saved.progress).toBeNull()
   expect(saved.days['2026-12-01']?.tasks.find?.correct).toBe(6)
+  await expect(page.getByTestId('day-total')).toHaveText('20 из 20')
+  await expect(page.getByTestId('day-parts')).toHaveText('Места 6/6 · внимание 8/8 · счёт 6/6')
   // итог: ни «Играть», ни «Продолжить» — переиграть нельзя
   await expect(page.getByRole('button', { name: 'Играть' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Продолжить' })).toHaveCount(0)
@@ -81,29 +87,11 @@ test('полночь: начатый вызов доигрывается под 
   expect(Object.keys(saved.days)).toEqual(['2026-12-01'])
 })
 
-test('два дня подряд: «Вчерашнее» спрашивает именно вчерашние пары', async ({ page }) => {
-  test.setTimeout(120_000)
-  const errors = watchErrors(page)
-  await open(page, '2026-12-01')
-  await playDay(page, '2026-12-01')
-  await page.evaluate(() => window.mindloop!.setDate('2026-12-02'))
-  await expect(page.getByTestId('yesterday-note')).toContainText('Вчерашнее ждёт')
-  await expect(page.getByTestId('streak')).toHaveText('Серия: 1 день')
-  await playDay(page, '2026-12-02', { yesterdayDate: '2026-12-01', yesterdayRight: false })
-  const saved = await page.evaluate(() => window.mindloop!.save())
-  expect(saved.days['2026-12-02']?.yesterday).toEqual({ correct: 0, total: 5 })
-  await expect(page.getByTestId('streak')).toHaveText('Серия: 2 дня')
-  await page.getByRole('button', { name: 'Отправить в чат' }).click()
-  expect(await page.evaluate(() => window.mindloop!.share.last)).toContain('вчерашнее 🟥')
-  expect(errors).toEqual([])
-})
-
 test('пропуск дня: серия сбрасывается и честно пишет, сколько было', async ({ page }) => {
   await open(page, '2026-12-01')
   await page.evaluate(() => window.mindloop!.loadDemo())
   await page.evaluate(() => window.mindloop!.setDate('2026-12-20'))
   await expect(page.getByTestId('streak')).toContainText('Серия сбросилась: было 12 дней')
-  await expect(page.getByTestId('yesterday-note')).toContainText('пропали')
 })
 
 test('«Мой путь» и «Как это работает» открываются', async ({ page }) => {
@@ -111,8 +99,13 @@ test('«Мой путь» и «Как это работает» открываю
   await open(page, '2026-12-13')
   await page.evaluate(() => window.mindloop!.loadDemo())
   await page.getByRole('button', { name: 'Мой путь' }).click()
-  await expect(page.getByText('Стал лучше в игре').first()).toBeVisible()
+  // сразу — неделя, одно действие и «Итоги теста»; графики — по просьбе, на том же экране
+  await expect(page.getByTestId('pilot-open')).toBeInViewport()
+  await expect(page.locator('svg.chart')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Показать графики' }).click()
+  await expect(page.getByRole('heading', { name: 'Мои результаты' })).toBeVisible()
   await expect(page.locator('svg.chart')).toHaveCount(4)
+  await expect(page.getByRole('button', { name: 'Скрыть графики' })).toBeVisible()
   // подписей меньше 16 px на экране нет
   const small = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) && parseFloat(getComputedStyle(e).fontSize) < 16).length)
   expect(small).toBe(0)

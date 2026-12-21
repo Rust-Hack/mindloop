@@ -21,3 +21,9 @@ export function setRounds(id: string, level: number): number {
 export const SETS_PER_BLOCK: Record<string, number> = { find: 5, blink: 10, shift: 7, count: 6, next: 4, order: 8, palace: 1 }
 export const BLOCK_MINUTES: Record<string, number> = { find: 5, blink: 5, shift: 5, count: 6, next: 6, order: 6, palace: 4 }
 export const PLAN_SIZE = 4
+
+/** «Короткая»: два разных задания, по два подхода (у «Дворца» — один маршрут). Ориентир 5 минут — Допущение, измерить на живых занятиях. */
+export const SHORT_PLAN_SIZE = 2
+export const shortSets = (id: string): number => (id === 'palace' ? 1 : 2)
+/** На что задание: второе в короткой берём из другой группы. */
+export const FAMILY: Record<string, 'memory' | 'attention' | 'thinking'> = { find: 'memory', order: 'memory', palace: 'memory', blink: 'attention', shift: 'attention', count: 'thinking', next: 'thinking' }

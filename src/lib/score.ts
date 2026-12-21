@@ -3,10 +3,10 @@ import { CONFIG } from '../config'
 import { addDays, plural, shortDate } from './dates'
 
 export type TaskId = 'find' | 'blink' | 'count'
-export const TASKS: { id: TaskId; title: string }[] = [
-  { id: 'find', title: 'Найди на месте' },
-  { id: 'blink', title: 'Где мигнуло' },
-  { id: 'count', title: 'Счёт на лету' },
+export const TASKS: { id: TaskId; title: string; short: string }[] = [
+  { id: 'find', title: 'Найди на месте', short: 'места' },
+  { id: 'blink', title: 'Где мигнуло', short: 'внимание' },
+  { id: 'count', title: 'Счёт на лету', short: 'счёт' },
 ]
 
 export interface TaskResult { correct: number; total: number }
@@ -35,9 +35,22 @@ export const emojiFor = (r: TaskResult | null | undefined): string => SQUARE_EMO
 /** Доля верных за день по трём заданиям, 0..1; null, если нечего считать.
  *  «Вчерашнее» не входит: его нет в первый день и после пропуска, а дни с разным составом нельзя сравнивать. */
 export function dayShare(d: DayRecord): number | null {
+  const r = dayTotal(d)
+  return r ? r.correct / r.total : null
+}
+/** То же числом: «16 из 20» по трём заданиям. */
+export function dayTotal(d: DayRecord): TaskResult | null {
   const parts = TASKS.map((t) => d.tasks[t.id]).filter((x): x is TaskResult => !!x && x.total > 0)
   const total = parts.reduce((s, x) => s + x.total, 0)
-  return total ? parts.reduce((s, x) => s + x.correct, 0) / total : null
+  return total ? { correct: parts.reduce((s, x) => s + x.correct, 0), total } : null
+}
+
+/** «Места 5/6 · внимание 7/8 · счёт 4/6»; старые пары — только если их спрашивали. */
+export function partsLine(d: DayRecord): string {
+  const parts = TASKS.flatMap((t) => { const r = d.tasks[t.id]; return r ? [`${t.short} ${r.correct}/${r.total}`] : [] })
+  if (d.yesterday) parts.push(`вчерашние пары ${d.yesterday.correct}/${d.yesterday.total}`)
+  const s = parts.join(' · ')
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 export interface StreakInfo {

@@ -23,7 +23,7 @@ for (const [w, h] of [[390, 844], [360, 740]] as const) {
       await shot('intro-word')
       await page.getByTestId('piggy-memo').click()
       await shot('intro-country')
-      for (let k = 0; k < 9; k++) await page.getByTestId('piggy-memo').click()
+      for (let k = 0; k < 3; k++) await page.getByTestId('piggy-memo').click()
       await page.getByTestId('piggy-done').waitFor()
       await shot('done')
       await page.getByRole('button', { name: 'Готово' }).click()

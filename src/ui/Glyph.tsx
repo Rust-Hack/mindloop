@@ -1,4 +1,4 @@
-import { COLOR_HEX, COLOR_PATTERN, SHAPE_PATH, glyphName, parseGlyph } from '../lib/glyphs'
+import { COLOR_HEX, COLOR_PATTERN, SHAPE_PATH, glyphName, parseGlyph, type Shape } from '../lib/glyphs'
 
 /** Один раз на страницу: узоры для значков (на них ссылаются все Glyph). */
 export function GlyphDefs() {
@@ -10,6 +10,15 @@ export function GlyphDefs() {
         <pattern id="mlp-lines" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="6" fill="rgba(255,255,255,.7)" /></pattern>
         <pattern id="mlp-cross" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M0 8h16M8 0v16" stroke="rgba(255,255,255,.75)" strokeWidth="3.5" /></pattern>
       </defs>
+    </svg>
+  )
+}
+
+/** Одна форма без цвета: для сборки значка по частям. */
+export function ShapeMark({ shape, size = 32 }: { shape: Shape; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+      <path d={SHAPE_PATH[shape]} fill="var(--bg)" stroke="var(--text)" strokeWidth="7" strokeLinejoin="round" />
     </svg>
   )
 }

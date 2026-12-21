@@ -1,5 +1,6 @@
 // Точки для графиков «Мой путь».
 import { shortDate, weekStart } from './dates'
+import { levelForDate } from './difficulty'
 import type { DayRecord, TaskResult } from './score'
 export interface Point { label: string; value: number }
 
@@ -13,3 +14,18 @@ export function seriesPoints(days: DayRecord[], pick: Pick): { points: Point[]; 
   for (const d of rows) by.set(weekStart(d.date), [...(by.get(weekStart(d.date)) ?? []), val(d)])
   return { points: [...by].map(([w, v]) => ({ label: `неделя с ${shortDate(w)}`, value: v.reduce((a, b) => a + b, 0) / v.length })), weekly: true }
 }
+
+export interface SameLevel { from: { date: string; correct: number }; to: { date: string; correct: number }; total: number }
+/** Последний сыгранный день против прошлого дня с такой же сложностью и тем же числом ответов. Разные уровни не сравниваем: воскресенье труднее понедельника. */
+export function sameLevel(days: DayRecord[], pick: Pick, last?: string): SameLevel | null {
+  const rows = days.filter((d) => (pick(d)?.total ?? 0) > 0).sort((a, b) => (a.date < b.date ? 1 : -1))
+  const to = last ? rows.find((d) => d.date === last) : rows[0]
+  if (!to) return null
+  const total = pick(to)?.total ?? 0
+  const from = rows.find((d) => d.date < to.date && levelForDate(d.date) === levelForDate(to.date) && pick(d)?.total === total)
+  const val = (d: DayRecord) => pick(d)?.correct ?? 0
+  return from ? { from: { date: from.date, correct: val(from) }, to: { date: to.date, correct: val(to) }, total } : null
+}
+
+/** Два результата рядом, без вывода «стал лучше»: по двум дням о росте судить нельзя. */
+export const sameLevelText = (c: SameLevel): string => `На той же сложности: ${shortDate(c.to.date)} — ${c.to.correct} из ${c.total}, ${shortDate(c.from.date)} — ${c.from.correct}.`

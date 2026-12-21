@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { CONFIG } from '../config'
 import { pairQuestion, pairsFor } from '../lib/daily'
 import { glyphName } from '../lib/glyphs'
 import { speed } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph } from '../ui/Glyph'
+import { useCountdown } from '../ui/pause'
 
 /** Показ пар для запоминания: по одной, по 8 секунд. */
 export function PairsShow({ date, onDone }: { date: string; onDone: () => void }) {
@@ -12,10 +13,7 @@ export function PairsShow({ date, onDone }: { date: string; onDone: () => void }
   const [i, setI] = useState(0)
   const pair = pairs[i]
 
-  useEffect(() => {
-    const t = setTimeout(() => (i + 1 >= pairs.length ? onDone() : setI(i + 1)), CONFIG.pairSeconds * 1000 * speed)
-    return () => clearTimeout(t)
-  }, [i, pairs.length, onDone])
+  useCountdown(true, CONFIG.pairSeconds * 1000 * speed, i, () => (i + 1 >= pairs.length ? onDone() : setI(i + 1)))
 
   if (!pair) return null
   return (
@@ -39,14 +37,10 @@ export function PairsQuiz({ date, indices, title, startAt, onAnswer, onDone }: {
   const idx = indices[n]
   const q = useMemo(() => (idx === undefined ? null : pairQuestion(date, idx)), [date, idx])
 
-  useEffect(() => {
-    if (picked === null) return
-    const t = setTimeout(() => {
-      if (n + 1 >= indices.length) onDone()
-      else { setN(n + 1); setPicked(null) }
-    }, 900 * Math.max(speed, 0.3))
-    return () => clearTimeout(t)
-  }, [picked, n, indices.length, onDone])
+  useCountdown(picked !== null, 900 * Math.max(speed, 0.3), n, () => {
+    if (n + 1 >= indices.length) onDone()
+    else { setN(n + 1); setPicked(null) }
+  })
 
   if (!q) return null
   const choose = (g: string) => {

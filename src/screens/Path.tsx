@@ -1,27 +1,33 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { CONFIG } from '../config'
 import { shortDate, plural } from '../lib/dates'
+import { gapText } from '../lib/capsule'
 import { probePoints, trainStats } from '../lib/pathStats'
 import { PROBE_NOTE, PROBE_PLAN, headline, lines } from '../lib/probe'
 import { TASKS, dayShare, streakInfo } from '../lib/score'
-import { seriesPoints, type Pick } from '../lib/series'
+import { sameLevel, sameLevelText, seriesPoints, type Pick } from '../lib/series'
 import { POOL, TITLE } from '../lib/tasks'
-import { SET_SIZE, boxCounts, learnedCount } from '../lib/piggy'
+import type { Miss } from '../lib/misses'
+import { SET_SIZE, boxCounts, learnedCount, stageCounts } from '../lib/piggy'
+import { weekSummary } from '../lib/week'
 import { getSave, today } from '../state'
 import { Chart } from '../ui/Chart'
 import { learnedLine } from './cards-text'
 
 const SERIES: { title: string; pick: Pick }[] = [
   ...TASKS.map((t) => ({ title: t.title, pick: ((d) => d.tasks[t.id]) as Pick })),
-  { title: 'Вчерашнее', pick: (d) => d.yesterday },
 ]
+/** Пары прошлой версии (пять, выбор из вариантов): с капсулой не складываем. */
+const OLD_PAIRS: { title: string; pick: Pick } = { title: 'Вчерашнее (прошлая версия)', pick: (d) => d.yesterday }
 
-export function Path({ onBack }: { onBack: () => void }) {
+export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onReview: (m: Miss) => void; onPilot: () => void }) {
   const save = getSave()
+  const [open, setOpen] = useState(false)
   const days = useMemo(() => Object.values(save.days), [save.days])
   const info = streakInfo(Object.keys(save.days), today())
   const best = days.map((d) => ({ d, s: dayShare(d) })).filter((x) => x.s !== null).sort((a, b) => (b.s as number) - (a.s as number) || (a.d.date < b.d.date ? 1 : -1))[0]
   const stats = trainStats(save.training.blocks, save.training.levels, POOL)
+  const week = weekSummary(save.days, save.capsules, save.misses, today())
   const probes = save.probes
   const last = probes[probes.length - 1]
   const prev = probes[probes.length - 2]
@@ -31,9 +37,19 @@ export function Path({ onBack }: { onBack: () => void }) {
     <main className="screen path">
       <header className="bar"><button className="link" onClick={onBack}>Назад</button><span className="bar-label">Мой путь</span></header>
 
+      <section className="path-block" data-testid="path-week" aria-labelledby="week-title">
+        <h2 id="week-title">За семь дней</h2>
+        <p className="lead small">{week.lines.join(' ')}</p>
+        {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Потренировать счёт без таймера</button>}
+        <button className="btn secondary" data-testid="pilot-open" onClick={onPilot}>Итоги теста</button>
+      </section>
+
+      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Скрыть графики' : 'Показать графики'}</button>
+      {open && <>
+
       <section className="path-block" data-testid="path-better" aria-labelledby="better-title">
-        <h2 id="better-title">Стал лучше в игре</h2>
-        <p className="lead small">Доля верных ответов и уровни по заданиям игры (от 0 до 100%, чем выше линия, тем лучше). Это рост в самих заданиях, не в жизни. Дни разной сложности: в выходные задания труднее.</p>
+        <h2 id="better-title">Мои результаты</h2>
+        <p className="lead small">Доля верных ответов и уровни по заданиям игры (от 0 до 100%, чем выше линия, тем лучше). Это про сами задания, не про жизнь. В выходные задания труднее, поэтому соседние дни не сравниваем: под графиком — дни одинаковой сложности.</p>
         {stats.length > 0 && (
           <div className="chart-card" data-testid="train-levels">
             <h3 className="sub">Тренировка: уровни заданий</h3>
@@ -41,7 +57,7 @@ export function Path({ onBack }: { onBack: () => void }) {
               {stats.map((s) => (
                 <li key={s.task}>
                   <b>{TITLE[s.task]}</b>
-                  <span>уровень {s.first === s.now ? s.now : `${s.first} → ${s.now}`} из 20 · в последний раз верных {s.lastShare}%</span>
+                  <span>{save.training.trials[s.task] ? `сохранённый уровень ${s.now} · на пробу ${save.training.trials[s.task]?.q}` : `уровень ${s.first === s.now ? s.now : `${s.first} → ${s.now}`} из 20${s.fit ? ', старт по подбору' : ''}`} · в последний раз верных {s.lastShare}%</span>
                 </li>
               ))}
             </ul>
@@ -56,14 +72,16 @@ export function Path({ onBack }: { onBack: () => void }) {
               <div><span className="hint">Серия сейчас</span><b>{info.current} {plural(info.current, 'день', 'дня', 'дней')}</b></div>
               <div><span className="hint">Лучшая серия</span><b>{info.best} {plural(info.best, 'день', 'дня', 'дней')}</b></div>
             </div>
-            {SERIES.map((s) => {
+            {(days.some((d) => d.yesterday) ? [...SERIES, OLD_PAIRS] : SERIES).map((s) => {
               const { points, weekly } = seriesPoints(days, s.pick)
+              const same = sameLevel(days, s.pick)
               return (
                 <section key={s.title} className="chart-card">
                   <h3>{s.title} <span className="hint">{weekly ? 'по неделям' : 'по дням'}</span></h3>
                   {points.length === 0 ? <p className="hint">Пока нет ответов.</p>
                     : points.length < 4 ? <ul className="chips">{points.map((p) => <li key={p.label}>{p.label}: <b>{Math.round(p.value)}%</b></li>)}</ul>
-                    : <Chart points={points} title={`Стал лучше в игре: ${s.title}`} />}
+                    : <Chart points={points} title={`Мои результаты: ${s.title}`} />}
+                  {same && <p className="hint" data-testid="same-level">{sameLevelText(same)}</p>}
                 </section>
               )
             })}
@@ -72,6 +90,21 @@ export function Path({ onBack }: { onBack: () => void }) {
         )}
       </section>
 
+      {save.capsules.length > 0 && (
+        <section className="path-block" data-testid="path-capsules" aria-labelledby="capsules-title">
+          <h2 id="capsules-title">Капсулы</h2>
+          <p className="lead small">Сколько значков собрал сам в другой день. Показываю последние восемь.</p>
+          <ul className="rows">
+            {save.capsules.slice(-8).reverse().map((c, k) => (
+              <li key={`${c.day}-${k}`}>
+                <b>{shortDate(c.openedOn || c.day)} · собрал {c.built} из {c.size}</b>
+                <span>перерыв {gapText(c.hours * 3_600_000)}{c.hinted ? ` · с подсказкой ${c.hinted}` : ''}{c.forecast === null ? '' : ` · прогноз ${c.forecast}`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="path-block" data-testid="path-piggy" aria-labelledby="piggy-path-title">
         <h2 id="piggy-path-title">Копилка</h2>
         {save.cards.length === 0 ? (
@@ -79,6 +112,13 @@ export function Path({ onBack }: { onBack: () => void }) {
         ) : (
           <>
             <p className="lead small" data-testid="path-learned">{learnedLine(learnedCount(save.cards, 'words'), learnedCount(save.cards, 'countries'))}</p>
+            <div className="chart-card">
+              <h3>Как ты их вспоминал</h3>
+              <ul className="stage-rows" data-testid="path-stages">
+                {stageCounts(save.cards).map((x) => <li key={x.title}><span>{x.title}</span><b>{x.n}</b></li>)}
+              </ul>
+              <p className="hint small">«Вспомнил сам» — по твоей оценке: игра этого не видит.</p>
+            </div>
             <div className="chart-card">
               <h3>Где лежат карточки</h3>
               <ul className="bars" data-testid="path-boxes">
@@ -90,7 +130,7 @@ export function Path({ onBack }: { onBack: () => void }) {
                   </li>
                 ))}
               </ul>
-              <p className="hint small">Коробка — через сколько дней карточка вернётся. Из слов открыто {save.cards.filter((c) => c.set === 'words').length} из {SET_SIZE.words}, из стран {save.cards.filter((c) => c.set === 'countries').length} из {SET_SIZE.countries}. «Выучено» — карточка в последней коробке: её вспомнили после перерыва в две недели. Это про карточки в игре, не про жизнь.</p>
+              <p className="hint small">Коробка — через сколько дней карточка вернётся. Из слов открыто {save.cards.filter((c) => c.set === 'words').length} из {SET_SIZE.words}, из стран {save.cards.filter((c) => c.set === 'countries').length} из {SET_SIZE.countries}. «Выучено» — карточка в последней коробке, «30 дней». Это про карточки в игре, не про жизнь.</p>
             </div>
           </>
         )}
@@ -126,6 +166,7 @@ export function Path({ onBack }: { onBack: () => void }) {
           </>
         )}
       </section>
+      </>}
     </main>
   )
 }

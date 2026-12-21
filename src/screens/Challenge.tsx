@@ -1,52 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { addDays } from '../lib/dates'
-import { STEP_TOTAL, completeStep, currentStep, recordAnswer, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
-import { commitDay, getProgress, getSave, patch, setProgress, yesterdayRecord } from '../state'
+import { addDays, dayMonth } from '../lib/dates'
+import { levelForDate } from '../lib/difficulty'
+import { STEP_TOTAL, completeStep, currentStep, recordAnswer, skipForOld, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
+import { TASKS, type DayRecord } from '../lib/score'
+import { addMiss, beginCall, commitDay, getOld, getProgress, getSave, patch, setOld, setProgress, yesterdayRecord } from '../state'
 import { Bar } from '../ui/Bar'
+import { Play } from '../ui/Play'
 import { BlinkTask } from './BlinkTask'
+import { CapsuleMake } from './CapsuleMake'
 import { CountTask } from './CountTask'
 import { FindTask } from './FindTask'
 import { HowTo } from './HowTo'
 import { PairsQuiz, PairsShow } from './Pairs'
 
-const HOWTO_KEY: Record<StepId, string | null> = { yq: 'yesterday', find: 'find', pairs: 'yesterday', blink: 'blink', count: 'count', recall: null }
+const HOWTO_KEY: Record<StepId, string | null> = { yq: 'yesterday', find: 'find', pairs: 'yesterday', capsule: 'capsule', blink: 'blink', count: 'count', recall: null }
 const LABEL: Record<StepId, string> = {
-  yq: 'Вчерашнее: вспомни',
+  yq: 'Вчерашнее: выбор из вариантов',
   find: 'Найди на месте',
   pairs: 'Вчерашнее: запомни на завтра',
+  capsule: 'Капсула на завтра',
   blink: 'Где мигнуло',
   count: 'Счёт на лету',
   recall: 'Вчерашнее: закрепляем',
 }
 
-/** Берём начатый вызов этой даты или начинаем новый. Ход пишется в сохранение после каждого ответа. */
-function initial(date: string): Progress {
+/** Берём начатый вызов этой даты или начинаем новый. Ход пишется в сохранение после каждого ответа.
+ *  Недоигранный вызов прошлого дня при этом не теряется: он переезжает в `old`. */
+function initial(date: string, counted: boolean): Progress {
+  if (!counted) {
+    const o = getOld()
+    const p = o ? skipForOld(o) : startProgress(date, false)
+    setOld(p)
+    return p
+  }
   const p = getProgress()
   if (p && p.date === date) return p
-  const fresh = startProgress(date, yesterdayRecord(date)?.memorized === true)
-  setProgress(fresh)
-  return fresh
+  if (p) setOld(getOld(date), date)
+  return beginCall(date, yesterdayRecord(date)?.memorized === true)
 }
 
-/** Вызов дня. `date` — дата вызова: если наступила полночь, начатый вызов доигрывается под своей датой. */
-export function Challenge({ date, onExit, onFinish }: { date: string; onExit: () => void; onFinish: () => void }) {
-  const [p, setP] = useState<Progress>(() => initial(date))
+/** Вызов дня. `date` — дата вызова: если наступила полночь, начатый вызов доигрывается под своей датой.
+ *  `counted={false}` — старая попытка вне зачёта: ни серии, ни итога дня, ни отправки друзьям. */
+export function Challenge({ date, counted = true, onExit, onFinish }: { date: string; counted?: boolean; onExit: () => void; onFinish: () => void }) {
+  const [p, setP] = useState<Progress>(() => initial(date, counted))
+  const [result, setResult] = useState<DayRecord | null>(null)
   const ref = useRef(p)
   const [intro, setIntro] = useState(() => p.done === 0)
-  const steps = stepsFor(p.hadYesterday)
-  const step = currentStep(p) as StepId
+  const steps = stepsFor(p.hadYesterday, p.v)
+  const step = currentStep(p)
 
-  const update = useCallback((np: Progress) => {
+  const update = useCallback((np: Progress, answered = false) => {
     ref.current = np
     setP(np)
-    setProgress(np)
-  }, [])
+    if (counted) setProgress(np, answered)
+    else setOld(np)
+  }, [counted])
 
-  const onAnswer = useCallback((ok: boolean) => update(recordAnswer(ref.current, ok)), [update])
+  const onAnswer = useCallback((ok: boolean) => update(recordAnswer(ref.current, ok), true), [update])
 
   const complete = useCallback(() => {
-    const { progress, finished } = completeStep(ref.current)
-    if (finished) {
+    const { progress: next, finished: last } = completeStep(ref.current)
+    const progress = counted ? next : skipForOld(next)
+    const finished = last || !currentStep(progress)
+    if (finished && !counted) {
+      setOld(null)
+      setResult(toDayRecord(progress))
+    } else if (finished) {
       commitDay(toDayRecord(progress))
       setProgress(null)
       onFinish()
@@ -54,14 +73,28 @@ export function Challenge({ date, onExit, onFinish }: { date: string; onExit: ()
       update(progress)
       setIntro(true)
     }
-  }, [update, onFinish])
+  }, [update, onFinish, counted])
 
   // Вышли в момент, когда последний ответ шага уже дан, — шаг закрываем сразу при возврате.
   useEffect(() => {
     const s = currentStep(ref.current)
-    if (s && STEP_TOTAL[s] > 0 && ref.current.done >= STEP_TOTAL[s]) complete()
+    if (!s || (STEP_TOTAL[s] > 0 && ref.current.done >= STEP_TOTAL[s])) complete()
   }, [complete])
 
+  if (result) {
+    const parts = TASKS.map((t) => result.tasks[t.id]).filter((r) => !!r)
+    return (
+      <main className="screen" data-testid="old-result">
+        <p className="eyebrow">Вне зачёта</p>
+        <h2>Вызов за {dayMonth(date)} доигран</h2>
+        <p className="lead">{parts.reduce((a, r) => a + r.correct, 0)} из {parts.reduce((a, r) => a + r.total, 0)}</p>
+        <p className="hint">Серия, «Мой путь» и результат для друзей от этого не меняются.</p>
+        <button className="btn" onClick={onExit}>На главный экран</button>
+      </main>
+    )
+  }
+
+  if (!step) return null
   const key = HOWTO_KEY[step]
   if (intro && key && !getSave().seenHowTo[key]) {
     return <HowTo keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setIntro(false) }} />
@@ -72,14 +105,15 @@ export function Challenge({ date, onExit, onFinish }: { date: string; onExit: ()
   if (step === 'yq') body = <PairsQuiz date={addDays(date, -1)} indices={[0, 1, 2, 3, 4]} title="Вчерашнее" startAt={start} onAnswer={onAnswer} onDone={complete} />
   else if (step === 'find') body = <FindTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} />
   else if (step === 'pairs') body = <PairsShow date={date} onDone={complete} />
+  else if (step === 'capsule') body = <CapsuleMake day={date} onDone={complete} />
   else if (step === 'blink') body = <BlinkTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} />
-  else if (step === 'count') body = <CountTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} />
+  else if (step === 'count') body = <CountTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
   else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которую только что запоминал" startAt={start} onAnswer={onAnswer} onDone={complete} />
 
   return (
-    <main className="screen play">
-      <Bar label={LABEL[step]} steps={steps.length} current={p.n} onExit={onExit} />
+    <Play>
+      <Bar label={counted ? LABEL[step] : `${LABEL[step]} · вне зачёта`} steps={steps.length} current={p.n} onExit={onExit} timed={step !== 'yq' && step !== 'recall' && step !== 'capsule'} />
       {body}
-    </main>
+    </Play>
   )
 }

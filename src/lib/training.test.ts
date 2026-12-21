@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mulberry32 } from './daily'
 import { L_START } from './ladder'
-import { POOL, SETS_PER_BLOCK, setRounds } from './tasks'
-import { completeSet, emptyTraining, newSession, pickPlan, recordAnswer, setsIn, taskOf } from './training'
+import { FAMILY, POOL, SETS_PER_BLOCK, setRounds } from './tasks'
+import { completeSet, emptyTraining, newSession, pickPlan, pickShort, recordAnswer, setsIn, swapTask, taskOf, activeProbe, activeTrain, endEarly, isEmptyStart, weakTask } from './training'
 import type { TrainingData } from './trainTypes'
 
 describe('подбор заданий тренировки', () => {
@@ -110,5 +110,72 @@ describe('ход тренировки и продолжение', () => {
   it('в блоке столько подходов, сколько задано, в коротком режиме один', () => {
     expect(setsIn('find', false)).toBe(5)
     expect(setsIn('find', true)).toBe(1)
+  })
+  it('открыл и не ответил — занятие не начато; завершил раньше — не день тренировки, но блоки сохранены', () => {
+    let t = emptyTraining()
+    const plan = ['find', 'shift', 'count', 'next']
+    t = { ...t, session: newSession('train', '2026-12-07', 'abc', plan, t) }
+    expect(isEmptyStart(t.session!)).toBe(true)
+    expect(activeTrain(t)).toBeNull()
+    expect(activeTrain({ ...t, session: recordAnswer(t.session!, false, 10) })).not.toBeNull()
+    t = play(play(t, 1).training, 1).training
+    const e = endEarly(t)
+    expect(e.session).toBeNull()
+    expect(e.done).toEqual([])
+    expect(e.blocks).toHaveLength(2)
+    expect(e.levels.find).toBe(L_START + 1)
+    expect(e.lastPlan).toEqual(['find', 'shift'])
+  })
+  it('замер и тренировка лежат отдельно и друг друга не блокируют', () => {
+    const t = emptyTraining()
+    const probe = { ...newSession('probe', '2026-12-07', 'probe', ['stop', 'rulefind', 'back'], t), block: 1 }
+    const train = recordAnswer(newSession('train', '2026-12-07', 'abc', ['find', 'shift', 'count', 'next'], t), true, 10)
+    const both = { ...t, probe, session: train }
+    expect(activeProbe(both)?.kind).toBe('probe')
+    expect(activeTrain(both)?.kind).toBe('train')
+  })
+})
+
+describe('короткая тренировка', () => {
+  const day = (date: string, find: number, count: number) => ({ [date]: { date, memorized: false, yesterday: null, tasks: { find: { correct: find, total: 6 }, count: { correct: count, total: 6 } } } })
+  it('первое задание — где недавно ошибался (от двух ошибок за 7 дней), второе — из другой группы', () => {
+    const t = emptyTraining()
+    expect(weakTask(t, day('2026-12-21', 5, 4), '2026-12-21')).toBe('count')
+    expect(weakTask(t, day('2026-12-21', 5, 5), '2026-12-21')).toBeNull() // по одной ошибке — случайность
+    expect(weakTask(t, day('2026-12-14', 5, 1), '2026-12-21')).toBeNull() // давно
+    expect(weakTask({ ...t, blocks: [{ date: '2026-12-20', task: 'shift', level: 4, correct: 9, total: 20 }] }, day('2026-12-21', 5, 4), '2026-12-21')).toBe('shift')
+    for (let k = 1; k < 200; k++) {
+      const plan = pickShort(t, k % 2 ? 'count' : null, mulberry32(k))
+      expect(plan).toHaveLength(2)
+      if (k % 2) expect(plan[0]).toBe('count')
+      expect(FAMILY[plan[0] as string]).not.toBe(FAMILY[plan[1] as string])
+    }
+  })
+  it('по два подхода на задание; конец записывается отдельно от полных', () => {
+    expect(POOL.map((id) => setsIn(id, false, 'short'))).toEqual([2, 2, 2, 2, 2, 2, 1])
+    let t = emptyTraining()
+    t = { ...t, session: newSession('train', '2026-12-21', 'k', ['count', 'find'], t, 'short') }
+    let last = null as ReturnType<typeof completeSet> | null
+    for (let k = 0; k < 4; k++) {
+      let s = t.session!
+      for (let i = 0; i < 10; i++) s = recordAnswer(s, true, 10)
+      last = completeSet({ ...t, session: s }, '2026-12-21')
+      t = last.training
+    }
+    expect(last?.sessionFinished).toBe(true)
+    expect(t).toMatchObject({ short: ['2026-12-21'], done: [], lastPlan: ['count', 'find'] })
+    expect(t.levels.count).toBeGreaterThan(L_START) // лесенка та же
+  })
+  it('заменить можно только до начала; вместо задания — другое, которого в плане нет', () => {
+    const e = emptyTraining()
+    const t = { ...e, levels: { palace: 9 }, session: newSession('train', '2026-12-21', 'k', ['count', 'find'], e, 'short') }
+    for (let k = 1; k < 60; k++) {
+      const p = swapTask(t, 0, mulberry32(k)).session!
+      expect(p.plan[1]).toBe('find')
+      expect(['count', 'find']).not.toContain(p.plan[0])
+      expect(p.blockFrom).toBe(p.plan[0] === 'palace' ? 9 : L_START)
+    }
+    const begun = { ...t, session: recordAnswer(t.session, true, 10) }
+    expect(swapTask(begun, 0, mulberry32(1))).toBe(begun)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BACK_MAX_ERRORS, STOP_COUNT, STOP_GO_SHARE, STOP_PAIRS, RULE_TARGETS, backResult, backStart, backStep, changeFor, genBackSeq, genRule, genStop, headline, lines, scoreBoard, scoreRule, scoreStop } from './probe'
+import { BACK_MAX_ERRORS, STOP_COUNT, STOP_GO_SHARE, STOP_PAIRS, RULE_TARGETS, backResult, backStart, backStep, changeFor, genBackSeq, genRule, genStop, headline, lines, scoreBoard, scoreRule, scoreStop, stopPrompt } from './probe'
 import type { ProbeRecord } from './trainTypes'
 
 describe('контрольный замер: условия фиксированы, наборы разные', () => {
@@ -78,13 +78,32 @@ describe('сравнение с прошлым замером', () => {
     const ls = lines(rec(90, 500, 80, 20, 5), rec(90, 505, 80, 20, 5))
     expect(ls.every((l) => l.change === 'same')).toBe(true)
     expect(headline(ls)).toBe('Пока без изменений')
-    expect(headline(lines(rec(90, 500, 80, 20, 5), rec(85, 520, 70, 22, 4)))).toBe('Пока без изменений')
   })
-  it('рост хотя бы в одном — это видно; падение тоже честно названо', () => {
+  it('снижение названо снижением, а не «без изменений»', () => {
+    expect(headline(lines(rec(90, 500, 80, 20, 5), rec(80, 500, 70, 20, 4)))).toBe('Все показатели ниже')
+    expect(headline(lines(rec(90, 500, 80, 20, 5), rec(80, 500, 80, 20, 4)))).toBe('Два показателя ниже, один без изменений')
+    expect(headline(lines(rec(80, 500, 70, 20, 4), rec(90, 500, 80, 20, 5)))).toBe('Все показатели выше')
+  })
+  it('быстрее, но с ошибками — названы обе величины', () => {
+    const a = rec(90, 500, 80, 20, 5)
+    const b = rec(80, 400, 80, 20, 5)
+    expect(changeFor('stop', a, b)).toBe('mixed')
+    expect(lines(a, b).find((l) => l.task === 'stop')?.text).toBe('точность ниже, быстрее')
+    expect(headline(lines(a, b))).toBe('Два показателя без изменений, один — скорость и точность разошлись')
+  })
+  it('подпись «Стоп-сигнала» берётся из пары замера и называет форму, а не только цвет', () => {
+    expect(STOP_PAIRS.map(stopPrompt)).toEqual([
+      'Зелёный круг — жми, красный квадрат — нет',
+      'Зелёная звезда — жми, красный ромб — нет',
+      'Зелёный шестиугольник — жми, красный треугольник — нет',
+    ])
+    for (const p of STOP_PAIRS) expect(p.go.split('-')[0]).not.toBe(p.stop.split('-')[0])
+  })
+  it('рост в одном и падение в другом — смешанный итог', () => {
     const ls = lines(rec(90, 500, 80, 20, 5), rec(96, 500, 80, 20, 4))
     expect(changeFor('stop', rec(90, 500, 80, 20, 5), rec(96, 500, 80, 20, 4))).toBe('up')
     expect(ls.find((l) => l.task === 'back')?.change).toBe('down')
-    expect(headline(ls)).toBe('Кое-что выросло')
+    expect(headline(ls)).toBe('Один показатель выше, один ниже, один без изменений')
   })
   it('первая точка — без сравнения', () => {
     expect(headline([])).toContain('первая точка')

@@ -2,14 +2,21 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ladderNote } from '../lib/ladder'
 import { Mascot } from '../Mascot'
 import { poseFor } from '../lib/score'
-import { TITLE, BLOCK_MINUTES, HOWTO_OF, setRounds } from '../lib/tasks'
-import { completeSet, isFinished, isProbeFinished, levelOf, newSession, pickPlan, recordAnswer, seedOf, taskOf } from '../lib/training'
-import type { TrainingData } from '../lib/trainTypes'
-import { getSave, getTraining, patch, PLAN_OVERRIDE, SHORT, setTraining, today } from '../state'
+import { atTop, fitBase } from '../lib/fit'
+import { changeText } from '../lib/levels'
+import { both, fitCheck, fitDropped, run, type Event } from '../lib/pilot'
+import { addDays } from '../lib/dates'
+import { TITLE, BLOCK_MINUTES, FAMILY, HOWTO_OF, POOL, setRounds } from '../lib/tasks'
+import { accept, activeTrain, arm, cancelTrial, completeSet, endEarly, isEmptyStart, isFinished, levelOf, newSession, pickPlan, pickShort, playLevel, recordAnswer, renewTrial, seedOf, swapTask, taskOf, trialBegun, weakTask } from '../lib/training'
+import type { BlockLog, PalaceSave, SetRecord, TrainingData, TrainSession } from '../lib/trainTypes'
+import { missToReview, type Miss } from '../lib/misses'
+import { acceptTraining, addMiss, getSave, getTraining, patch, PLAN_OVERRIDE, SHORT, setTraining, today, trainAnswer } from '../state'
 import { Bar } from '../ui/Bar'
+import { Play } from '../ui/Play'
 import { BlinkTask } from './BlinkTask'
 import { CountTask } from './CountTask'
 import { FindTask } from './FindTask'
+import { Fit } from './Fit'
 import { HowTo } from './HowTo'
 import { NextTask } from './train/NextTask'
 import { OrderTask } from './train/OrderTask'
@@ -17,97 +24,268 @@ import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
 
 const pct = (c: number, t: number) => (t > 0 ? `${Math.round((c / t) * 100)}%` : '—')
+/** Продолжаем начатое; нет начатого — сначала выбор, какое занятие. */
 function begin(): TrainingData {
-  let t = getTraining()
-  if (t.session && t.session.kind === 'train' && !isFinished(t.session)) return t
-  if (t.session && t.session.kind === 'probe' && !isProbeFinished(t.session)) return t // идёт замер: тренировку поверх не начинаем (экран это покажет)
-  if (t.session) t = { ...t, session: null } // незакрытый итог прошлого занятия
-  const plan = PLAN_OVERRIDE ?? pickPlan(t, Math.random)
-  t = { ...t, session: newSession('train', today(), Math.random().toString(36).slice(2, 8), plan, t) }
-  setTraining(t)
-  return t
+  const t = getTraining()
+  return activeTrain(t) ? t : { ...t, session: null }
+}
+const sessionOf = (t0: TrainingData, plan: string[], format?: 'short'): TrainingData => {
+  const t = arm(t0, plan[0] as string)
+  return { ...t, session: newSession('train', today(), Math.random().toString(36).slice(2, 8), plan, t, format) }
+}
+/** Новый план. В сохранение не пишем: занятие начинается с первого ответа. */
+function make(t: TrainingData, format?: 'short'): TrainingData {
+  const save = getSave()
+  const plan = PLAN_OVERRIDE ? PLAN_OVERRIDE.slice(0, format ? 2 : undefined) : format ? pickShort(t, weakTask(t, save.days, today()), Math.random) : pickPlan(t, Math.random)
+  return sessionOf(t, plan, format)
+}
+/** Короткая сразу после подбора: оба задания, если они из разных групп; иначе первое и второе — из другой группы. */
+function afterFit(t: TrainingData, tasks: string[]): TrainingData {
+  const [a, b] = tasks as [string, string | undefined]
+  return sessionOf(t, b && FAMILY[a] !== FAMILY[b] ? [a, b] : pickShort(t, a, Math.random), 'short')
 }
 
-type Phase = 'intro' | 'howto' | 'play' | 'summary'
+/** Подходы этого занятия по заданию и последний подход перед ними. */
+function setsOf(t: TrainingData, l: BlockLog): { mine: SetRecord[]; prev: SetRecord | undefined } {
+  const all = t.blocks.filter((b) => b.task === l.task)
+  let n = 0
+  let i = all.length
+  while (i > 0 && n < l.total) n += (all[--i] as SetRecord).total
+  return { mine: all.slice(i), prev: all[i - 1] }
+}
+/** Одна настоящая перемена: что стало труднее и как справился, или тот же уровень рядом с прошлым разом. Без вывода «стал лучше». */
+function factLine(t: TrainingData, log: BlockLog[]): string {
+  const rows = log.map((l) => ({ l, ...setsOf(t, l) })).filter((x) => x.mine.length > 0)
+  for (const { l, mine, prev } of rows) {
+    const top = mine[mine.length - 1] as SetRecord
+    const text = prev ? changeText(l.task, prev.level, top.level) : ''
+    if (text && top.correct / top.total >= 0.8) return `${TITLE[l.task]}: ${text.charAt(0).toLowerCase()}${text.slice(1)} Верно ${top.correct} из ${top.total}.`
+  }
+  for (const { l, mine, prev } of rows) {
+    const top = mine[mine.length - 1] as SetRecord
+    if (prev && prev.level === top.level && prev.total === top.total) return `${TITLE[l.task]}: на той же сложности в этот раз ${top.correct} из ${top.total}. В прошлый раз ${prev.correct}.`
+  }
+  return ''
+}
 
-/** Тренировка: 4 блока по 5–7 минут с паузой между ними. Ход пишется после каждого ответа. */
-export function Training({ onExit }: { onExit: () => void }) {
+/** Сколько дней не предлагать «сложнее» после отказа. */
+const FIT_QUIET = 7
+/** Блоки без единой ошибки, по которым ещё есть куда подбирать: до двух, в порядке занятия. */
+function tooEasy(t: TrainingData, log: BlockLog[]): BlockLog[] {
+  const quiet = (id: string) => { const d = t.fitNo[id]; return !!d && today() < addDays(d, FIT_QUIET) }
+  return log.filter((l) => l.total >= 10 && l.correct === l.total && l.task !== 'palace' && !t.trials[l.task] && !atTop(fitBase(t, l.task)) && !quiet(l.task)).slice(0, 2)
+}
+
+type Phase = 'choose' | 'intro' | 'howto' | 'play' | 'summary' | 'fit'
+
+/** Тренировка: полная — 4 блока по 5–7 минут с паузой между ними, короткая — два задания минут на пять. Ход пишется после каждого ответа. */
+export function Training({ onExit, onReview }: { onExit: () => void; onReview: (m: Miss) => void }) {
   const [t, setT] = useState<TrainingData>(begin)
   const ref = useRef(t)
   const s0 = t.session
-  const [phase, setPhase] = useState<Phase>(() => (s0 && s0.kind === 'train' && isFinished(s0) ? 'summary' : s0 && (s0.done > 0 || s0.set > 0 || s0.palace) ? 'play' : 'intro'))
+  const [phase, setPhase] = useState<Phase>(() => (!s0 ? 'choose' : isFinished(s0) ? 'summary' : (s0.done > 0 || s0.set > 0 || s0.palace) ? 'play' : 'intro'))
   /** Последнее решение «лесенки» простыми словами. */
   const [note, setNote] = useState<{ task: string; text: string } | null>(null)
+  /** Занятие, которое завершили раньше: в сохранении его уже нет, показываем только итог. */
+  const [ended, setEnded] = useState<TrainSession | null>(null)
 
-  const update = useCallback((nt: TrainingData) => { ref.current = nt; setT(nt); setTraining(nt) }, [])
+  /** Одно задание можно заменить до начала занятия; второй раз — уже нет. */
+  const [swapped, setSwapped] = useState(false)
+
+  /** Какие задания отметить в подборе. */
+  const [pre, setPre] = useState<string[]>([])
+
+  const update = useCallback((nt: TrainingData, ev?: Event) => { ref.current = nt; setT(nt); setTraining(nt, false, ev) }, [])
 
   const s = t.session
-  const task = s && s.kind === 'train' ? taskOf(s) : ''
-  const level = s && s.kind === 'train' ? levelOf(t, task) : 1
-  const rounds = s && s.kind === 'train' ? setRounds(task, level) : 0
+  const task = s ? taskOf(s) : ''
+  const level = s ? playLevel(t, task) : 1
+  const rounds = s ? setRounds(task, level) : 0
 
   const onAnswer = useCallback((ok: boolean) => {
     const cur = ref.current
     if (!cur.session) return
-    const r = setRounds(taskOf(cur.session), levelOf(cur, taskOf(cur.session)))
-    update({ ...cur, session: recordAnswer(cur.session, ok, r) })
+    const r = setRounds(taskOf(cur.session), playLevel(cur, taskOf(cur.session)))
+    const nt = trainAnswer({ ...cur, session: recordAnswer(cur.session, ok, r) })
+    ref.current = nt
+    setT(nt)
+  }, [])
+  /** Ход «Дворца» внутри маршрута. Первый принятый ответ уже начинает занятие, хотя в подход ответы уйдут все вместе. */
+  const onPalace = useCallback((pl: PalaceSave) => {
+    const cur = ref.current
+    if (!cur.session) return
+    const nt = { ...cur, session: { ...cur.session, palace: pl } }
+    if (pl.results.length > (cur.session.palace?.results.length ?? 0)) { const x = trainAnswer(nt); ref.current = x; setT(x) } else update(nt)
   }, [update])
 
   const onSetDone = useCallback(() => {
-    const out = completeSet(ref.current, today(), SHORT)
-    update(out.training)
-    if (out.decided) setNote({ task: out.task, text: ladderNote(out.decided) })
+    const cur = ref.current
+    const out = completeSet(cur, today(), SHORT)
+    const trial = cur.trials[out.task]
+    const evs: Event[] = []
+    if (trial?.pt && out.tried && out.decided) evs.push(fitCheck(out.decided.correct, out.decided.total))
+    else if (trial?.pt && !out.training.trials[out.task]) evs.push(fitDropped(1)) // дорос до предложенного уровня сам
+    if (out.sessionFinished && cur.session?.pt === 1) evs.push(run(cur.session.format === 'short' ? 'short' : 'full', 'done'))
+    update(out.training, both(...evs))
+    if (out.decided) setNote({ task: out.task, text: ladderNote(out.decided, out.tried) })
     setPhase(out.sessionFinished ? 'summary' : out.blockFinished ? 'intro' : 'play')
   }, [update])
 
   // Вышли, когда последний ответ подхода уже дан, — подход закрываем сразу при возврате.
   useEffect(() => {
     const cur = ref.current
-    if (phase === 'play' && cur.session && cur.session.kind === 'train' && cur.session.done >= setRounds(taskOf(cur.session), levelOf(cur, taskOf(cur.session)))) onSetDone()
+    if (phase === 'play' && cur.session && cur.session.done >= setRounds(taskOf(cur.session), playLevel(cur, taskOf(cur.session)))) onSetDone()
   }, [phase, onSetDone])
 
-  if (!s) return null
-  if (s.kind !== 'train') {
-    return (
-      <main className="screen">
-        <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Тренировка</span></header>
-        <p className="notice">Сначала закончи контрольный замер: он уже начат.</p>
-      </main>
-    )
+  // «Продолжить позже»: до первого ответа сохранять нечего, пустое занятие просто исчезает
+  const leave = () => {
+    const saved = getTraining()
+    if (saved.session && isEmptyStart(saved.session)) setTraining({ ...saved, session: null })
+    onExit()
+  }
+  /** Собрать план, но ещё не сохранять. */
+  const plan = (nt: TrainingData) => { ref.current = nt; setT(nt) }
+  const choose = (format?: 'short') => { plan(make(ref.current, format)); setPhase('intro') }
+  const swap = (i: number) => { plan(swapTask(ref.current, i, Math.random)); setSwapped(true) }
+  const onMiss = (m: Pick<Miss, 'count' | 'next' | 'late' | 'picked'>) => addMiss({ ...m, date: today(), from: 'train', level })
+  const finishEarly = () => {
+    const cur = ref.current.session
+    if (!cur) return
+    setTraining(endEarly(ref.current), false, cur.pt === 1 ? run(cur.format === 'short' ? 'short' : 'full', 'early') : undefined)
+    setEnded(cur)
+  }
+  /** Убрать предложение подбора: сохранённый уровень и так прежний. План, если он открыт, остаётся. */
+  const dropTrial = (id: string) => {
+    const cur = ref.current
+    const nt = cancelTrial(cur, id)
+    if (nt === cur) return
+    ref.current = nt
+    setT(nt)
+    setTraining({ ...nt, session: nt.session && !isEmptyStart(nt.session) ? nt.session : null }, false, cur.trials[id]?.pt ? fitDropped(1) : undefined)
+  }
+  const openFit = (tasks: string[]) => { setPre(tasks); setPhase('fit') }
+
+  if (phase === 'fit') {
+    const planned = s && isEmptyStart(s) ? s : null // пришли из готового плана — вернёмся в него же
+    const saveFit = (list: Parameters<typeof accept>[1]): boolean => {
+      const nt = accept(ref.current, list)
+      const { session: _s, ...rest } = nt
+      void _s
+      if (!acceptTraining({ ...rest, session: null }, list.map((x) => x.id))) return false
+      plan({ ...getTraining(), session: planned })
+      return true
+    }
+    const go = (tasks: string[] | null) => {
+      const cur = ref.current
+      if (planned) {
+        const first = planned.plan[0] as string
+        const nt = arm(cur, first)
+        plan({ ...nt, session: { ...planned, blockFrom: playLevel(nt, first) } })
+        setPhase('intro')
+      } else if (tasks) { plan(afterFit(cur, tasks)); setPhase('intro') } else setPhase('choose')
+    }
+    return <Fit t={t} pre={pre} planned={!!planned} back={() => setPhase(planned ? 'intro' : 'choose')} onAccept={saveFit} onTry={go} />
   }
 
-  if (phase === 'summary') {
-    const close = () => { update({ ...ref.current, session: null }); onExit() }
-    const total = s.log.reduce((a, l) => a + l.total, 0)
-    const pose = poseFor(total ? s.log.reduce((a, l) => a + l.correct, 0) / total : null)
+  const fin = ended ?? (phase === 'summary' ? s : null)
+  if (fin) {
+    const close = () => { if (!ended) update({ ...ref.current, session: null }); onExit() }
+    const total = fin.log.reduce((a, l) => a + l.total, 0)
+    const pose = poseFor(total ? fin.log.reduce((a, l) => a + l.correct, 0) / total : null)
+    const n = fin.log.length
+    const short = fin.format === 'short'
+    const miss = missToReview(getSave().misses, today(), 1, 'train')
+    const now = ended ? getTraining() : t
+    const easy = tooEasy(now, fin.log)
+    const sum = easy.reduce((a, l) => a + l.total, 0)
+    const fact = factLine(now, fin.log)
+    // «Готово» при предложении подобрать сложнее — отказ: неделю по этим заданиям не напоминаем.
+    const done = () => {
+      if (easy.length > 0) { const nt = { ...(ended ? getTraining() : ref.current), fitNo: { ...ref.current.fitNo, ...Object.fromEntries(easy.map((l) => [l.task, today()])) } }; ref.current = nt; setTraining(nt) }
+      close()
+    }
+    const harder = () => {
+      const nt = { ...(ended ? getTraining() : ref.current), session: null }
+      update(nt)
+      setEnded(null)
+      openFit(easy.map((l) => l.task))
+    }
     return (
       <main className="screen" data-testid="train-summary">
         {pose && <Mascot pose={pose} size={80} className="mascot-result" />}
-        <p className="eyebrow">Тренировка готова</p>
-        <h2>Занятие закончено</h2>
+        <p className="eyebrow">{ended ? 'Тренировка' : short ? 'Короткая тренировка готова' : 'Тренировка готова'}</p>
+        <h2 data-testid="train-verdict">{ended ? `Готово ${n} из ${fin.plan.length}` : 'Занятие закончено'}</h2>
+        {ended && <p>{n > 0 ? 'Пройденные блоки сохранены, уровни тоже. Полной тренировкой это не считаем.' : 'Ни один блок не закончен. Уровни за законченные подходы сохранены.'}</p>}
+        {!ended && short && <p>Короткие занятия считаю отдельно от полных.</p>}
         <ul className="rows">
-          {s.log.map((l) => (
+          {fin.log.map((l) => (
             <li key={l.task}>
               <b>{TITLE[l.task]}</b>
-              <span>верных {pct(l.correct, l.total)} · уровень {l.to === l.from ? l.to : `${l.from} → ${l.to}`}</span>
+              <span>верных {pct(l.correct, l.total)} · {l.back ? `пробовали уровень ${l.back}, дальше ${l.to}` : `уровень ${l.to === l.from ? l.to : `${l.from} → ${l.to}`}`}</span>
             </li>
           ))}
         </ul>
         {note && <p className="ladder-note" data-testid="ladder-note">{TITLE[note.task]}: {note.text}</p>}
-        <p className="hint">Уровень здесь — про сами задания игры: это «стал лучше в игре». Как идёт дело, видно в «Моём пути».</p>
-        <button className="btn" onClick={close}>Готово</button>
+        {fact && <p data-testid="train-fact">{fact}</p>}
+        {easy.length > 0 && (
+          <div className="notice" data-testid="fit-offer">
+            <p>{sum} из {sum}. Хочешь попробовать сложнее?</p>
+            <button className="link" onClick={harder}>Подобрать уровни</button>
+          </div>
+        )}
+        {easy.length === 0 && <p className="hint">Уровень здесь — про сами задания игры. Как идёт дело, видно в «Моём пути».</p>}
+        {miss && <button className="btn secondary" data-testid="review-start" onClick={() => { close(); onReview(miss) }}>Разобрать ошибку, около минуты</button>}
+        <button className="btn" onClick={done}>Готово</button>
       </main>
     )
   }
 
+  if (phase === 'choose') {
+    const miss = missToReview(getSave().misses, today(), 7)
+    const weak = weakTask(t, getSave().days, today())
+    const trials = POOL.filter((id) => t.trials[id])
+    return (
+      <main className="screen block-intro" data-testid="train-choose">
+        <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Тренировка</span></header>
+        <h2>Сколько есть времени?</h2>
+        <ul className="sets">
+          <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Первое — «${TITLE[weak]}»: там недавно ошибался.` : ''}</span></button></li>
+          <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>
+          <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–2 минуты</b></button></li>
+          {miss && <li><button className="set-btn" data-testid="review-start" onClick={() => onReview(miss)}><b>Разобрать ошибку</b><span className="hint small">Около минуты: один приём и три похожих примера, без зачёта.</span></button></li>}
+        </ul>
+        {trials.length > 0 && (
+          <section className="chart-card" data-testid="fit-trials">
+            <h3>Уровни на пробу</h3>
+            <ul className="plan-rows roomy">
+              {trials.map((id) => {
+                const x = t.trials[id]
+                if (!x) return null
+                return (
+                  <li key={id}>
+                    <span>{TITLE[id]}: {x.stale ? `уровень изменился, теперь ${levelOf(t, id)}. Подбор был на ${x.q}` : `на пробу ${x.q}, сохранён ${x.s}`}</span>
+                    {x.stale && <button className="link" onClick={() => update(renewTrial(ref.current, id))}>Всё равно пробуем</button>}
+                    {!trialBegun(t, id) && <button className="link" aria-label={`Отменить подбор: ${TITLE[id]}`} onClick={() => dropTrial(id)}>Отменить</button>}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
+      </main>
+    )
+  }
+
+  if (!s) return null
   const key = HOWTO_OF[task] as string
   const label = `Блок ${s.block + 1} из ${s.plan.length} · ${TITLE[task]}`
 
   if (phase === 'intro') {
     const prev = s.log[s.log.length - 1]
+    const trial = t.trials[task]
     return (
       <main className="screen block-intro" data-testid="block-intro">
-        <header className="bar"><button className="link" onClick={onExit}>Выйти</button><span className="bar-label">Тренировка</span></header>
+        <header className="bar"><button className="link" onClick={leave}>Выйти</button><span className="bar-label">Тренировка</span></header>
         <ol className="steps" aria-label={`Блок ${s.block + 1} из ${s.plan.length}`}>
           {s.plan.map((_, i) => <li key={i} className={i < s.block ? 'done' : i === s.block ? 'now' : ''} />)}
         </ol>
@@ -115,9 +293,31 @@ export function Training({ onExit }: { onExit: () => void }) {
         {note && <p className="ladder-note" data-testid="ladder-note">{TITLE[note.task]}: {note.text}</p>}
         <p className="eyebrow" data-testid="block-count">Блок {s.block + 1} из {s.plan.length}</p>
         <h2>{TITLE[task]}</h2>
-        <p className="lead small">Около {BLOCK_MINUTES[task] ?? 5} минут. Твой уровень в этом задании: {level} из 20.</p>
+        <p className="lead small">{s.format === 'short' ? 'Пара коротких подходов.' : `Около ${BLOCK_MINUTES[task] ?? 5} минут.`} {trial?.on ? '' : `Твой уровень в этом задании: ${level} из 20.`}</p>
+        {trial?.on && (
+          <div className="notice" data-testid="fit-trial">
+            <p>Пробуем уровень {trial.q}. {trial.fresh ? `Обычный старт — ${trial.s}.` : `До подбора был ${trial.s}.`}</p>
+            {!trialBegun(t, task) && <button className="link" onClick={() => dropTrial(task)}>Вернуть {trial.s}</button>}
+          </div>
+        )}
+        {trial && !trial.on && !trial.stale && <p className="notice" data-testid="fit-later">Сначала закончим начатый уровень. Уровень {trial.q} из подбора — со следующего блока.</p>}
         <button className="btn" onClick={() => { setPhase(getSave().seenHowTo[key] ? 'play' : 'howto') }}>Начать блок</button>
-        <button className="btn secondary" onClick={onExit}>Закончить на сегодня</button>
+        {isEmptyStart(s) && !PLAN_OVERRIDE && (
+          <section className="chart-card" data-testid="plan">
+            <h3>В этом занятии</h3>
+            <ul className="plan-rows">
+              {s.plan.map((id, i) => <li key={id}><span>{i + 1}. {TITLE[id]}</span>{!swapped && <button className="link" aria-label={`Заменить «${TITLE[id]}»`} onClick={() => swap(i)}>Заменить</button>}</li>)}
+            </ul>
+            {!swapped && <p className="hint small">Одно задание можно заменить.</p>}
+            <button className="link" data-testid="fit-plan" onClick={() => openFit(s.format === 'short' && !s.plan.includes('palace') ? s.plan : [])}>Подобрать уровни</button>
+          </section>
+        )}
+        {s.block > 0 && (
+          <>
+            <button className="btn secondary" onClick={leave}>Продолжить позже</button>
+            <button className="link" onClick={finishEarly}>Завершить занятие</button>
+          </>
+        )}
         <p className="hint">Можно выйти в любой момент: продолжишь с того же места.</p>
       </main>
     )
@@ -130,18 +330,18 @@ export function Training({ onExit }: { onExit: () => void }) {
   let body
   if (task === 'find') body = <FindTask key={k} {...p} date={common.seed} level={level} rounds={rounds} />
   else if (task === 'blink') body = <BlinkTask key={k} {...p} date={common.seed} level={level} rounds={rounds} />
-  else if (task === 'count') body = <CountTask key={k} {...p} date={common.seed} level={level} rounds={rounds} />
+  else if (task === 'count') body = <CountTask key={k} {...p} date={common.seed} level={level} rounds={rounds} onMiss={(q, x) => onMiss({ late: x === null, picked: x === null ? null : String(x), count: q })} />
   else if (task === 'shift') body = <ShiftTask key={k} {...p} {...common} />
-  else if (task === 'next') body = <NextTask key={k} {...p} {...common} />
+  else if (task === 'next') body = <NextTask key={k} {...p} {...common} onMiss={(q, x) => onMiss({ late: false, picked: x, next: q })} />
   else if (task === 'order') body = <OrderTask key={k} {...p} {...common} />
-  else body = <PalaceTask key={k} {...p} {...common} saved={s.palace} onSave={(pl) => { const cur = ref.current; if (cur.session) update({ ...cur, session: { ...cur.session, palace: pl } }) }} />
+  else body = <PalaceTask key={k} {...p} {...common} saved={s.palace} onSave={onPalace} />
 
   return (
-    <main className="screen play" data-testid="training-play" data-task={task}>
-      <Bar label={label} steps={s.plan.length} current={s.block} onExit={onExit} what="тренировки" />
-      <p className="level-chip" data-testid="level-chip">Уровень {level}</p>
+    <Play data-testid="training-play" data-task={task}>
+      <Bar label={label} steps={s.plan.length} current={s.block} onExit={leave} what="тренировки" timed={task !== 'next'} finish={{ label: 'Завершить занятие совсем', onClick: finishEarly }} />
+      <p className="level-chip" data-testid="level-chip">Уровень {level}{t.trials[task]?.on ? ' · проба' : ''}</p>
       {note && note.task === task && <p className="ladder-note" data-testid="ladder-note" role="status">{note.text}</p>}
       {body}
-    </main>
+    </Play>
   )
 }

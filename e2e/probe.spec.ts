@@ -75,7 +75,7 @@ test('первая тренировка начинается с контроль
   expect(errors).toEqual([])
 })
 
-test('через 4 недели замер снова предлагается; без роста — «Пока без изменений»; без подстройки', async ({ page }) => {
+test('через 4 недели замер снова предлагается; снижение названо снижением; без подстройки', async ({ page }) => {
   test.setTimeout(120_000)
   const errors = watchErrors(page)
   await open(page, '2027-01-03', '&short=1')
@@ -85,8 +85,9 @@ test('через 4 недели замер снова предлагается; 
   await expect(page.getByTestId('probe-line')).toContainText('Пора на контрольный замер')
   await page.getByTestId('probe-start').click()
   await playProbe(page)
-  await expect(page.getByTestId('probe-headline')).toHaveText('Пока без изменений')
-  await expect(page.getByTestId('probe-lines')).toContainText('без изменений')
+  await expect(page.getByTestId('probe-headline')).toContainText('ниже')
+  await expect(page.getByTestId('probe-headline')).not.toContainText('Пока без изменений')
+  await expect(page.getByTestId('probe-lines')).toContainText('ряд короче, чем в прошлый раз')
   const saved = await page.evaluate(() => window.mindloop!.save())
   expect(saved.probes).toHaveLength(2)
   expect(saved.probes[1]?.index).toBe(1)
@@ -103,7 +104,9 @@ test('замер: условия те же, набор другой (значк�
   expect(glyphs).toBe(true)
   await page.getByTestId('probe-start').click()
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
+  await expect(page.getByTestId('howto')).toContainText('Зелёная звезда — жми, красный ромб — нет') // и в примере фигуры этого замера
   await page.getByTestId('howto').getByRole('button', { name: 'Понятно' }).click()
+  await expect(page.getByTestId('stop')).toContainText('Зелёная звезда — жми, красный ромб — нет')
   // второй замер (index 1): зелёная звезда вместо зелёного круга
   const stage = page.locator('.stop-stage[data-go="true"] svg')
   await expect(stage).toBeVisible({ timeout: 10_000 })
@@ -117,21 +120,22 @@ test('«Мой путь»: два разных блока с разными по
     window.mindloop!.loadDemo()
     window.mindloop!.inject({
       probes: [{ date: '2026-12-07', index: 0, stop: { acc: 88, rt: 540, hits: 40, misses: 5, falseAlarms: 5, total: 70 }, rulefind: { acc: 70, secs: 24, hits: 18, falsePicks: 2, missed: 7, targets: 25, boards: 5 }, back: { span: 5, tries: 7 } }, { date: '2027-01-04', index: 1, ...h }],
-      training: { levels: { find: 8, shift: 3 }, acc: {}, days: [1, 3, 6], done: [], lastPlan: [], session: null,
+      training: { levels: { find: 8, shift: 3 }, acc: {}, trials: {}, fitNo: {}, days: [1, 3, 6], done: [], short: [], lastPlan: [], session: null,
         blocks: [{ date: '2027-01-05', task: 'find', level: 4, correct: 8, total: 10 }, { date: '2027-02-08', task: 'find', level: 7, correct: 9, total: 10 }, { date: '2027-02-08', task: 'shift', level: 4, correct: 15, total: 20 }] },
     })
   }, high)
   await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('path-more').click()
   const better = page.getByTestId('path-better')
   const probe = page.getByTestId('path-probe')
-  await expect(better.getByRole('heading', { name: 'Стал лучше в игре' })).toBeVisible()
+  await expect(better.getByRole('heading', { name: 'Мои результаты' })).toBeVisible()
   await expect(probe.getByRole('heading', { name: 'Контрольный замер' })).toBeVisible()
   await expect(better.locator('svg.chart')).toHaveCount(4) // графики вызова дня на месте
   await expect(better.getByTestId('train-levels')).toContainText('Найди на месте')
   await expect(better.getByTestId('train-levels')).toContainText('уровень 4 → 8')
   await expect(probe).toContainText('Контрольный замер: задания, которых нет в тренировках. Это не диагноз и не лечение.')
   await expect(probe).toContainText('без норм и без сравнения с возрастом')
-  await expect(probe.getByTestId('path-verdict')).toHaveText('Кое-что выросло')
+  await expect(probe.getByTestId('path-verdict')).toHaveText('Все показатели выше')
   await expect(probe.locator('.bars li')).toHaveCount(6) // 3 задания × 2 замера
   // замер и тренировка не смешаны: в блоке замера нет уровней, в блоке «лучше в игре» нет замера
   await expect(probe).not.toContainText('уровень')
@@ -141,7 +145,7 @@ test('«Мой путь»: два разных блока с разными по
   expect(errors).toEqual([])
 })
 
-test('миграция: данные версии 0.2 в браузере открываются, вызов дня цел, после записи схема 3', async ({ page }) => {
+test('миграция: данные версии 0.2 в браузере открываются, вызов дня цел, после записи схема 6', async ({ page }) => {
   const errors = watchErrors(page)
   const legacy = {
     v: 1, schema: 1, soundOn: true, seenHowTo: { find: true },
@@ -155,11 +159,12 @@ test('миграция: данные версии 0.2 в браузере отк
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   await page.getByTestId('days').getByRole('button', { name: 'пт' }).click()
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-  expect(raw.schema).toBe(3)
+  expect(raw.schema).toBe(6)
   expect(raw.days['2026-11-30'].tasks.find).toEqual({ correct: 5, total: 6 })
   expect(raw.seenHowTo).toEqual({ find: true })
   expect(raw.training.days).toEqual([1, 3, 5, 6])
   await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('path-more').click()
   await expect(page.getByTestId('path-better')).toContainText('Найди на месте')
   expect(errors).toEqual([])
 })

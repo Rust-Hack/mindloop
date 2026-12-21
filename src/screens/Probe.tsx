@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { plural } from '../lib/dates'
 import { PROBE_NOTE, PROBE_PLAN, RULE_BOARDS, STOP_COUNT, headline, lines } from '../lib/probe'
 import { HOWTO_OF, TITLE } from '../lib/tasks'
-import { isFinished, isProbeFinished, newSession } from '../lib/training'
+import { activeProbe, isProbeFinished, newSession } from '../lib/training'
 import type { BackResult, ProbeRecord, RuleResult, StopResult, TrainSession } from '../lib/trainTypes'
 import { addProbe, getSave, getTraining, patch, setTraining, SHORT, today } from '../state'
 import { Bar } from '../ui/Bar'
+import { Play } from '../ui/Play'
+import { usePaused } from '../ui/pause'
 import { HowTo } from './HowTo'
 import { BackTask } from './train/BackTask'
 import { RuleFindTask } from './train/RuleFindTask'
@@ -13,38 +15,24 @@ import { StopTask } from './train/StopTask'
 
 type Phase = 'intro' | 'howto' | 'play' | 'summary'
 
-function begin(): TrainSession | null {
-  const t = getTraining()
-  if (t.session && (t.session.kind === 'train' ? !isFinished(t.session) : !isProbeFinished(t.session))) return t.session
-  const s = newSession('probe', today(), 'probe', [...PROBE_PLAN], t)
-  setTraining({ ...t, session: s })
-  return s
-}
+/** Продолжаем начатый замер или готовим новый. Новый пишется в сохранение, когда закончено первое задание. */
+const begin = (): TrainSession => activeProbe(getTraining()) ?? newSession('probe', today(), 'probe', [...PROBE_PLAN], getTraining())
 
 /** Контрольный замер: три задания, которых нет в тренировках, без подстройки. Незаконченное задание начинается заново. */
 export function Probe({ onExit }: { onExit: () => void }) {
-  const [s, setS] = useState<TrainSession | null>(begin)
-  const [phase, setPhase] = useState<Phase>(() => (s && s.kind === 'probe' && isProbeFinished(s) ? 'summary' : 'intro'))
+  const [s, setS] = useState<TrainSession>(begin)
+  const [phase, setPhase] = useState<Phase>(() => (isProbeFinished(s) ? 'summary' : 'intro'))
+  const paused = usePaused()
   const probes = getSave().probes
-  const index = s?.kind === 'probe' && s.block >= s.plan.length ? probes.length - 1 : probes.length
+  const index = s.block >= s.plan.length ? probes.length - 1 : probes.length
 
-  if (!s) return null
-  if (s.kind !== 'probe') {
-    return (
-      <main className="screen">
-        <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Контрольный замер</span></header>
-        <p className="notice">Сначала закончи тренировку: она уже начата.</p>
-      </main>
-    )
-  }
-
-  const save = (ns: TrainSession) => { setS(ns); setTraining({ ...getTraining(), session: ns }) }
+  const save = (ns: TrainSession) => { setS(ns); setTraining({ ...getTraining(), probe: ns }) }
 
   if (phase === 'summary') {
     const cur = probes[probes.length - 1]
     const prev = probes[probes.length - 2]
     const ls = cur && prev ? lines(prev, cur) : []
-    const close = () => { setTraining({ ...getTraining(), session: null }); onExit() }
+    const close = () => { setTraining({ ...getTraining(), probe: null }); onExit() }
     return (
       <main className="screen" data-testid="probe-summary">
         <p className="eyebrow">Контрольный замер</p>
@@ -72,7 +60,7 @@ export function Probe({ onExit }: { onExit: () => void }) {
       const rec: ProbeRecord = { date: today(), index: probes.length, ...partial }
       addProbe(rec)
       // замер не считается тренировкой: дату в `done` не пишем
-      setTraining({ ...getTraining(), session: ns })
+      setTraining({ ...getTraining(), probe: ns })
       setS(ns)
       setPhase('summary')
     } else {
@@ -97,16 +85,17 @@ export function Probe({ onExit }: { onExit: () => void }) {
       </main>
     )
   }
-  if (phase === 'howto') return <HowTo keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
+  if (phase === 'howto') return <HowTo keyName={key} probe={index} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
 
+  // Пауза прерывает замер: задание снимаем с экрана и после паузы начинаем заново, иначе условия были бы разными.
   let body
   if (task === 'stop') body = <StopTask key={task} index={index} count={SHORT ? 12 : STOP_COUNT} onDone={(r: StopResult) => finishTask({ stop: r })} />
   else if (task === 'rulefind') body = <RuleFindTask key={task} index={index} boards={SHORT ? 1 : RULE_BOARDS} onDone={(r: RuleResult) => finishTask({ rulefind: r })} />
   else body = <BackTask key={task} index={index} onDone={(r: BackResult) => finishTask({ back: r })} />
   return (
-    <main className="screen play" data-testid="probe-play" data-task={task}>
-      <Bar label={`Замер · ${TITLE[task]}`} steps={s.plan.length} current={s.block} onExit={onExit} what="замера" note="Это задание начнётся заново. Готовые задания замера сохранятся." />
-      {body}
-    </main>
+    <Play data-testid="probe-play" data-task={task}>
+      <Bar label={`Замер · ${TITLE[task]}`} steps={s.plan.length} current={s.block} onExit={onExit} what="замера" note="Это задание начнётся заново, даже если останешься. Готовые задания замера сохранятся." awayNote="Замер прервался, поэтому это задание начнётся заново." timed />
+      {paused ? null : body}
+    </Play>
   )
 }

@@ -18,6 +18,9 @@ export function longDate(key: string): string {
   return `${dt.getUTCDate()} ${MONTHS[dt.getUTCMonth()]}, ${WEEKDAYS[dt.getUTCDay()]}`
 }
 
+/** «1 декабря» */
+export const dayMonth = (key: string): string => longDate(key).replace(/,.*/, '')
+
 /** «01.12» */
 export const shortDate = (key: string): string => `${key.slice(8, 10)}.${key.slice(5, 7)}`
 

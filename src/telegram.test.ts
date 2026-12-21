@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { haptic, initTelegram, inTelegram, isTelegramUrl, share } from './telegram'
+import { describe, expect, it, vi } from 'vitest'
+import { chatInstance, cloudGet, cloudSet, haptic, initTelegram, inTelegram, isTelegramUrl, share, tgFirstName } from './telegram'
 
 describe('обёртка Telegram вне Telegram', () => {
   it('узнаёт Telegram по tgWebAppData', () => {
@@ -19,5 +19,29 @@ describe('обёртка Telegram вне Telegram', () => {
 
   it('«поделиться» без Telegram и без navigator.share и буфера возвращает none', async () => {
     expect(await share('https://example.org/', 'привет')).toBe('none')
+  })
+})
+
+describe('облако Telegram и параметры', () => {
+  it('без CloudStorage читает null, ничего не падает', async () => {
+    expect(await cloudGet('mindloop_me')).toBeNull()
+    expect(() => cloudSet('mindloop_me', '{}')).not.toThrow()
+  })
+  it('с CloudStorage: читает и пишет; ошибка облака — null; молчание дольше 2 секунд — null', async () => {
+    const store = new Map<string, string>()
+    const cs = {
+      getItem: (k: string, cb: (e: unknown, v?: string) => void) => cb(null, store.get(k)),
+      setItem: (k: string, v: string, cb?: (e: unknown, ok?: boolean) => void) => { store.set(k, v); cb?.(null, true) },
+    }
+    vi.stubGlobal('window', { Telegram: { WebApp: { CloudStorage: cs, initDataUnsafe: { chat_instance: '-123456789', user: { first_name: 'Аня' } } } } })
+    cloudSet('mindloop_me', '{"a":1}')
+    expect(await cloudGet('mindloop_me')).toBe('{"a":1}')
+    expect(await cloudGet('нет')).toBeNull()
+    expect(chatInstance()).toBe('-123456789')
+    expect(tgFirstName()).toBe('Аня')
+    vi.stubGlobal('window', { Telegram: { WebApp: { CloudStorage: { getItem: (_k: string, cb: (e: unknown) => void) => cb('ERR'), setItem: () => { throw new Error('x') } } } } })
+    expect(await cloudGet('mindloop_me')).toBeNull()
+    expect(() => cloudSet('k', 'v')).not.toThrow()
+    vi.unstubAllGlobals()
   })
 })

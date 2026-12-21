@@ -1,11 +1,16 @@
 // Общее состояние игры: сохранение, «сегодня», тестовый режим. Читается через useSyncExternalStore.
+import { carryFrom, isDone, minskDay, newCapsule, open, statusOf, toDone, type Capsule, type CapsuleDone, type CapsulePair } from './lib/capsule'
 import { minskDateKey, pairQuestion } from './lib/daily'
 import { addDays, isDateKey } from './lib/dates'
-import { answer, doneToday, type SetId } from './lib/piggy'
-import type { Progress } from './lib/progress'
-import type { ProbeRecord, TrainingData } from './lib/trainTypes'
+import { answer, doneToday, guessed, type AnswerMode, type CardState, type SetId } from './lib/piggy'
+import * as pilot from './lib/pilot'
+import { addTo, type Miss } from './lib/misses'
+import { currentStep, isStarted, startProgress, type Progress } from './lib/progress'
+import { isEmptyStart } from './lib/training'
+import type { ProbeRecord, TrainingData, Trial } from './lib/trainTypes'
 import { dayShare, streakInfo, type DayRecord, type StreakInfo, type TaskResult } from './lib/score'
-import { loadSave, setPersistence, writeSave, emptySave, type SaveData } from './storage'
+import type { FriendsData } from './lib/friends'
+import { changedOutside, emptySave, isPersistent, loadSave, setPersistence, storageWorks, writeSave, type SaveData } from './storage'
 
 const q = new URLSearchParams(globalThis.location?.search ?? '')
 /** Тестовый режим: без сохранения и без Telegram, дату можно подставить. */
@@ -15,15 +20,58 @@ let dateOverride: string | null = TEST && isDateKey(q.get('date')) ? q.get('date
 export const PERSIST = TEST && q.get('persist') === '1'
 if (TEST && !PERSIST) setPersistence(false)
 
-let save: SaveData = loadSave()
+/** Последний ответ капсулы дан — итог сразу уходит в историю, а пара на возврат откладывается. Сама капсула остаётся до экрана «Итог» и второй раз не считается.
+ *  Так же доводится капсула из версии 1.0, где итог записывался только по кнопке. */
+function settled(s: SaveData): SaveData {
+  const c = s.capsule
+  if (!c || c.closed || !isDone(c)) return s
+  const { pt: _pt, ...rest } = c
+  void _pt
+  return { ...s, capsules: [...s.capsules, toDone(c, minskDay(c.openedAt ?? nowMs()), c.doneAt ? minskDay(c.doneAt) : undefined)], carry: carryFrom(c), capsule: { ...rest, closed: true } }
+}
+
+let save: SaveData = emptySave()
 let tick = 0
 const subs = new Set<() => void>()
 const emit = () => { tick++; subs.forEach((f) => f()) }
+
+/** Игру открыли ещё в одном окне, и оно уже записало своё: здесь больше ничего не пишем, просим обновить. */
+let conflict = false
+export const hasConflict = (): boolean => conflict
+
+/** Записать новое состояние вместе со счётчиками «Итогов теста» — одним сохранением. true — дошло до хранилища. */
+function commit(next: SaveData, ev?: pilot.Event): boolean {
+  if (conflict || changedOutside()) { conflict = true; emit(); return false }
+  const date = today()
+  let p = save.pilot ? pilot.settle(save.pilot, save.capsule, date) : null
+  if (p && ev && pilot.counting(p, date)) p = ev(p, { day: pilot.dayNo(p, date), now: nowMs() })
+  return store({ ...next, pilot: p })
+}
+function store(next: SaveData): boolean {
+  save = next
+  const ok = writeSave(save)
+  if (!ok && isPersistent() && save.pilot && !save.pilot.over && !save.pilot.gap) save = { ...save, pilot: { ...save.pilot, gap: true } }
+  return ok
+}
+/** То же, но при сбое записи возвращаем всё как было. Если записало другое окно — не трогаем: там его свежие ответы. */
+function commitOrBack(next: SaveData, ev?: pilot.Event): boolean {
+  const before = save
+  if (commit(next, ev)) return true
+  if (conflict) return false
+  if (!isPersistent()) return true
+  save = before
+  writeSave(before)
+  return false
+}
 
 export const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f))
 export const getTick = () => tick
 export const getSave = () => save
 export const today = (): string => dateOverride ?? minskDateKey()
+/** Тестовый режим: время суток по Минску (`&clock=20:00`), вместе с подставленной датой. */
+let clock = TEST && /^\d\d:\d\d$/.test(q.get('clock') ?? '') ? (q.get('clock') as string) : '12:00'
+/** Точное время: капсуле нужны часы, а не только дата. */
+export const nowMs = (): number => (dateOverride ? Date.parse(`${dateOverride}T${clock}:00+03:00`) : Date.now())
 /** Сколько ждём на показах (в тестовом режиме быстрее). */
 export const speed = TEST ? Math.min(1, Math.max(0.05, Number(q.get('speed') ?? 0.1) || 0.1)) : 1
 
@@ -34,57 +82,236 @@ export const PLAN_OVERRIDE: string[] | null = TEST && q.get('plan') ? (q.get('pl
 /** Тестовый режим: `&choice=1` — на каждом повторении в Копилке выбор из 4 вариантов (иначе он выпадает примерно раз в четыре карточки). */
 export const FORCE_CHOICE = TEST && q.get('choice') === '1'
 
-/** Пересчитать «сегодня» (после полуночи по Минску). */
-export const refresh = () => emit()
-
-export function patch(p: Partial<Omit<SaveData, 'v'>>): void {
-  save = { ...save, ...p }
-  writeSave(save)
+/** Пересчитать «сегодня» (после полуночи по Минску): заодно закрыть срок теста и убрать итог, который пора стереть. */
+export function refresh(): void {
+  if (changedOutside()) conflict = true
+  tickPilot()
   emit()
 }
 
+export function patch(p: Partial<Omit<SaveData, 'v'>>): void {
+  commit({ ...save, ...p })
+  emit()
+}
+
+// ---------- «Итоги теста» ----------
+/** Снять метки теста с текущих попыток: чужому или удалённому тесту они не нужны. */
+function unmark(s: SaveData): SaveData {
+  const clean = <T extends { pt?: unknown }>(x: T): T => { const { pt: _pt, ...rest } = x; void _pt; return rest as T }
+  const t = s.training
+  return {
+    ...s,
+    progress: s.progress && clean(s.progress), old: s.old && clean(s.old), capsule: s.capsule && clean(s.capsule), misses: s.misses.map(clean),
+    training: { ...t, session: t.session && clean(t.session), trials: Object.fromEntries(Object.entries(t.trials).map(([k, x]) => [k, clean(x)])) },
+  }
+}
+function tickPilot(): void {
+  const p = save.pilot
+  if (!p || conflict) return
+  if (pilot.isExpired(p, today())) { if (!changedOutside()) store({ ...unmark(save), pilot: null }) }
+  else if (pilot.settle(p, save.capsule, today()) !== p) commit(save)
+}
+/** Идёт ли счёт прямо сейчас. */
+const counts = (): boolean => { const p = save.pilot; return !!p && pilot.counting(pilot.settle(p, save.capsule, today()), today()) }
+/** Согласие. Второе нажатие и другое окно ничего не меняют; false — телефон не сохраняет. Начатое раньше в счёт не идёт. */
+export function startPilot(): boolean {
+  if (save.pilot) return true
+  if (conflict || changedOutside()) { conflict = true; emit(); return false }
+  if (isPersistent() && !storageWorks()) return false
+  const before = save
+  const clean = unmark(save)
+  const s = clean.training.session
+  const next = { ...clean, training: { ...clean.training, session: s && !isEmptyStart(s) ? { ...s, pt: 0 as const } : s }, pilot: pilot.newPilot(today()) }
+  if (!store(next) && isPersistent()) { save = before; writeSave(before); return false }
+  emit()
+  return true
+}
+export function deletePilot(): void {
+  if (conflict || changedOutside()) conflict = true
+  else store({ ...unmark(save), pilot: null })
+  emit()
+}
+/** Числа на сейчас и номер дня (после конца — 14). */
+export function pilotView(): { p: pilot.Pilot; day: number; back: boolean } | null {
+  if (!save.pilot) return null
+  const p = pilot.settle(save.pilot, save.capsule, today())
+  return { p: pilot.viewOf(p, save.capsule, nowMs()), day: p.over ? pilot.PILOT_DAYS : pilot.dayNo(p, p.last), back: pilot.clockBack(p, today()) }
+}
+/** Событие теста, которое не меняет саму игру (подбор, время в Копилке). Без теста ничего не пишем. */
+export function track(ev: pilot.Event): void {
+  if (counts()) commit(save, ev)
+}
+
 export const getProgress = (): Progress | null => save.progress
-export function setProgress(p: Progress | null): void {
-  save = { ...save, progress: p }
-  writeSave(save)
+/** Новый зачётный вызов: во время теста попытка получает метку. */
+export function beginCall(date: string, hadYesterday: boolean): Progress {
+  const fresh = startProgress(date, hadYesterday)
+  const p: Progress = counts() ? { ...fresh, pt: save.pilot?.calls.started ? 2 : 1 } : fresh
+  commit({ ...save, progress: p }, pilot.callStart)
+  return p
+}
+const stopOf = (p: Progress): pilot.Stop => {
+  if (!isStarted(p)) return 'start'
+  const step = currentStep(p)
+  return step === 'capsule' || step === 'blink' || step === 'count' ? step : 'find'
+}
+/** Ход вызова. `answered` — принят ответ: сегодня играли. */
+export function setProgress(p: Progress | null, answered = false): void {
+  const evs = [
+    ...(answered ? [pilot.act] : []),
+    ...(answered && p?.pt && p.n === 0 && p.done === 1 ? [pilot.callFirst] : []),
+    ...(p?.pt === 1 ? [pilot.callStop(stopOf(p))] : []),
+  ]
+  commit({ ...save, progress: p }, pilot.both(...evs))
+}
+
+/** Недоигранный вызов прошлого дня. Сегодняшнему не мешает: доигрывается отдельно и вне зачёта. */
+export function getOld(date = today()): Progress | null {
+  const p = save.progress
+  if (p && p.date !== date && isStarted(p)) return p
+  return save.old
+}
+/** Убрать старую попытку из места сегодняшнего вызова (она остаётся в `old`) или записать её ход. */
+export function setOld(old: Progress | null, date = today()): void {
+  commit({ ...save, old, progress: save.progress && save.progress.date === date ? save.progress : null })
+}
+
+/** Запомнить ошибку, которую можно разобрать. Экран не перерисовываем: ответ ещё показывается. */
+export function addMiss(m: Omit<Miss, 'id'>): void {
+  commit({ ...save, misses: addTo(save.misses, { ...m, id: `${m.date}:${Date.now().toString(36)}:${save.misses.length}` }) })
+}
+const setMiss = (id: string, p: Partial<Miss>): SaveData => ({ ...save, misses: save.misses.map((m) => (m.id === id ? { ...m, ...p } : m)) })
+/** Разбор конкретной ошибки открыт (повторный вход в незаконченный — тот же разбор). */
+export function reviewOpened(id: string): void {
+  const m = save.misses.find((x) => x.id === id)
+  if (m && !m.done && !m.pt && counts()) commit(setMiss(id, { pt: 1 }), pilot.reviewStart)
+}
+export function reviewed(id: string): void {
+  const mine = save.misses.find((x) => x.id === id)?.pt === 1
+  commit(setMiss(id, { done: true, ...(mine ? { pt: 2 as const } : {}) }), mine ? pilot.reviewDone : undefined)
+  emit()
 }
 
 export const getTraining = (): TrainingData => save.training
 /** Тренировка пишется после каждого ответа; экран не перерисовываем (ход держит сам экран). */
-export function setTraining(t: TrainingData, notify = false): void {
-  save = { ...save, training: t }
-  writeSave(save)
+export function setTraining(t: TrainingData, notify = false, ev?: pilot.Event): void {
+  commit({ ...save, training: t }, ev)
   if (notify) emit()
 }
+/** Принят обычный ответ тренировки. Первый ответ занятия во время теста ставит на нём метку, поэтому запись возвращаем экрану. */
+export function trainAnswer(t: TrainingData): TrainingData {
+  const s = t.session
+  const first = !!s && s.pt === undefined && counts()
+  const next = first && s ? { ...t, session: { ...s, pt: 1 as const } } : t
+  commit({ ...save, training: next }, first ? pilot.both(pilot.act, pilot.run(s?.format === 'short' ? 'short' : 'full', 'started')) : pilot.act)
+  return next
+}
+/** Принять уровни из подбора (`ids` — по каким заданиям решали). false — телефон не сохранил, ничего не изменилось. */
+export function acceptTraining(t: TrainingData, ids: string[]): boolean {
+  const taken = ids.filter((id) => t.trials[id])
+  const trials = counts() ? { ...t.trials, ...Object.fromEntries(taken.map((id) => [id, { ...(t.trials[id] as Trial), pt: 1 as const }])) } : t.trials
+  // Прежние предложения, которые этот подбор заменил или снял, до проверки уже не дойдут.
+  const gone = ids.filter((id) => save.training.trials[id]?.pt).length
+  return commitOrBack({ ...save, training: { ...t, trials } }, pilot.both(pilot.fitTaken(taken.length), pilot.fitDropped(gone)))
+}
 export function addProbe(rec: ProbeRecord): void {
-  save = { ...save, probes: [...save.probes, rec] }
-  writeSave(save)
+  commit({ ...save, probes: [...save.probes, rec] })
   emit()
+}
+
+/** Капсула собрана: пишем сразу, она не зависит от того, доиграют ли вызов. Вернувшаяся пара уже внутри, второй раз её не ждём. */
+export function createCapsule(day: string, pairs: CapsulePair[]): void {
+  const prev = save.capsule
+  const mine = !!save.progress?.pt && counts() // капсулы из вызовов, начатых до теста, не считаем
+  const c: Capsule = { ...newCapsule(day, today(), nowMs(), pairs), ...(mine ? { pt: save.pilot?.first ? (2 as const) : (1 as const) } : {}) }
+  commit({ ...save, capsule: c, carry: null }, pilot.both(pilot.act, mine ? pilot.capsuleMade(c, prev) : pilot.capsuleGone(prev)))
+}
+/** «Сегодня без капсулы». */
+export function skipCapsule(): void {
+  if (save.progress?.pt) track(pilot.capsuleNone)
+}
+/** Капсула пишется после каждого действия; экран не перерисовываем (ход держит сам экран). Последний ответ сразу закрывает её. */
+export function setCapsule(c: Capsule | null): void {
+  const more = !!c && c.id === save.capsule?.id && c.answers.length > save.capsule.answers.length
+  commit(settled({ ...save, capsule: c }), more && c ? (isDone(c) ? pilot.both(pilot.act, pilot.capsuleDone(c)) : pilot.act) : undefined)
+}
+export function setForecast(forecast: number | null): void {
+  if (save.capsule) setCapsule({ ...save.capsule, forecast })
+}
+/** Ждёт ли капсула открытия прямо сейчас: тогда главная кнопка экрана — её. */
+export function capsuleWaits(): boolean {
+  const kind = save.capsule ? statusOf(save.capsule, nowMs()).kind : 'early'
+  return kind === 'ready' || kind === 'done'
+}
+/** Открыть капсулу: время первого открытия запоминается, по нему считаем настоящий перерыв. */
+export function openCapsule(): Capsule | null {
+  const c = save.capsule
+  if (!c) return null
+  const kind = statusOf(c, nowMs()).kind
+  if (kind === 'early' || kind === 'old') return null
+  const o = open(c, nowMs())
+  if (o !== c) commit({ ...save, capsule: o }, pilot.act)
+  return o
+}
+/** Открыли «Итог» законченной капсулы: в историю она уже записана, на главном экране больше не нужна. */
+export function closeCapsule(c: Capsule): CapsuleDone {
+  if (save.capsule?.id === c.id) commit({ ...settled(save), capsule: null })
+  return toDone(c, minskDay(c.openedAt ?? nowMs()))
 }
 
 /** Копилка: выбранные наборы (можно оба). */
 export function setPiggySets(sets: SetId[]): void {
-  save = { ...save, piggy: { ...save.piggy, sets } }
-  writeSave(save)
+  commit({ ...save, piggy: { ...save.piggy, sets } })
   emit()
 }
+/** Последний верный выбор из вариантов и карточка до него: нужны, если игрок скажет «Угадал». */
+let lastPick: { prev: CardState; day: string } | null = null
 /** Копилка: записывает ответ по карточке сразу (вышел — ничего не потеряно) и считает дневные лимиты. */
-export function answerPiggy(id: string, set: SetId, ok: boolean): void {
+export function answerPiggy(id: string, set: SetId, ok: boolean, mode: AnswerMode = 'self'): void {
   const date = today()
   const prev = save.cards.find((c) => c.id === id)
-  const next = answer(prev, id, set, ok, date)
+  const next = answer(prev, id, set, ok, date, mode)
   const cards = prev ? save.cards.map((c) => (c.id === id ? next : c)) : [...save.cards, next]
   const d = doneToday(save.piggy, date)
-  save = { ...save, cards, piggy: { ...save.piggy, day: date, newDone: d.newDone + (prev ? 0 : 1), revDone: d.revDone + (prev ? 1 : 0), revOk: d.revOk + (prev && ok ? 1 : 0) } }
-  writeSave(save)
+  lastPick = prev && ok && mode === 'pick' ? { prev, day: date } : null
+  commit({ ...save, cards, piggy: { ...save.piggy, day: date, newDone: d.newDone + (prev ? 0 : 1), revDone: d.revDone + (prev ? 1 : 0), revOk: d.revOk + (prev && ok ? 1 : 0) } }, pilot.act)
   emit()
 }
+
+/** Копилка: «Угадал» — верный выбор успехом не считаем, но прежнюю коробку оставляем. Второе нажатие ничего не меняет;
+ *  счётчик убавляем только в том дне, когда был ответ. */
+export function guessPiggy(id: string): void {
+  const last = lastPick
+  if (!last || last.prev.id !== id) return
+  lastPick = null
+  const p = save.piggy
+  commit({ ...save, cards: save.cards.map((c) => (c.id === id ? guessed(c, last.prev, today()) : c)), piggy: p.day === last.day ? { ...p, revOk: Math.max(0, p.revOk - 1) } : p })
+  emit()
+}
+
+export const getFriends = (): FriendsData => save.friends
+/** Друзья: пишем после каждого изменения; экран перерисовывается, если notify. */
+export function setFriends(f: FriendsData, notify = true): void {
+  commit({ ...save, friends: f })
+  if (notify) emit()
+}
+
+/** Тестовый режим: `&net=mock` — поддельный сервер в памяти, `&net=real` — настоящий (на нём проверки не гонять), без параметра — сети нет.
+ *  `&chat=<номер>` — как будто игра открыта из чата, `&tgname=<имя>` — имя из Telegram, `&friends=N` — N друзей в поддельном сервере. */
+export const NET_MODE: 'mock' | 'real' | 'off' = TEST ? (q.get('net') === 'mock' ? 'mock' : q.get('net') === 'real' ? 'real' : 'off') : 'real'
+/** Тестовый режим: `&fit=5` — на каждое задание подбора 5 секунд вместо минуты-двух. */
+export const FIT_LIMIT_MS: number | null = TEST && Number(q.get('fit')) > 0 ? Number(q.get('fit')) * 1000 : null
+export const TEST_CHAT = TEST ? q.get('chat') : null
+export const TEST_OFFLINE = TEST && q.get('offline') === '1'
+export const TEST_TGNAME = TEST ? q.get('tgname') : null
+export const TEST_FRIENDS = TEST ? Math.max(0, Math.min(4, Number(q.get('friends') ?? 0) || 0)) : 0
 
 /** Записывает итог дня. Повторное прохождение в тот же день не засчитывается (false). */
 export function commitDay(rec: DayRecord): boolean {
   if (save.days[rec.date]) return false
-  save = { ...save, days: { ...save.days, [rec.date]: rec }, progress: save.progress?.date === rec.date ? null : save.progress }
-  writeSave(save)
+  const mine = save.progress?.date === rec.date ? save.progress.pt : undefined
+  commit({ ...save, days: { ...save.days, [rec.date]: rec }, progress: save.progress?.date === rec.date ? null : save.progress },
+    mine ? pilot.both(pilot.callDone, ...(mine === 1 ? [pilot.callStop('done')] : [])) : undefined)
   emit()
   return true
 }
@@ -107,11 +334,14 @@ declare global {
     mindloop?: {
       date(): string
       setDate(d: string): void
+      setClock(t: string): void
+      setSaved(): void
       save(): SaveData
       reset(): void
       loadDemo(includeToday?: boolean): void
       inject(p: Partial<SaveData>): void
       share: { last: string | null }
+      net?: { offline(on: boolean): void; delay(ms: number): void; reset(): void; log: string[] }
       blinkTarget: { x: number; y: number } | null
       dayShare(d: DayRecord): number | null
       pairQuestion(date: string, i: number): { word: string; options: string[]; answer: string }
@@ -119,10 +349,16 @@ declare global {
   }
 }
 
+save = settled(loadSave())
+tickPilot()
+
 if (TEST) {
   window.mindloop = {
     date: today,
-    setDate(d) { if (isDateKey(d)) { dateOverride = d; emit() } },
+    setDate(d) { if (isDateKey(d)) { dateOverride = d; refresh() } },
+    setClock(t) { clock = t; refresh() },
+    /** Записать текущее состояние в хранилище (для проверок перезагрузки). */
+    setSaved() { writeSave(save) },
     save: () => structuredClone(save),
     reset() { save = emptySave(); emit() },
     loadDemo(includeToday = false) {
@@ -131,7 +367,7 @@ if (TEST) {
       save = { ...save, days }
       emit()
     },
-    inject(p) { save = { ...save, ...p }; emit() },
+    inject(p) { save = settled({ ...save, ...p }); emit() },
     share: { last: null },
     blinkTarget: null,
     dayShare,

@@ -3,6 +3,16 @@ import { expect, type Page } from '@playwright/test'
 /** Попыток в подходе на уровне 4 (старт). */
 export const ROUNDS: Record<string, number> = { find: 10, blink: 10, shift: 20, count: 10, next: 10, order: 5, palace: 6 }
 
+/** Ряд фигур, где меняются и форма, и цвет: самый высокий разбор. */
+export const GLYPH_ROW = { kind: 'glyph', shown: ['square-blue', 'star-purple', 'square-green', 'star-blue', 'square-purple', 'star-green'], options: ['square-purple', 'star-purple', 'square-blue', 'star-blue'], answer: 'square-blue', shapes: ['square', 'star'], colors: ['blue', 'purple', 'green'] }
+
+/** Новое занятие: выбрать полное или короткое (начатое продолжается без выбора). */
+export async function beginTraining(page: Page, format: 'full' | 'short' = 'full') {
+  await page.getByTestId('train-start').click()
+  await page.getByTestId(`format-${format}`).click()
+  await expect(page.getByTestId('block-intro')).toBeVisible()
+}
+
 /** Нажать «Начать блок», закрыть «Как играть», если есть. */
 export async function startBlock(page: Page) {
   await page.getByRole('button', { name: 'Начать блок' }).click()
@@ -40,6 +50,7 @@ export async function answerSet(page: Page, task: string, n: number, wrong: bool
       const pick = isWrong(k) ? (all.find((o) => o !== a) as string) : a
       await page.locator(`[data-option="${pick}"]`).click()
       await expect(el).toHaveCount(0)
+      if (isWrong(k)) await page.getByRole('button', { name: 'Понятно, дальше' }).click() // после ошибки игра объясняет правило; следующий вопрос — сразу
     } else if (task === 'order') {
       const el = page.locator('[data-testid=order][data-answer]')
       await el.waitFor({ timeout: 20_000 })
@@ -59,7 +70,7 @@ export async function answerSet(page: Page, task: string, n: number, wrong: bool
       await expect(el).toHaveCount(0)
     } else if (task === 'count') {
       const expr = page.getByTestId('expr')
-      await expect(expr).toBeVisible({ timeout: 15_000 })
+      await page.locator('.opts2 button:enabled').first().waitFor({ timeout: 15_000 }) // на стыке подходов ещё виден прошлый, уже отвеченный пример
       const shown = ((await expr.textContent()) ?? '').replace(' = ?', '')
       const tk = shown.split(' ')
       let res = Number(tk[0])

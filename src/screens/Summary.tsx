@@ -1,11 +1,14 @@
 import { useState } from 'react'
-import { CONFIG } from '../config'
-import { TASKS, poseFor, chatText, dayShare, emojiFor, streakInfo, squareFor, type DayRecord } from '../lib/score'
+import { tomorrowText } from '../lib/capsule'
+import { solveCount } from '../lib/explain'
+import { missToReview, type Miss } from '../lib/misses'
+import { TASKS, poseFor, chatText, dayShare, emojiFor, dayTotal, partsLine, streakInfo, type DayRecord } from '../lib/score'
+import { shortDate } from '../lib/dates'
+import { sameLevel } from '../lib/series'
 import { Mascot } from '../Mascot'
-import { getSave, TEST } from '../state'
+import { getSave, TEST, today } from '../state'
+import { shareLink } from '../social'
 import { share } from '../telegram'
-
-const pct = (x: number) => `${Math.round(x * 100)}%`
 
 function warmLine(s: number | null): string {
   if (s === null) return ''
@@ -14,15 +17,28 @@ function warmLine(s: number | null): string {
   return 'Бывает. Завтра будет новый набор.'
 }
 
-export function Summary({ day }: { day: DayRecord }) {
+/** Одна подсказка по дню: пример, который можно разобрать, иначе — приём для самого слабого задания. */
+const TIPS = { find: 'Места: попробуй сначала запомнить верхний ряд, потом нижний.', blink: 'Внимание: смотри на точку в центре, вспышку у края заметишь и так.' }
+function tipFor(day: DayRecord): string {
+  const weak = (['find', 'blink'] as const).map((id) => ({ id, r: day.tasks[id] })).filter((x) => x.r && x.r.correct < x.r.total * 0.75).sort((a, b) => (a.r?.correct ?? 0) / (a.r?.total ?? 1) - (b.r?.correct ?? 0) / (b.r?.total ?? 1))[0]
+  return weak ? TIPS[weak.id] : ''
+}
+
+export function Summary({ day, onReview }: { day: DayRecord; onReview: (m: Miss) => void }) {
   const [status, setStatus] = useState<'' | 'copy' | 'none'>('')
   const info = streakInfo(Object.keys(getSave().days), day.date)
-  const link = CONFIG.tgAppLink || CONFIG.link
+  const link = shareLink()
   const text = `${chatText(day, info.current)}\nСыграть тоже:`
   const mine = dayShare(day)
-  const prev = Object.values(getSave().days).filter((d) => d.date < day.date && dayShare(d) !== null).sort((a, b) => (a.date < b.date ? 1 : -1))[0]
-  const prevShare = prev ? dayShare(prev) : null
+  // сравниваем только с прошлым днём такой же сложности, а не с любым вчерашним
+  const same = sameLevel(Object.values(getSave().days), dayTotal, day.date)
+  const total = dayTotal(day)
+  const was = same ? dayTotal(getSave().days[same.from.date] as DayRecord) : null
   const pose = poseFor(mine)
+  const miss = missToReview(getSave().misses, day.date, 1, 'day')
+  const tip = miss?.count ? `${miss.late ? 'На счёте вышло время. ' : ''}${solveCount(miss.count).short}.` : tipFor(day) || warmLine(mine)
+  const c = getSave().capsule
+  const tomorrow = c && c.madeOn === today() && c.answers.length === 0 ? tomorrowText(c) : ''
 
   const send = async () => {
     if (TEST && window.mindloop) window.mindloop.share.last = `${text} ${link}`
@@ -36,35 +52,14 @@ export function Summary({ day }: { day: DayRecord }) {
         {pose && <Mascot pose={pose} size={80} className="mascot-result" />}
         <p className="sq-row" aria-label="Квадраты дня">
           {TASKS.map((t) => <span key={t.id} className="sq-big" title={t.title}>{emojiFor(day.tasks[t.id])}</span>)}
-          <span className="sq-big" title="Вчерашнее">{day.yesterday ? emojiFor(day.yesterday) : '🧠'}</span>
+          {day.yesterday && <span className="sq-big" title="Вчерашнее">{emojiFor(day.yesterday)}</span>}
         </p>
-        {mine !== null && (
-          <p className="vs">
-            Вызов дня сыгран. В игре сегодня <b>{pct(mine)}</b>{prevShare !== null ? <span className="hint"> · в прошлый раз {pct(prevShare)}</span> : null}
-          </p>
-        )}
-        <p className="warm">{warmLine(mine)}</p>
-        <details className="more-details">
-          <summary>Подробнее по заданиям</summary>
-          <ul className="sq-grid">
-            {TASKS.map((t) => {
-              const r = day.tasks[t.id]
-              return (
-                <li key={t.id} className={`sqcard ${squareFor(r)}`}>
-                  <span className="sq-big" aria-hidden="true">{emojiFor(r)}</span>
-                  <span className="sq-text"><span className="sq-title">{t.title}</span>
-                  <span className="sq-count">{r ? `${r.correct} из ${r.total}` : ''}</span></span>
-                </li>
-              )
-            })}
-            <li className={`sqcard ${squareFor(day.yesterday)}`}>
-              <span className="sq-big" aria-hidden="true">{day.yesterday ? emojiFor(day.yesterday) : '🧠'}</span>
-              <span className="sq-text"><span className="sq-title">Вчерашнее</span>
-              <span className="sq-count">{day.yesterday ? `${day.yesterday.correct} из ${day.yesterday.total}` : 'завтра спрошу'}</span></span>
-            </li>
-          </ul>
-          {day.recall && <p className="hint">Пара на закрепление: {day.recall.correct ? 'вспомнил' : 'не вспомнил'}</p>}
-        </details>
+        {total && <p className="vs" data-testid="day-total"><b>{total.correct} из {total.total}</b></p>}
+        <p data-testid="day-parts">{partsLine(day)}</p>
+        {same && was && <p className="hint">{shortDate(same.from.date)}, такая же сложность: {was.correct} из {was.total}</p>}
+        <p className="warm" data-testid="day-tip">{tip}</p>
+        {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}
+        {tomorrow && <p className="tomorrow" data-testid="capsule-tomorrow">{tomorrow}</p>}
       </div>
       <button className="btn" onClick={() => void send()}>Отправить в чат</button>
       <p className="hint status" role="status">{status === 'copy' ? 'Скопировал, вставь в чат' : ''}</p>

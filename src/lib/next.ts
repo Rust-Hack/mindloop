@@ -1,6 +1,6 @@
 // «Что дальше»: ряд чисел или фигур с пропуском в конце; нужно выбрать следующий. Всё нажатием.
 // Уровни: +n и −n (1–6) → чередование двух правил (7–13) → три правила / два признака у фигур (14–20).
-import { COLORS, SHAPES } from './glyphs'
+import { COLORS, SHAPES, colorName, glyphName, shapeName, type Color, type Shape } from './glyphs'
 import { rngFor, shuffle } from './daily'
 
 export interface NextItem {
@@ -9,8 +9,29 @@ export interface NextItem {
   shown: string[]
   options: string[]
   answer: string
-  /** Для проверок: правило словами. */
-  rule: string
+  /** Правило: шаги чисел по кругу или круги формы и цвета. Из него собирается объяснение. */
+  steps?: number[]
+  shapes?: string[]
+  colors?: string[]
+}
+
+const signed = (n: number): string => (n < 0 ? `−${-n}` : `+${n}`)
+
+/** Объяснение ряда простыми словами: какое правило и почему ответ такой. */
+export function explainNext(it: NextItem): string[] {
+  const last = it.shown[it.shown.length - 1] as string
+  if (it.steps?.length) {
+    const st = it.steps
+    const rule = st.length === 1 ? `Каждый раз ${signed(st[0] as number)}.`
+      : st.length === 2 ? `Чередуются ${signed(st[0] as number)} и ${signed(st[1] as number)}.`
+      : `По кругу идут ${st.slice(0, -1).map(signed).join(', ')} и ${signed(st[st.length - 1] as number)}.`
+    const d = st[(it.shown.length - 1) % st.length] as number
+    return [rule, `После ${last} шаг ${signed(d)}: получается ${it.answer}.`]
+  }
+  const out = [`Форма по кругу: ${(it.shapes ?? []).map((x) => shapeName(x as Shape)).join(', ')}.`]
+  out.push(it.colors && it.colors.length > 1 ? `Цвет по своему кругу: ${it.colors.map((x) => colorName(x as Color)).join(', ')}.` : 'Цвет не меняется.')
+  out.push(`Дальше — ${glyphName(it.answer)}.`)
+  return out
 }
 export interface NextSet { items: NextItem[] }
 
@@ -56,8 +77,7 @@ function numItem(L: number, r: Rng): NextItem {
   const opts = new Set<number>([answer])
   for (const c of [trap, ...shuffle(cand, r)]) if (opts.size < 4 && c >= 0 && c !== answer) opts.add(c)
   return {
-    kind: 'num', shown: seq.slice(0, shown).map(String), options: shuffle([...opts], r).map(String), answer: String(answer),
-    rule: steps.length === 1 ? `${steps[0]}` : steps.join('/'),
+    kind: 'num', shown: seq.slice(0, shown).map(String), options: shuffle([...opts], r).map(String), answer: String(answer), steps,
   }
 }
 
@@ -78,7 +98,7 @@ function glyphItem(L: number, r: Rng): NextItem {
   const opts = new Set<string>([answer])
   for (const x of cand) if (opts.size < 4 && x !== answer) opts.add(x)
   for (const x of shuffle(SHAPES.flatMap((a) => COLORS.map((b) => `${a}-${b}`)), r)) if (opts.size < 4 && x !== answer) opts.add(x)
-  return { kind: 'glyph', shown: seq.slice(0, shown), options: shuffle([...opts], r), answer, rule: both ? 'форма и цвет по кругу' : 'форма по кругу' }
+  return { kind: 'glyph', shown: seq.slice(0, shown), options: shuffle([...opts], r), answer, shapes: [...shapes], colors: both ? [...colors] : [colors[0] as string] }
 }
 
 export function genNext(seed: string, L: number, n: number): NextSet {

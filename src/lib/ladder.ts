@@ -33,10 +33,15 @@ export function feed(s: LadderState, correct: number, total: number): LadderStat
   return { level, pending: { c: 0, t: 0 }, moved, decided: { correct: c, total: t, level, moved } }
 }
 
-/** Строка для игрока: почему уровень такой («9 из 10 — уровень 7 ↑»). */
-export function ladderNote(d: Decision): string {
+/** Проба уровня из подбора: q — пробовали, s — сохранённый; back — не подошёл, вернулись. */
+export interface Tried { q: number; s: number; back: boolean }
+
+/** Строка для игрока: почему уровень такой («9 из 10 — уровень 7 ↑»). После подбора — оставили его или вернулись. */
+export function ladderNote(d: Decision, tried?: Tried): string {
   const head = `${d.correct} из ${d.total}`
+  if (tried?.back) return `${head}. Вернулись на твой уровень ${tried.s}`
+  if (tried) return `${head} на уровне ${tried.q}. ${d.level === tried.q ? `Оставляем ${tried.q}` : d.level > tried.q ? `Дальше уровень ${d.level}` : `Дальше уровень ${d.level}, полегче`}`
   if (d.moved > 0) return `${head} — уровень ${d.level} ↑`
-  if (d.moved < 0) return `${head} — уровень ${d.level} ↓, так учиться быстрее`
+  if (d.moved < 0) return `${head} — уровень ${d.level} ↓, следующий подход легче`
   return `${head} — держим уровень ${d.level}`
 }

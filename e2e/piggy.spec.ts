@@ -56,7 +56,7 @@ test.describe('Копилка', () => {
     await expect(start).toHaveText('Сначала выбери набор')
     await page.getByTestId('set-words').click()
     await expect(page.getByTestId('set-words')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByTestId('piggy-today')).toHaveText('Сегодня ждёт: 10 карточек')
+    await expect(page.getByTestId('piggy-today')).toHaveText('Сегодня ждёт: 4 карточки')
     await expect(page.getByTestId('piggy-first')).toContainText('Сначала вспомни сам, потом посмотри ответ')
     await expect(start).toBeEnabled()
     await start.click()
@@ -65,7 +65,7 @@ test.describe('Копилка', () => {
     expect(urls.some((u) => /countries/i.test(u))).toBe(false)
 
     const ids: string[] = []
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 4; k++) {
       const card = page.getByTestId('piggy-card')
       await expect(card).toHaveAttribute('data-new', '1')
       await expect(card).toHaveAttribute('data-dir', 'fwd')
@@ -80,23 +80,23 @@ test.describe('Копилка', () => {
       await expect(page.getByTestId('piggy-memo')).toHaveText('Запомнил')
       await page.getByTestId('piggy-memo').click()
     }
-    // итог: за день, «завтра вернутся 10»
+    // итог: за день, «завтра вернутся 4»
     await expect(page.getByTestId('piggy-done')).toBeVisible()
-    await expect(page.getByTestId('piggy-summary')).toHaveText('Сегодня: 10 карточек')
-    await expect(page.getByTestId('piggy-tomorrow')).toHaveText('Завтра вернутся: 10 карточек')
+    await expect(page.getByTestId('piggy-summary')).toHaveText('Сегодня: 4 карточки')
+    await expect(page.getByTestId('piggy-tomorrow')).toHaveText('Завтра вернутся: 4 карточки')
     await expect(page.getByTestId('piggy-learned')).toHaveText('Выучено слов: 0, стран: 0')
     let s = await save(page)
-    expect(s.cards).toHaveLength(10)
+    expect(s.cards).toHaveLength(4)
     expect(s.cards.every((c) => c.box === 1 && c.due === '2026-12-11' && c.seen === 1)).toBe(true) // все новые — коробка 1, завтра
-    expect(s.piggy).toMatchObject({ sets: ['words'], day: D1, newDone: 10, revDone: 0 })
+    expect(s.piggy).toMatchObject({ sets: ['words'], day: D1, newDone: 4, revDone: 0 })
     await page.getByRole('button', { name: 'Готово' }).click()
     await expect(page.getByTestId('piggy-today')).toHaveText('На сегодня всё')
     await expect(page.getByTestId('piggy-start')).toBeDisabled()
     await expect(page.getByTestId('piggy-first')).toHaveCount(0)
 
-    // завтра: 10 повторений «наоборот» (перевод → слово) и 10 новых
+    // завтра: 4 повторения «наоборот» (перевод → слово) и 4 новых
     await page.evaluate(() => window.mindloop!.setDate('2026-12-11'))
-    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 10, новых: 10')
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 4, новых: 4')
     await page.getByTestId('piggy-start').click()
     const missed: string[] = []
     const hit: string[] = []
@@ -122,30 +122,30 @@ test.describe('Копилка', () => {
     // выход посреди дня: ответы сохранены, счётчики на месте, номер карточки считается за день
     await page.getByRole('button', { name: 'Выйти' }).click()
     await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
-    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 8, новых: 10')
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 2, новых: 4')
     await page.getByTestId('piggy-start').click()
-    await expect(page.getByText('Карточка 3 из 20')).toBeVisible()
+    await expect(page.getByText('Карточка 3 из 8')).toBeVisible()
     await page.getByRole('button', { name: 'Выйти' }).click()
     await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
     // 14-го вернётся и карточка «Вспомнил» (срок — через 3 дня после ответа)
     await page.evaluate(() => window.mindloop!.setDate('2026-12-14'))
-    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 10')
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 4')
     expect(errors).toEqual([])
   })
 
-  test('после выхода посреди сессии итог считает весь день, а номер карточки — «9 из 10»', async ({ page }) => {
+  test('после выхода посреди сессии итог считает весь день, а номер карточки — «3 из 4»', async ({ page }) => {
     const errors = watchErrors(page)
     await open(page, D1)
-    await page.evaluate(() => window.mindloop!.inject({ piggy: { sets: ['words'], day: '2026-12-10', newDone: 8, revDone: 0, revOk: 0 }, cards: Array.from({ length: 8 }, (_, i) => ({ id: `w:x${i}`, set: 'words', box: 1, due: '2026-12-11', seen: 1, last: '2026-12-10' })) }))
+    await page.evaluate(() => window.mindloop!.inject({ piggy: { sets: ['words'], day: '2026-12-10', newDone: 2, revDone: 0, revOk: 0 }, cards: Array.from({ length: 2 }, (_, i) => ({ id: `w:x${i}`, set: 'words', box: 1, due: '2026-12-11', seen: 1, last: '2026-12-10' })) }))
     await openPiggy(page)
     await expect(page.getByTestId('piggy-today')).toHaveText('Сегодня ждёт: 2 карточки')
     await page.getByTestId('piggy-start').click()
-    await expect(page.getByText('Карточка 9 из 10')).toBeVisible()
+    await expect(page.getByText('Карточка 3 из 4')).toBeVisible()
     await intro(page)
-    await expect(page.getByText('Карточка 10 из 10')).toBeVisible()
+    await expect(page.getByText('Карточка 4 из 4')).toBeVisible()
     await intro(page)
-    await expect(page.getByTestId('piggy-summary')).toHaveText('Сегодня: 10 карточек')
-    await expect(page.getByTestId('piggy-tomorrow')).toHaveText('Завтра вернутся: 10 карточек')
+    await expect(page.getByTestId('piggy-summary')).toHaveText('Сегодня: 4 карточки')
+    await expect(page.getByTestId('piggy-tomorrow')).toHaveText('Завтра вернутся: 4 карточки')
     expect(errors).toEqual([])
   })
 
@@ -161,9 +161,10 @@ test.describe('Копилка', () => {
         { id: 'c:fr', set: 'countries', box: 5, due: '2027-01-01', seen: 5, last: d },
       ],
     }), D1)
-    await expect(page.getByTestId('piggy-home-line')).toHaveText('Ждёт 11 карточек') // 1 повторение + 10 новых
+    await expect(page.getByTestId('piggy-home-line')).toHaveText('Ждёт 5 карточек') // 1 повторение + 4 новых
     await expect(page.getByTestId('piggy-home-learned')).toHaveText('Выучено: 3')
     await page.getByRole('button', { name: 'Мой путь' }).click()
+    await page.getByTestId('path-more').click()
     const block = page.getByTestId('path-piggy')
     await expect(block).toBeVisible()
     await expect(page.getByTestId('path-learned')).toHaveText('Выучено слов: 1, стран: 2')
@@ -181,7 +182,7 @@ test.describe('Копилка', () => {
     await openPiggy(page)
     await page.getByTestId('set-words').click()
     await page.getByTestId('set-countries').click()
-    await expect(page.getByTestId('piggy-today')).toHaveText('Сегодня ждёт: 10 карточек')
+    await expect(page.getByTestId('piggy-today')).toHaveText('Сегодня ждёт: 4 карточки')
     await page.getByTestId('piggy-start').click()
     await expect(page.getByTestId('piggy-card')).toBeVisible()
     const firstFront = await front(page)
@@ -194,11 +195,12 @@ test.describe('Копилка', () => {
     expect(country).toBeTruthy()
     await expect(page.getByTestId('piggy-back').locator('.ptext')).toHaveText(country[2])
     await intro(page)
-    for (let k = 0; k < 8; k++) await intro(page)
+    for (let k = 0; k < 2; k++) await intro(page)
     await expect(page.getByTestId('piggy-done')).toBeVisible()
     await page.getByRole('button', { name: 'Готово' }).click()
 
-    // следующий день: все повторения, где можно, — выбором из 4
+    // следующий день: 10 повторений (к четырём знакомым добавляем ещё шесть), где можно — выбором из 4
+    await page.evaluate((ids) => { const m = window.mindloop!; m.inject({ cards: [...m.save().cards, ...ids.map((id) => ({ id, set: id.startsWith('w:') ? 'words' : 'countries', box: 1, due: '2026-12-11', seen: 1, last: '2026-12-10' }))] }) }, [...WORDS_EN.slice(0, 3).map((w) => `w:${w[0]}`), ...COUNTRIES.slice(20, 23).map((c) => `c:${c[0]}`)])
     await page.evaluate(() => window.mindloop!.setDate('2026-12-11'))
     await page.getByTestId('piggy-start').click()
     let choices = 0
@@ -264,6 +266,86 @@ test.describe('Копилка', () => {
     expect(errors).toEqual([])
   })
 
+  test('после перерыва: 30 повторений, остальное честно «до завтра», новых нет; новые сегодня не появятся и после выхода', async ({ page }) => {
+    const errors = watchErrors(page)
+    await open(page, D1)
+    const ids = WORDS_EN.slice(0, 35).map((w) => `w:${w[0]}`)
+    await page.evaluate(([list]) => window.mindloop!.inject({ piggy: { sets: ['words'], day: '', newDone: 0, revDone: 0, revOk: 0 }, cards: (list as string[]).map((id) => ({ id, set: 'words', box: 2, due: '2026-12-03', seen: 2, last: '2026-11-30' })) }), [ids] as const)
+    await openPiggy(page)
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 30. Новых сегодня нет: сначала старые. Ещё 5 оставим до завтра.')
+    // знакомый игрок видит кнопку сразу, даже на маленьком телефоне
+    await page.setViewportSize({ width: 360, height: 640 })
+    await expect(page.getByTestId('piggy-start')).toBeInViewport({ ratio: 1 })
+    await expect(page.getByTestId('piggy-repeat')).toHaveCount(0)
+    await page.evaluate(() => { const m = window.mindloop!; m.inject({ piggy: { ...m.save().piggy, day: '2026-12-10', revDone: 30 }, cards: m.save().cards.slice(30) }) })
+    await expect(page.getByTestId('piggy-counts')).toContainText('Ещё 5 оставим до завтра')
+    await expect(page.getByTestId('piggy-start')).toBeDisabled()
+    expect(errors).toEqual([])
+  })
+
+  test('полночь посреди сессии: каждый ответ — в свой день; смена набора новых сверх четырёх не даёт', async ({ page }) => {
+    const errors = watchErrors(page)
+    await open(page, D1)
+    await openPiggy(page)
+    await page.getByTestId('set-words').click()
+    await page.getByTestId('piggy-start').click()
+    await intro(page)
+    await page.evaluate(() => window.mindloop!.setDate('2026-12-11'))
+    await intro(page)
+    await intro(page)
+    let s = await save(page)
+    expect(s.cards.map((c) => c.due)).toEqual(['2026-12-11', '2026-12-12', '2026-12-12'])
+    expect(s.piggy).toMatchObject({ day: '2026-12-11', newDone: 2, revDone: 0 })
+    await page.getByRole('button', { name: 'Выйти' }).click()
+    await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+    // вчерашняя карточка ждёт повторения; другой набор — и новых всё равно только две из четырёх
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 1, новых: 2')
+    await page.getByTestId('set-words').click()
+    await page.getByTestId('set-countries').click()
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 0, новых: 2')
+    await page.getByTestId('piggy-start').click()
+    await intro(page)
+    await intro(page)
+    await expect(page.getByTestId('piggy-done')).toBeVisible()
+    s = await save(page)
+    expect(s.piggy).toMatchObject({ day: '2026-12-11', newDone: 4 })
+    expect(s.cards).toHaveLength(5)
+    expect(errors).toEqual([])
+  })
+
+  test('«Только повторение», «Угадал» и трудные слова в итоге; место под новые остаётся', async ({ page }) => {
+    const errors = watchErrors(page)
+    await open(page, D1, '&choice=1')
+    const card = (id: string, box: number) => ({ id, set: 'countries', box, due: D1, seen: 2, last: '2026-12-01' })
+    await page.evaluate((cs) => window.mindloop!.inject({ piggy: { sets: ['countries'], day: '', newDone: 0, revDone: 0, revOk: 0 }, cards: cs }), [card('c:by', 3), card('c:fr', 2)])
+    await openPiggy(page)
+    await expect(page.getByTestId('piggy-counts')).toContainText('Повторений: 2, новых: 4')
+    await expect(page.getByTestId('piggy-sets-now')).toContainText('Сегодня · Страны')
+    await page.getByTestId('piggy-repeat').click()
+    await expect(page.getByText('Карточка 1 из 2')).toBeVisible()
+    const right = async () => { const name = await front(page); const cap = COUNTRIES.find((c) => c[1] === name)![2]; await page.getByTestId('piggy-options').getByRole('button').filter({ hasText: new RegExp(`^${esc(cap)}$`) }).click(); return name }
+    const guessedName = await right()
+    expect((await page.getByTestId('piggy-guess').boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await expect(page.getByTestId('piggy-card')).toContainText('Верно. Если угадал — спросим завтра, ступень останется прежней')
+    await page.getByTestId('piggy-guess').click() // выбрал верно, но наугад
+    await right()
+    await page.getByTestId('piggy-next').click()
+    await expect(page.getByTestId('piggy-done')).toBeVisible() // новых не показали
+    await expect(page.getByTestId('piggy-summary')).toHaveText('Сегодня: 2 карточки, из повторений вспомнил 1 из 2')
+    await expect(page.getByTestId('piggy-hard')).toContainText(guessedName)
+    await expect(page.getByTestId('piggy-done')).toContainText('Ещё можно сегодня: 4 карточки')
+    const s = await save(page)
+    const g = COUNTRIES.find((c) => c[1] === guessedName)![0]
+    // коробка прежняя, спросим завтра, успеха нет
+    const was = guessedName === 'Беларусь' ? 3 : 2
+    const got = s.cards.find((c) => c.id === `c:${g}`)
+    expect(got).toMatchObject({ box: was, due: '2026-12-11' })
+    expect(got).not.toHaveProperty('pick')
+    expect(s.piggy.revOk).toBe(1)
+    expect(s.cards.find((c) => c.id !== `c:${g}`)).toMatchObject({ pick: 1 })
+    expect(errors).toEqual([])
+  })
+
   test('карточка работает и без флагов: на системе без эмодзи-флагов флага нет, ответ показывается', async ({ page }) => {
     await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
     const errors = watchErrors(page)
@@ -304,6 +386,7 @@ test.describe('Копилка', () => {
     await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
     await expect(page.getByTestId('piggy-home-learned')).toHaveText('Выучено: 0')
     await page.getByRole('button', { name: 'Мой путь' }).click()
+    await page.getByTestId('path-more').click()
     await expect(page.getByTestId('train-levels')).toContainText('уровень 8 → 9')
     await expect(page.getByTestId('path-probe')).toContainText('6 цифр')
     await page.getByRole('button', { name: 'Назад' }).click()
@@ -311,7 +394,7 @@ test.describe('Копилка', () => {
     await page.getByTestId('set-words').click()
     await page.getByRole('button', { name: 'Назад' }).click()
     const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-    expect(raw.schema).toBe(3)
+    expect(raw.schema).toBe(6)
     expect(raw.piggy.sets).toEqual(['words'])
     expect(Object.keys(raw.days)).toEqual(['2026-12-05'])
     expect(raw.training.levels).toEqual({ find: 9 })

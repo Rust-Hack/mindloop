@@ -8,17 +8,20 @@ import {
 } from '../lib/piggy'
 import { GOOD_SHARE } from '../lib/score'
 import { Mascot } from '../Mascot'
-import { answerPiggy, FORCE_CHOICE, getSave, setPiggySets, today } from '../state'
+import { IDLE_MS, piggyTime, queueStart } from '../lib/pilot'
+import { answerPiggy, FORCE_CHOICE, guessPiggy, getSave, setPiggySets, today, track } from '../state'
 import { Bar } from '../ui/Bar'
 import { feedback } from '../ui/feedback'
+import { usePaused } from '../ui/pause'
 import { cardsWord, learnedLine } from './cards-text'
 
 /** Что показываем: новая карточка — «Знакомство» (обе стороны сразу), повторение — вспоминание или выбор из 4. */
 interface Entry { item: Item; isNew: boolean; dir: Dir; choice: ChoiceQuestion | null }
 type Phase = 'hub' | 'loading' | 'play' | 'done'
 
-/** Какие карточки на сегодня: сначала повторения (самые давние), потом новые поочерёдно из выбранных наборов; лимиты дня — из CONFIG. */
-function buildQueue(decks: Record<SetId, Deck | undefined>): Entry[] {
+/** Какие карточки на сегодня: сначала повторения (самые давние), потом новые поочерёдно из выбранных наборов; лимиты дня — из CONFIG.
+ *  `onlyRepeat` — «Только повторение»: новых не показываем, их место на сегодня остаётся. */
+function buildQueue(decks: Record<SetId, Deck | undefined>, onlyRepeat: boolean): Entry[] {
   const save = getSave()
   const date = today()
   const sets = save.piggy.sets.filter((s) => decks[s])
@@ -40,7 +43,7 @@ function buildQueue(decks: Record<SetId, Deck | undefined>): Entry[] {
   }
   const order = { words: decks.words?.order ?? [], countries: decks.countries?.order ?? [] }
   const seen = new Set(save.cards.map((c) => c.id))
-  for (const id of pickNew(order, seen, sets, left.news)) {
+  for (const id of pickNew(order, seen, sets, onlyRepeat ? 0 : left.news)) {
     const item = (decks.words?.byId.get(id) ?? decks.countries?.byId.get(id)) as Item | undefined
     if (item) entries.push(make(item, undefined))
   }
@@ -77,18 +80,55 @@ const KIND: Record<SetId, Record<Dir, string>> = {
   countries: { fwd: 'Страна → столица', rev: 'Столица → страна' },
 }
 
-function Play({ queue, before, onDone, onExit }: { queue: Entry[]; before: number; onDone: () => void; onExit: () => void }) {
+/** Время в Копилке для «Итогов теста»: только на видимых карточках, самое большее минута ожидания подряд; после простоя — новое занятие.
+ *  `step` меняется с каждым действием игрока. Без теста ничего не записывается. */
+function usePiggyTime(step: string): void {
+  const paused = usePaused()
+  const idle = useRef(true) // первая карточка и действие после простоя начинают новое занятие
+  const ended = useRef(0) // когда закончился прошлый отрезок: долго не было в игре или стояла пауза — занятие новое
+  useEffect(() => {
+    if (paused) return
+    let on = false
+    let left = IDLE_MS
+    let t0 = 0
+    const begin = () => {
+      if (Date.now() - ended.current >= IDLE_MS) { idle.current = true; left = IDLE_MS }
+      if (left > 0) { on = true; t0 = performance.now() }
+    }
+    const add = () => {
+      if (!on) return
+      on = false
+      const ms = Math.min(left, performance.now() - t0)
+      left -= ms
+      track(piggyTime(ms, idle.current))
+      idle.current = left <= 0
+      ended.current = Date.now()
+    }
+    const v = () => { if (document.visibilityState === 'hidden') add(); else if (!on) begin() }
+    if (document.visibilityState === 'visible') begin()
+    document.addEventListener('visibilitychange', v)
+    globalThis.addEventListener('pagehide', add)
+    return () => { document.removeEventListener('visibilitychange', v); globalThis.removeEventListener('pagehide', add); add() }
+  }, [step, paused])
+}
+
+function Play({ queue, before, later, onDone, onExit }: { queue: Entry[]; before: number; later: number; onDone: (hard: Item[]) => void; onExit: () => void }) {
   const [i, setI] = useState(0)
   const [shown, setShown] = useState(false)
   const [picked, setPicked] = useState<number | null>(null)
   const [wink, setWink] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => track(queueStart(later)), [later])
+  usePiggyTime(`${i}:${shown}:${picked}`)
 
   const e = queue[i] as Entry
+  /** Не вспомнил или угадал: эти слова назовём в итоге. */
+  const hard = useRef<Item[]>([])
   const next = (ok: boolean) => {
+    if (!ok) hard.current = [...hard.current, e.item]
     if (ok && !e.isNew) { setWink(true); clearTimeout(timer.current); timer.current = setTimeout(() => setWink(false), 900) }
-    if (i + 1 >= queue.length) { onDone(); return }
+    if (i + 1 >= queue.length) { onDone(hard.current); return }
     setI(i + 1); setShown(false); setPicked(null)
   }
   const selfAnswer = (ok: boolean) => { answerPiggy(e.item.id, e.item.set, ok); next(ok) }
@@ -97,8 +137,9 @@ function Play({ queue, before, onDone, onExit }: { queue: Entry[]; before: numbe
     const ok = k === e.choice.correct
     feedback(ok)
     setPicked(k)
-    answerPiggy(e.item.id, e.item.set, ok)
+    answerPiggy(e.item.id, e.item.set, ok, 'pick')
   }
+  const guess = () => { guessPiggy(e.item.id); next(false) }
 
   const answered = picked !== null
   const kind = e.isNew ? 'intro' : e.choice ? 'choice' : 'self'
@@ -132,10 +173,13 @@ function Play({ queue, before, onDone, onExit }: { queue: Entry[]; before: numbe
             </ul>
             {answered && (
               <>
-                <p className="hint small" role="status">{picked === e.choice.correct ? 'Верно' : 'Не то. Вернётся завтра'}</p>
+                <p className="hint small" role="status">{picked === e.choice.correct ? 'Верно. Если угадал — спросим завтра, ступень останется прежней' : 'Не то. Вернётся завтра'}</p>
                 <Extra item={e.item} />
                 {e.item.iso && e.dir === 'rev' && <Flag iso={e.item.iso} />}
-                <button className="btn" data-testid="piggy-next" onClick={() => next(picked === (e.choice as ChoiceQuestion).correct)}>{i + 1 >= queue.length ? 'Готово' : 'Дальше'}</button>
+                <div className={`pbuttons ${picked === e.choice.correct ? 'two' : ''}`}>
+                  {picked === e.choice.correct && <button className="btn secondary outlined" data-testid="piggy-guess" onClick={guess}>Угадал</button>}
+                  <button className="btn" data-testid="piggy-next" onClick={() => next(picked === (e.choice as ChoiceQuestion).correct)}>{i + 1 >= queue.length ? 'Готово' : 'Дальше'}</button>
+                </div>
               </>
             )}
           </>
@@ -161,7 +205,11 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const [phase, setPhase] = useState<Phase>('hub')
   const [queue, setQueue] = useState<Entry[]>([])
   const [before, setBefore] = useState(0)
+  /** Сколько карточек не поместилось в дневной лимит, когда начали. */
+  const [later, setLater] = useState(0)
   const [failed, setFailed] = useState(false)
+  const [hard, setHard] = useState<Item[]>([])
+  const what = useRef<HTMLHeadingElement>(null)
   const save = getSave()
   const date = today()
   const sets = save.piggy.sets
@@ -173,16 +221,17 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const d = doneToday(save.piggy, date)
 
   const toggle = (s: SetId) => setPiggySets(SET_IDS.filter((x) => (x === s ? !sets.includes(s) : sets.includes(x))))
-  const start = async () => {
+  const start = async (onlyRepeat = false) => {
     setPhase('loading'); setFailed(false)
     try {
       const loaded = await Promise.all(sets.map(loadDeck))
       const decks: Record<SetId, Deck | undefined> = { words: undefined, countries: undefined }
       sets.forEach((s, k) => { decks[s] = loaded[k] })
-      const q = buildQueue(decks)
+      const q = buildQueue(decks, onlyRepeat)
       if (q.length === 0) { setPhase('hub'); return }
       const dd = doneToday(getSave().piggy, today())
       setBefore(dd.newDone + dd.revDone)
+      setLater(dayCounts(getSave().cards, getSave().piggy, today(), unseenOf(getSave().cards)).later)
       setQueue(q)
       setPhase('play')
     } catch {
@@ -192,7 +241,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   }
 
   if (phase === 'play') {
-    return <Play queue={queue} before={before} onExit={() => setPhase('hub')} onDone={() => setPhase('done')} />
+    return <Play queue={queue} before={before} later={later} onExit={() => setPhase('hub')} onDone={(h) => { setHard(h); setPhase('done') }} />
   }
 
   if (phase === 'done') {
@@ -209,20 +258,56 @@ export function Piggy({ onExit }: { onExit: () => void }) {
           <p className="vs" data-testid="piggy-summary">Сегодня: {d.newDone + d.revDone} {cardsWord(d.newDone + d.revDone)}{d.revDone > 0 ? `, из повторений вспомнил ${d.revOk} из ${d.revDone}` : ''}</p>
           <p className="learned" data-testid="piggy-learned">{learnedLine(words, countries)}</p>
           <p className="when" data-testid="piggy-tomorrow">{tomorrow > 0 ? `Завтра вернутся: ${tomorrow} ${cardsWord(tomorrow)}` : next ? `Завтра повторять нечего. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'Завтра повторять нечего, придут новые'}</p>
+          {counts.later > 0 && <p className="hint small" data-testid="piggy-later">Ещё {counts.later} оставим до завтра.</p>}
           {left > 0 && <p className="hint small">Ещё можно сегодня: {left} {cardsWord(left)}.</p>}
         </section>
+        {hard.length > 0 && (
+          <section className="chart-card" data-testid="piggy-hard">
+            <h3>Трудные сегодня, вернутся завтра</h3>
+            <ul className="chips">{hard.slice(0, 6).map((it) => <li key={it.id}><b>{it.a}</b> — {it.b}</li>)}</ul>
+          </section>
+        )}
         <button className="btn" onClick={() => setPhase('hub')}>Готово</button>
       </main>
     )
   }
 
   const first = save.cards.length === 0
+  // Нет выбранного набора — сразу показываем наборы: начинать нечего.
+  const pickFirst = first || sets.length === 0
+  const dayText = [
+    total === 0 ? (next ? `Ближайшее повторение: ${longDate(next).replace(/,.*/, '')}.` : '')
+      : counts.newMax === 0 ? `Повторений: ${counts.reviews}. Новых сегодня нет: сначала старые.`
+      : `Повторений: ${counts.reviews}, новых: ${counts.news}.`,
+    counts.later > 0 ? `Ещё ${counts.later} оставим до завтра.` : '',
+    counts.newMax > 0 ? `Новых в день не больше ${CONFIG.piggy.maxNew}.` : '',
+    d.newDone + d.revDone > 0 ? `Сегодня уже: ${d.newDone} нов., ${d.revDone} повт.` : '',
+  ].filter(Boolean).join(' ')
+  // Знакомый игрок приходит повторять: день и кнопка — первыми, выбор наборов ниже. Новичок сначала выбирает набор.
+  const daily = (
+    <>
+      {sets.length > 0 && (
+        <div className="today-box" data-testid="piggy-counts">
+          <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
+          <p className="hint small">{dayText}</p>
+          <p className="learned" data-testid="piggy-learned">{learnedLine(words, countries)}</p>
+        </div>
+      )}
+      {first && sets.length > 0 && <p className="notice" data-testid="piggy-first">Сначала вспомни сам, потом посмотри ответ. Новую карточку покажу сразу целиком, а вспоминать её спрошу в следующий раз.</p>}
+      {!first && sets.length > 0 && <p className="sets-now" data-testid="piggy-sets-now"><span>Сегодня · {SET_IDS.filter((x) => sets.includes(x)).map((x) => SET_TITLE[x]).join(' и ')}</span><button className="link" onClick={() => what.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Изменить</button></p>}
+      {failed && <p className="notice" role="alert">Не получилось загрузить карточки. Проверь связь и нажми «Начать» ещё раз.</p>}
+      <button className="btn" data-testid="piggy-start" disabled={sets.length === 0 || total === 0 || phase === 'loading'} onClick={() => void start()}>
+        {phase === 'loading' ? 'Загружаю карточки…' : sets.length === 0 ? 'Сначала выбери набор' : total === 0 ? 'На сегодня всё' : 'Начать'}
+      </button>
+      {counts.reviews > 0 && counts.news > 0 && phase !== 'loading' && <button className="btn secondary" data-testid="piggy-repeat" onClick={() => void start(true)}>Только повторение</button>}
+    </>
+  )
   return (
     <main className="screen piggy" data-testid="piggy-hub">
       <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Копилка</span></header>
-      <p className="lead small">Карточки возвращаются через 1, 3, 7, 14 и 30 дней: так вспоминать проще, чем зубрить за один раз.</p>
+      {first ? <p className="lead small">Карточки возвращаются через 1, 3, 7, 14 и 30 дней: так вспоминать проще, чем зубрить за один раз.</p> : !pickFirst && daily}
 
-      <h3 className="sub">Что учить</h3>
+      <h3 className="sub" ref={what}>Что учить</h3>
       <ul className="sets" aria-label="Наборы">
         {SET_IDS.map((s) => (
           <li key={s}>
@@ -236,19 +321,8 @@ export function Piggy({ onExit }: { onExit: () => void }) {
       </ul>
       <p className="hint small">{sets.length === 0 ? 'Выбери набор. Можно оба сразу, переключать можно в любой день.' : 'Можно выбрать оба набора сразу; нажми ещё раз, чтобы убрать.'}</p>
 
-      {sets.length > 0 && (
-        <div className="today-box" data-testid="piggy-counts">
-          <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
-          <p className="hint small">{total > 0 ? `Повторений: ${counts.reviews}, новых: ${counts.news}. ` : next ? `Ближайшее повторение: ${longDate(next).replace(/,.*/, '')}. ` : ''}В день не больше {CONFIG.piggy.maxNew} новых и {CONFIG.piggy.maxReview} повторений{d.newDone + d.revDone > 0 ? `; сегодня уже: ${d.newDone} нов., ${d.revDone} повт.` : ''}.</p>
-          <p className="learned" data-testid="piggy-learned">{learnedLine(words, countries)}</p>
-        </div>
-      )}
-      {first && sets.length > 0 && <p className="notice" data-testid="piggy-first">Сначала вспомни сам, потом посмотри ответ. Новую карточку покажу сразу целиком, а вспоминать её спрошу в следующий раз.</p>}
-      {failed && <p className="notice" role="alert">Не получилось загрузить карточки. Проверь связь и нажми «Начать» ещё раз.</p>}
-      <button className="btn" data-testid="piggy-start" disabled={sets.length === 0 || total === 0 || phase === 'loading'} onClick={() => void start()}>
-        {phase === 'loading' ? 'Загружаю карточки…' : sets.length === 0 ? 'Сначала выбери набор' : total === 0 ? 'На сегодня всё' : 'Начать'}
-      </button>
-      <p className="hint small">«Выучено» — карточка дошла до коробки «30 дней»: ты вспомнил её после перерыва в две недели. Это про карточки в игре, не про жизнь.</p>
+      {pickFirst && daily}
+      <p className="hint small">«Выучено» — карточка дошла до коробки «30 дней». Это про карточки в игре, не про жизнь.</p>
     </main>
   )
 }

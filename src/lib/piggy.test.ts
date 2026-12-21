@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { CONFIG } from '../config'
 import { WORDS_EN } from '../data/words-en'
 import {
-  SET_SIZE, answer, boxCounts, dayCounts, directionOf, doneToday, dueCards, emptyPiggy, isLearned, learnedCount, makeChoice, nextDueDate, pickNew,
-  tomorrowCount, unseenOf, wantsChoice, type CardState, type PiggyData,
+  SET_SIZE, answer, boxCounts, dayCounts, directionOf, doneToday, dueCards, emptyPiggy, guessed, isLearned, learnedCount, makeChoice, nextDueDate, pickNew,
+  stageCounts, stageOf, tomorrowCount, unseenOf, wantsChoice, type CardState, type PiggyData,
 } from './piggy'
 
 const D = '2026-12-10'
@@ -12,8 +12,7 @@ const card = (id: string, box: number, due: string, set: CardState['set'] = 'wor
 describe('коробки Лейтнера', () => {
   it('промежутки 1, 3, 7, 14, 30 дней записаны в CONFIG', () => {
     expect(CONFIG.piggy.intervals).toEqual([1, 3, 7, 14, 30])
-    expect(CONFIG.piggy.maxNew).toBe(10)
-    expect(CONFIG.piggy.maxReview).toBe(30)
+    expect(CONFIG.piggy).toMatchObject({ maxNew: 4, maxReview: 30, dayPlan: 24 })
   })
 
   it('новая карточка («Знакомство», «Запомнил») — коробка 1, вернётся завтра, вспоминать спросим потом', () => {
@@ -69,13 +68,70 @@ describe('расписание дня', () => {
     expect(dueCards(cards, [], D)).toEqual([])
   })
 
-  it('не более 10 новых и 30 повторений в день', () => {
+  it('сначала повторения, не больше 30; новых до 4, и только пока день не больше 24; остаток честно «до завтра»', () => {
     const many = Array.from({ length: 50 }, (_, i) => card(`w:r${i}`, 2, '2026-12-01'))
-    expect(dayCounts(many, p(), D, unseen)).toEqual({ reviews: 30, news: 10 })
-    expect(dayCounts([], p(), D, { words: 4, countries: 0 })).toEqual({ reviews: 0, news: 4 })
+    expect(dayCounts(many, p(), D, unseen)).toEqual({ reviews: 30, news: 0, later: 20, newMax: 0 })
+    expect(dayCounts([], p(), D, { words: 4, countries: 0 })).toEqual({ reviews: 0, news: 4, later: 0, newMax: 4 })
+    expect(dayCounts([], p(), D, { words: 1, countries: 0 })).toMatchObject({ news: 1 }) // набор кончается
+    const due = (n: number) => dayCounts(many.slice(0, n), p(), D, unseen)
+    expect(due(22)).toMatchObject({ reviews: 22, news: 2, later: 0 })
+    expect(due(24)).toMatchObject({ reviews: 24, news: 0, later: 0 })
+    expect(due(35)).toMatchObject({ reviews: 30, news: 0, later: 5 }) // «ещё 5 оставим до завтра»
     // уже сделано сегодня: остаток
-    expect(dayCounts(many, p({ day: D, newDone: 7, revDone: 25 }), D, unseen)).toEqual({ reviews: 5, news: 3 })
-    expect(dayCounts(many, p({ day: D, newDone: 10, revDone: 30 }), D, unseen)).toEqual({ reviews: 0, news: 0 })
+    expect(dayCounts(many, p({ day: D, revDone: 25 }), D, unseen)).toMatchObject({ reviews: 5, news: 0, later: 45 })
+    expect(dayCounts(many, p({ day: D, revDone: 30 }), D, unseen)).toMatchObject({ reviews: 0, news: 0 })
+  })
+
+  it('повторный вход в тот же день не даёт ещё четыре новые; сделанные повторения место под новые не освобождают', () => {
+    expect(dayCounts([], p({ day: D, newDone: 4 }), D, unseen)).toMatchObject({ reviews: 0, news: 0 })
+    expect(dayCounts([], p({ day: D, newDone: 3 }), D, unseen)).toMatchObject({ news: 1 })
+    // с утра было 24 повторения, все сделаны: новых сегодня по-прежнему нет
+    expect(dayCounts([], p({ day: D, revDone: 24 }), D, unseen)).toMatchObject({ reviews: 0, news: 0 })
+    expect(dayCounts([], p({ day: D, revDone: 22, newDone: 1 }), D, unseen)).toMatchObject({ news: 1 })
+    expect(dayCounts([], p({ day: '2026-12-09', newDone: 4, revDone: 24 }), D, unseen)).toMatchObject({ news: 4 }) // новый день
+  })
+
+  it('после недели перерыва карточки никуда не пропадают: по 30 в день, остальное ждёт', () => {
+    let cards = Array.from({ length: 35 }, (_, i) => card(`w:r${i}`, 1, '2026-12-03'))
+    const first = dayCounts(cards, p(), D, unseen)
+    expect(first).toMatchObject({ reviews: 30, news: 0, later: 5 })
+    const today = new Set(dueCards(cards, ['words'], D).slice(0, first.reviews).map((c) => c.id))
+    cards = cards.map((c) => (today.has(c.id) ? answer(c, c.id, 'words', true, D) : c))
+    expect(dayCounts(cards, p({ day: D, revDone: 30 }), D, unseen)).toMatchObject({ reviews: 0, news: 0, later: 5 })
+    expect(dayCounts(cards, p(), '2026-12-11', unseen)).toMatchObject({ reviews: 5, news: 4, later: 0 })
+  })
+
+  it('как ответил — записывается: узнал из вариантов, вспомнил сам, после 14 и 30 дней; старое не досочиняем', () => {
+    const met = answer(undefined, 'w:a', 'words', true, '2026-12-01')
+    expect(stageOf(met)).toBe('met')
+    const pick = answer(met, 'w:a', 'words', true, '2026-12-02', 'pick')
+    expect(pick).toMatchObject({ box: 2, pick: 1 })
+    expect(pick.gap).toBeUndefined() // узнавание — не воспоминание
+    expect(stageOf(pick)).toBe('pick')
+    const self = answer(pick, 'w:a', 'words', true, '2026-12-05')
+    expect(stageOf(self)).toBe('self')
+    expect(self).toMatchObject({ self: 1, pick: 1, gap: 3 })
+    expect(stageOf(answer({ ...self, last: '2026-12-10' }, 'w:a', 'words', true, '2026-12-24'))).toBe('after14')
+    // дошла до коробки «30 дней» — ещё не «вспомнил после 30»
+    const box5 = answer({ ...self, box: 4, last: '2026-12-10' }, 'w:a', 'words', true, '2026-12-24')
+    expect(isLearned(box5)).toBe(true)
+    expect(stageOf(box5)).toBe('after14')
+    expect(stageOf(answer(box5, 'w:a', 'words', true, '2027-01-23'))).toBe('after30')
+    expect(stageOf(card('w:old', 4, D))).toBe('old')
+    expect(stageCounts([met, pick, card('w:old', 4, D)])).toEqual([{ title: 'Познакомился', n: 1 }, { title: 'Узнал из вариантов', n: 1 }, { title: 'Повторял раньше, как именно — не записано', n: 1 }])
+  })
+
+  it('«Угадал»: успеха нет, спросим завтра, но коробка прежняя — 1 → 1, 4 → 4, 5 → 5', () => {
+    for (const box of [1, 4, 5]) {
+      const prev: CardState = { ...card('w:a', box, D), pick: 2, self: 3, gap: 14 }
+      const c = answer(prev, 'w:a', 'words', true, D, 'pick')
+      expect(c).toMatchObject({ box: Math.min(5, box + 1), pick: 3 })
+      const g = guessed(c, prev, D)
+      expect(g).toEqual({ ...c, box, due: '2026-12-11', pick: 2 }) // показ, повтор и прежние ответы по памяти на месте
+      expect(g).toMatchObject({ self: 3, gap: 14, seen: prev.seen + 1 })
+    }
+    const first = card('w:b', 1, D)
+    expect(guessed(answer(first, 'w:b', 'words', true, D, 'pick'), first, D)).not.toHaveProperty('pick')
   })
 
   it('счётчики дня обнуляются в новый день (по дате Минска)', () => {

@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { STOP_PAIRS, genRule, stopPrompt } from '../lib/probe'
 import { Glyph } from '../ui/Glyph'
+import { FindTry } from './FindTry'
 
 export interface HowToInfo { title: string; line: string; example: ReactNode }
 
@@ -59,20 +61,17 @@ export const HOWTO: Record<string, HowToInfo> = {
     line: 'Пройди по знакомому маршруту: дверь, прихожая, кухня… В каждом месте представь предмет. Через минуту вспомни, что где лежало.',
     example: <div className="ex-pair"><b>кухня</b><span>—</span><b>зонт</b></div>,
   },
-  stop: {
-    title: 'Стоп-сигнал',
-    line: 'Появляются значки по одному. Зелёный круг — нажми «Жми». Красный квадрат — не нажимай.',
-    example: <div className="ex-pair"><Glyph id="circle-green" size={44} /><span>жми</span><Glyph id="square-red" size={44} /><span>нет</span></div>,
-  },
-  rulefind: {
-    title: 'Найди по правилу',
-    line: 'Среди значков найди все нужные и отметь их. Потом нажми «Готово». Лишние отметки считаются ошибкой.',
-    example: <div className="ex-pair"><Glyph id="circle-red" size={44} /><span>искать все такие</span></div>,
-  },
   back: {
     title: 'Числа назад',
     line: 'Цифры появляются по одной. Потом нажми их в обратном порядке: сначала последнюю. Ряд растёт, пока не ошибёшься дважды.',
     example: <div className="ex-sum">3 · 7 · 1 → <b>1 · 7 · 3</b></div>,
+  },
+  capsule: {
+    title: 'Капсула на завтра',
+    line: 'Три слова, у каждого свой значок. Сегодня придумай к ним картинку в голове, а завтра собери значки по памяти. Время не идёт.',
+    example: (
+      <div className="ex-pair"><b>маяк</b><span>—</span><Glyph id="star-blue" size={44} /></div>
+    ),
   },
   yesterday: {
     title: 'Вчерашнее',
@@ -83,9 +82,31 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
 }
 
-export function HowTo({ keyName, onOk }: { keyName: string; onOk: () => void }) {
-  const h = HOWTO[keyName]
+/** Задания замера: пример рисуем из фигур этого замера (они меняются от раза к разу). */
+function probeInfo(keyName: string, index: number): HowToInfo | undefined {
+  if (keyName === 'stop') {
+    const p = STOP_PAIRS[index % STOP_PAIRS.length] as { go: string; stop: string }
+    return {
+      title: 'Стоп-сигнал',
+      line: `Появляются значки по одному. ${stopPrompt(p)}.`,
+      example: <div className="ex-pair"><Glyph id={p.go} size={44} /><span>жми</span><Glyph id={p.stop} size={44} /><span>нет</span></div>,
+    }
+  }
+  if (keyName === 'rulefind') {
+    return {
+      title: 'Найди по правилу',
+      line: 'Среди значков найди все нужные и отметь их. Потом нажми «Готово». Лишние отметки считаются ошибкой.',
+      example: <div className="ex-pair"><Glyph id={genRule(index, 0).target} size={44} /><span>искать все такие</span></div>,
+    }
+  }
+  return undefined
+}
+
+export function HowTo({ keyName, onOk, probe = 0 }: { keyName: string; onOk: () => void; probe?: number }) {
+  const [trying, setTrying] = useState(false)
+  const h = probeInfo(keyName, probe) ?? HOWTO[keyName]
   if (!h) return null
+  if (trying) return <FindTry onOk={onOk} />
   return (
     <main className="screen howto" data-testid="howto">
       <p className="eyebrow">Как играть</p>
@@ -93,6 +114,7 @@ export function HowTo({ keyName, onOk }: { keyName: string; onOk: () => void }) 
       <div className="example">{h.example}</div>
       <p className="lead small">{h.line}</p>
       <button className="btn" onClick={onOk}>Понятно</button>
+      {keyName === 'find' && <button className="btn secondary" onClick={() => setTrying(true)}>Сначала попробовать</button>}
     </main>
   )
 }

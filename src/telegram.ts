@@ -13,6 +13,11 @@ interface TgWebApp {
   contentSafeAreaInset?: TgSafeArea
   themeParams?: Record<string, string | undefined>
   colorScheme?: 'light' | 'dark'
+  initDataUnsafe?: { user?: { first_name?: string }; chat_instance?: string; start_param?: string }
+  CloudStorage?: {
+    getItem(key: string, cb: (err: unknown, value?: string) => void): void
+    setItem(key: string, value: string, cb?: (err: unknown, ok?: boolean) => void): void
+  }
   ready(): void
   expand(): void
   disableVerticalSwipes?: () => void
@@ -129,7 +134,8 @@ export function haptic(kind: HapticKind = 'light'): void {
   }
 }
 
-export type ShareResult = 'telegram' | 'native' | 'copy' | 'none'
+/** `cancel` — человек закрыл системное меню: ничего не копируем и не отправляем. */
+export type ShareResult = 'telegram' | 'native' | 'copy' | 'none' | 'cancel'
 
 /** «Поделиться»: в Telegram — окно выбора чата, иначе системное меню, иначе копирование ссылки. */
 export async function share(url: string, text: string): Promise<ShareResult> {
@@ -147,8 +153,9 @@ export async function share(url: string, text: string): Promise<ShareResult> {
       await navigator.share({ url, text })
       return 'native'
     }
-  } catch {
-    // человек закрыл меню или браузер не дал — пробуем копирование
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'cancel'
+    // браузер не дал меню — пробуем копирование
   }
   try {
     await navigator.clipboard.writeText(`${text} ${url}`)
@@ -156,4 +163,62 @@ export async function share(url: string, text: string): Promise<ShareResult> {
   } catch {
     return 'none'
   }
+}
+
+/** Скопировать текст. false — буфер недоступен, пусть человек выделит сам. Ссылок и выбора получателя здесь нет нарочно. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Параметр запуска из ссылки `?startapp=…`: Telegram кладёт его в адрес (tgWebAppStartParam) и в initDataUnsafe.start_param. */
+export function parseStartParam(hash: string, search: string, unsafe?: string | null): string | null {
+  for (const part of [hash.replace(/^#/, ''), search.replace(/^\?/, '')]) {
+    const v = new URLSearchParams(part).get('tgWebAppStartParam')
+    if (v) return v
+  }
+  return unsafe || null
+}
+
+/** Код приглашения из параметра запуска: `f` и 10 знаков 0-9 a-f. Иначе null. */
+export function inviteFromParam(p: string | null | undefined): string | null {
+  const m = /^f([0-9a-f]{10})$/.exec(p ?? '')
+  return m ? (m[1] as string) : null
+}
+
+export function startParam(): string | null {
+  return parseStartParam(globalThis.location?.hash ?? '', globalThis.location?.search ?? '', app()?.initDataUnsafe?.start_param)
+}
+
+/** Номер чата, из которого открыта игра (chat_instance), только внутри Telegram. */
+export function chatInstance(): string | null {
+  const c = app()?.initDataUnsafe?.chat_instance
+  return c ? String(c).slice(0, 64) : null
+}
+
+export function tgFirstName(): string {
+  return app()?.initDataUnsafe?.user?.first_name ?? ''
+}
+
+/** Облачное хранилище Telegram: одно и то же на телефоне и на компьютере. Нет хранилища, ошибка или 2 секунды тишины — null. */
+export function cloudGet(key: string): Promise<string | null> {
+  const cs = app()?.CloudStorage
+  if (!cs) return Promise.resolve(null)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), 2000)
+    try {
+      cs.getItem(key, (err, value) => { clearTimeout(timer); resolve(err || !value ? null : value) })
+    } catch {
+      clearTimeout(timer)
+      resolve(null)
+    }
+  })
+}
+
+export function cloudSet(key: string, value: string): void {
+  try { app()?.CloudStorage?.setItem(key, value) } catch { /* облако — удобство, не условие */ }
 }

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { genShift } from '../../lib/shift'
 import { glyphName } from '../../lib/glyphs'
 import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
 import { Glyph } from '../../ui/Glyph'
+import { useCountdown } from '../../ui/pause'
 import type { TaskProps } from './props'
 
 /** «Смена правил»: правило «по цвету» или «по форме» меняется; нажми образец, который подходит карточке по этому правилу. */
@@ -13,20 +14,11 @@ export function ShiftTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
   const [picked, setPicked] = useState<'left' | 'right' | 'time' | null>(null)
   const c = set.cards[i]
 
-  useEffect(() => {
-    if (picked !== null) return
-    const t = setTimeout(() => { feedback(false); onAnswer(false); setPicked('time') }, set.seconds * 1000)
-    return () => clearTimeout(t)
-  }, [picked, i, set.seconds, onAnswer])
-
-  useEffect(() => {
-    if (picked === null) return
-    const t = setTimeout(() => {
-      if (i + 1 >= set.cards.length) onDone()
-      else { setI(i + 1); setPicked(null) }
-    }, 600 * Math.max(speed, 0.25))
-    return () => clearTimeout(t)
-  }, [picked, i, set.cards.length, onDone])
+  useCountdown(picked === null, set.seconds * 1000, i, () => { feedback(false); onAnswer(false); setPicked('time') })
+  useCountdown(picked !== null, 600 * Math.max(speed, 0.25), i, () => {
+    if (i + 1 >= set.cards.length) onDone()
+    else { setI(i + 1); setPicked(null) }
+  })
 
   if (!c) return null
   const prev = set.cards[i - 1]

@@ -27,6 +27,8 @@ for (const run of RUNS) {
     await shot('today-done')
     await page.evaluate(() => { window.mindloop!.reset(); window.mindloop!.inject({ probes: [{ date: '2026-11-20', index: 0, stop: { acc: 90, rt: 500, hits: 0, misses: 0, falseAlarms: 0, total: 70 } }] }) })
     await page.getByTestId('train-start').click()
+    await shot('train-choose')
+    await page.getByTestId('format-full').click()
     await shot('block-intro')
     await page.getByRole('button', { name: 'Начать блок' }).click()
     await page.getByTestId('howto').waitFor()
@@ -94,7 +96,7 @@ for (const run of RUNS) {
       window.mindloop!.inject({ probes: [
         { date: '2026-12-07', index: 0, stop: { acc: 86, rt: 540, hits: 40, misses: 5, falseAlarms: 5, total: 70 }, rulefind: { acc: 70, secs: 24, hits: 18, falsePicks: 2, missed: 7, targets: 25, boards: 5 }, back: { span: 5, tries: 7 } },
         { date: '2027-01-04', index: 1, stop: { acc: 91, rt: 505, hits: 40, misses: 5, falseAlarms: 5, total: 70 }, rulefind: { acc: 78, secs: 21, hits: 18, falsePicks: 2, missed: 7, targets: 25, boards: 5 }, back: { span: 6, tries: 8 } }],
-      training: { levels: { find: 8, shift: 3, next: 5, order: 4, palace: 4 }, acc: {}, days: [1, 3, 6], done: [], lastPlan: [], session: null,
+      training: { levels: { find: 8, shift: 3, next: 5, order: 4, palace: 4 }, acc: {}, days: [1, 3, 6], done: [], short: [], lastPlan: [], session: null,
         blocks: [{ date: '2027-01-05', task: 'find', level: 4, correct: 8, total: 10 }, { date: '2027-02-08', task: 'find', level: 7, correct: 9, total: 10 }, { date: '2027-02-08', task: 'shift', level: 4, correct: 15, total: 20 }] } })
     })
     await page.getByRole('button', { name: 'Мой путь' }).click()

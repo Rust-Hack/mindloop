@@ -67,7 +67,7 @@ describe('лесенка', () => {
     const up = feed({ level: 6, pending: { c: 0, t: 0 } }, 10, 10).decided!
     expect(ladderNote(up)).toBe('10 из 10 — уровень 7 ↑')
     const down = feed({ level: 6, pending: { c: 0, t: 0 } }, 7, 10).decided!
-    expect(ladderNote(down)).toBe('7 из 10 — уровень 5 ↓, так учиться быстрее')
+    expect(ladderNote(down)).toBe('7 из 10 — уровень 5 ↓, следующий подход легче')
     expect(ladderNote(feed({ level: 6, pending: { c: 0, t: 0 } }, 9, 10).decided!)).toBe('9 из 10 — держим уровень 6') // правило «больше 90%»
     const hold = feed({ level: 6, pending: { c: 0, t: 0 } }, 8, 10).decided!
     expect(ladderNote(hold)).toBe('8 из 10 — держим уровень 6')

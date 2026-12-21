@@ -1,13 +1,56 @@
 // Тренировка: подбор заданий, ход занятия и «лесенка». Чистые функции без React: проверяются Vitest.
 // Ход (блок, подход, ответы) пишется в сохранение после каждого ответа: вышел — продолжишь с того же места.
-import { L_START, feed, type Decision } from './ladder'
+import { DOWN_BELOW, L_START, feed, type Decision, type Tried } from './ladder'
 import { DEFAULT_DAYS } from './schedule'
-import { PLAN_SIZE, POOL, SETS_PER_BLOCK, setRounds } from './tasks'
-import type { TrainSession, TrainingData } from './trainTypes'
+import { addDays } from './dates'
+import type { DayRecord } from './score'
+import { FAMILY, PLAN_SIZE, POOL, SETS_PER_BLOCK, SHORT_PLAN_SIZE, setRounds, shortSets } from './tasks'
+import type { TrainSession, TrainingData, Trial } from './trainTypes'
 
-export const emptyTraining = (): TrainingData => ({ levels: {}, acc: {}, blocks: [], days: [...DEFAULT_DAYS], session: null, done: [], lastPlan: [] })
+export const emptyTraining = (): TrainingData => ({ levels: {}, acc: {}, trials: {}, fitNo: {}, blocks: [], days: [...DEFAULT_DAYS], session: null, probe: null, done: [], short: [], lastPlan: [] })
 
+/** Сохранённый уровень (нет записи — обычный старт). */
 export const levelOf = (t: TrainingData, id: string): number => t.levels[id] ?? L_START
+/** Уровень, на котором играем сейчас: сохранённый или, если идёт проба, — из подбора. */
+export const playLevel = (t: TrainingData, id: string): number => { const x = t.trials[id]; return x?.on ? x.q : levelOf(t, id) }
+
+const without = <T,>(r: Record<string, T>, id: string): Record<string, T> => Object.fromEntries(Object.entries(r).filter(([k]) => k !== id))
+const pendingOf = (t: TrainingData, id: string): number => t.acc[id]?.t ?? 0
+/** Начало блока: проба включается только здесь и только когда не осталось ответов на прежнем уровне — две сложности не смешиваем. */
+export function arm(t: TrainingData, id: string): TrainingData {
+  const x = t.trials[id]
+  return !x || x.on || x.stale || pendingOf(t, id) > 0 ? t : { ...t, trials: { ...t.trials, [id]: { ...x, on: true } } }
+}
+/** Принять уровни из подбора. Сохранённые уровни не меняются: их проверит первое обычное решение «лесенки». */
+export function accept(t: TrainingData, list: { id: string; q: number; s: number; fresh: boolean }[]): TrainingData {
+  let trials = t.trials
+  for (const x of list) trials = x.q === x.s ? without(trials, x.id) : { ...trials, [x.id]: { q: x.q, s: x.s, ...(x.fresh ? { fresh: true as const } : {}) } }
+  return { ...t, trials }
+}
+/** Уже есть ответы на уровне из подбора: такую пробу доигрываем, отменить её нельзя. */
+export function trialBegun(t: TrainingData, id: string): boolean {
+  const s = t.session
+  return !!t.trials[id]?.on && (pendingOf(t, id) > 0 || (!!s && !isFinished(s) && taskOf(s) === id && (s.done > 0 || !!s.palace)))
+}
+export const cancelTrial = (t: TrainingData, id: string): TrainingData => {
+  const n = trialBegun(t, id) ? t : { ...t, trials: without(t.trials, id) }
+  return n.session && isEmptyBlock(n.session) && taskOf(n.session) === id ? { ...n, session: { ...n.session, blockFrom: playLevel(n, id) } } : n
+}
+/** Уровень снизился, пока доигрывали начатое, а игрок всё равно хочет попробовать. */
+export const renewTrial = (t: TrainingData, id: string): TrainingData => {
+  const x = t.trials[id]
+  if (!x) return t
+  const { stale: _s, ...rest } = x
+  void _s
+  return { ...t, trials: { ...t.trials, [id]: { ...rest, s: levelOf(t, id) } } }
+}
+/** Обычное решение «лесенки», пока проба ждёт своей очереди: дорос до неё — проба не нужна, понизился — спросим заново. */
+function reviseTrial(trials: Record<string, Trial>, id: string, level: number): Record<string, Trial> {
+  const x = trials[id]
+  if (!x || level === x.s) return trials
+  if (level >= x.q) return without(trials, id)
+  return { ...trials, [id]: level > x.s ? { ...x, s: level } : { ...x, stale: true } }
+}
 
 /** Вес задания при подборе: чем ниже уровень игрока, тем чаще; задание из прошлой тренировки — реже вдвое. */
 export function weightOf(t: TrainingData, id: string): number {
@@ -16,8 +59,8 @@ export function weightOf(t: TrainingData, id: string): number {
 }
 
 /** 4 разных задания из пула: выбор по весам без возвращения; первое — не то, которым кончилась прошлая тренировка. */
-export function pickPlan(t: TrainingData, rng: () => number): string[] {
-  const left: string[] = [...POOL]
+export function pickPlan(t: TrainingData, rng: () => number, pool: string[] = POOL): string[] {
+  const left: string[] = [...pool]
   const plan: string[] = []
   while (plan.length < PLAN_SIZE && left.length) {
     const total = left.reduce((s, id) => s + weightOf(t, id), 0)
@@ -31,16 +74,45 @@ export function pickPlan(t: TrainingData, rng: () => number): string[] {
   return plan
 }
 
-export function newSession(kind: TrainSession['kind'], date: string, seed: string, plan: string[], t: TrainingData): TrainSession {
+/** Где недавно ошибался чаще всего: вызовы и подходы за последние 7 дней, минимум две ошибки в задании. Нет такого — null. */
+export function weakTask(t: TrainingData, days: Record<string, DayRecord>, today: string): string | null {
+  const since = addDays(today, -6)
+  const n = new Map<string, { bad: number; all: number }>()
+  const add = (id: string, correct: number, total: number) => { const x = n.get(id) ?? { bad: 0, all: 0 }; n.set(id, { bad: x.bad + total - correct, all: x.all + total }) }
+  for (const d of Object.values(days)) if (d.date >= since && d.date <= today) for (const [id, r] of Object.entries(d.tasks)) add(id, r.correct, r.total)
+  for (const b of t.blocks) if (b.date >= since && b.date <= today) add(b.task, b.correct, b.total)
+  const list = [...n].filter(([id, x]) => x.bad >= 2 && (POOL as string[]).includes(id)).sort(([, a], [, b]) => b.bad / b.all - a.bad / a.all)
+  return list[0]?.[0] ?? null
+}
+
+/** План короткой: первое задание — где недавно ошибался, второе — из другой группы, для разнообразия. */
+export function pickShort(t: TrainingData, weak: string | null, rng: () => number): string[] {
+  const first = weak ?? (pickPlan(t, rng)[0] as string)
+  const other = pickPlan(t, rng, POOL.filter((id) => FAMILY[id] !== FAMILY[first]))
+  return [first, ...other].slice(0, SHORT_PLAN_SIZE)
+}
+
+/** Заменить одно задание до начала занятия: вместо него — другое, которого в плане нет. */
+export function swapTask(t: TrainingData, i: number, rng: () => number): TrainingData {
+  const s = t.session
+  if (!s || !isEmptyStart(s) || i < 0 || i >= s.plan.length) return t
+  const plan = [...s.plan]
+  plan[i] = pickPlan(t, rng, POOL.filter((id) => !s.plan.includes(id)))[0] as string
+  const n = arm(t, plan[0] as string)
+  return { ...n, session: { ...s, plan, blockFrom: playLevel(n, plan[0] as string) } }
+}
+
+export function newSession(kind: TrainSession['kind'], date: string, seed: string, plan: string[], t: TrainingData, format?: 'short'): TrainSession {
   return {
+    ...(format ? { format } : {}),
     kind, id: `${date}:${seed}`, startedOn: date, seed, plan, block: 0, set: 0, done: 0, correct: 0,
-    blockFrom: kind === 'train' ? levelOf(t, plan[0] as string) : 0, blockCorrect: 0, blockTotal: 0, log: [], partial: {},
+    blockFrom: kind === 'train' ? playLevel(t, plan[0] as string) : 0, blockCorrect: 0, blockTotal: 0, log: [], partial: {},
   }
 }
 
 export const taskOf = (s: TrainSession): string => s.plan[s.block] as string
 /** Сколько подходов в блоке; в тестовом режиме `short` — по одному. */
-export const setsIn = (id: string, short: boolean): number => (short ? 1 : (SETS_PER_BLOCK[id] ?? 4))
+export const setsIn = (id: string, short: boolean, format?: 'short'): number => (short ? 1 : format === 'short' ? shortSets(id) : (SETS_PER_BLOCK[id] ?? 4))
 export const seedOf = (s: TrainSession): string => `${s.seed}:${s.block}:${s.set}`
 
 /** Записать ответ (лишние сверх числа попыток подхода не принимаются). */
@@ -49,52 +121,88 @@ export function recordAnswer(s: TrainSession, ok: boolean, rounds: number): Trai
   return { ...s, done: s.done + 1, correct: s.correct + (ok ? 1 : 0) }
 }
 
-export interface SetOutcome { training: TrainingData; blockFinished: boolean; sessionFinished: boolean; moved: -1 | 0 | 1; decided: Decision | null; task: string }
+/** Дата законченного занятия: короткое и полное записываются раздельно. */
+const finishedOn = (t: TrainingData, s: TrainSession): Pick<TrainingData, 'done' | 'short'> => {
+  const add = (list: string[]) => (list.includes(s.startedOn) ? list : [...list, s.startedOn])
+  return s.format === 'short' ? { done: t.done, short: add(t.short) } : { done: add(t.done), short: t.short }
+}
+
+export interface SetOutcome { training: TrainingData; blockFinished: boolean; sessionFinished: boolean; moved: -1 | 0 | 1; decided: Decision | null; task: string; tried?: Tried }
 
 /** Закрыть подход: «лесенка» решает про уровень, подход пишется в историю, ход идёт дальше. */
 export function completeSet(t: TrainingData, date: string, short = false): SetOutcome {
   const s0 = t.session
   if (!s0 || s0.kind !== 'train') return { training: t, blockFinished: false, sessionFinished: false, moved: 0, decided: null, task: '' }
-  const { palace: _p, ...s } = s0
+  const { palace: _p, ...rest } = s0
   void _p
+  const s: Omit<TrainSession, 'palace'> = { ...rest }
   const task = taskOf(s)
-  const level = levelOf(t, task)
+  const x = t.trials[task]?.on ? (t.trials[task] as Trial) : null
+  const level = playLevel(t, task)
   const fed = feed({ level, pending: t.acc[task] ?? { c: 0, t: 0 } }, s.correct, s.done)
+  let decided = fed.decided
+  let tried: Tried | undefined
+  let levels = t.levels
+  let trials = t.trials
+  if (x && decided) {
+    // Первое решение на уровне из подбора: от 80% верных он принят, меньше — возвращаемся на сохранённый без лишнего минуса.
+    const back = x.q > x.s && decided.correct / decided.total < DOWN_BELOW
+    tried = { q: x.q, s: x.s, back }
+    if (back) decided = { ...decided, level: x.s, moved: 0 }
+    trials = without(trials, task)
+    // Новое задание, вернулись на обычный старт: записи уровня так и нет.
+    levels = back && x.fresh ? t.levels : { ...t.levels, [task]: decided.level }
+  } else if (!x) {
+    levels = { ...t.levels, [task]: fed.level }
+    if (decided) trials = reviseTrial(trials, task, fed.level)
+  }
+  const kept = !!tried && !tried.back
+  if (tried?.back) s.back = tried.q
   const base: TrainingData = {
     ...t,
-    levels: { ...t.levels, [task]: fed.level },
+    levels,
+    trials,
     acc: { ...t.acc, [task]: fed.pending },
-    blocks: [...t.blocks, { date, task, level, correct: s.correct, total: s.done }],
+    blocks: [...t.blocks, { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}) }],
   }
+  const more = { moved: tried?.back ? (0 as const) : fed.moved, decided, task, ...(tried ? { tried } : {}) }
   const bc = s.blockCorrect + s.correct
   const bt = s.blockTotal + s.done
-  const lastSet = s.set + 1 >= setsIn(task, short)
+  const lastSet = s.set + 1 >= setsIn(task, short, s.format)
   if (!lastSet) {
-    return { training: { ...base, session: { ...s, set: s.set + 1, done: 0, correct: 0, blockCorrect: bc, blockTotal: bt } }, blockFinished: false, sessionFinished: false, moved: fed.moved, decided: fed.decided, task }
+    return { training: { ...base, session: { ...s, set: s.set + 1, done: 0, correct: 0, blockCorrect: bc, blockTotal: bt } }, blockFinished: false, sessionFinished: false, ...more }
   }
-  const log = [...s.log, { task, correct: bc, total: bt, from: s.blockFrom, to: fed.level }]
+  const { back, ...clean } = s
+  const log = [...s.log, { task, correct: bc, total: bt, from: s.blockFrom, to: playLevel(base, task), ...(back ? { back } : {}) }]
   const lastBlock = s.block + 1 >= s.plan.length
   if (lastBlock) {
     return {
-      training: { ...base, session: { ...s, log, done: 0, correct: 0, blockCorrect: 0, blockTotal: 0 }, done: base.done.includes(s.startedOn) ? base.done : [...base.done, s.startedOn], lastPlan: s.plan },
-      blockFinished: true, sessionFinished: true, moved: fed.moved, decided: fed.decided, task,
+      training: { ...base, session: { ...clean, log, done: 0, correct: 0, blockCorrect: 0, blockTotal: 0 }, ...finishedOn(base, s), lastPlan: s.plan },
+      blockFinished: true, sessionFinished: true, ...more,
     }
   }
   const nextTask = s.plan[s.block + 1] as string
+  const armed = arm(base, nextTask)
   return {
-    training: { ...base, session: { ...s, block: s.block + 1, set: 0, done: 0, correct: 0, blockFrom: levelOf(base, nextTask), blockCorrect: 0, blockTotal: 0, log } },
-    blockFinished: true, sessionFinished: false, moved: fed.moved, decided: fed.decided, task,
+    training: { ...armed, session: { ...clean, block: s.block + 1, set: 0, done: 0, correct: 0, blockFrom: playLevel(armed, nextTask), blockCorrect: 0, blockTotal: 0, log } },
+    blockFinished: true, sessionFinished: false, ...more,
   }
 }
 
 export const sessionRounds = (t: TrainingData): number => {
   const s = t.session
-  return s ? setRounds(taskOf(s), levelOf(t, taskOf(s))) : 0
+  return s ? setRounds(taskOf(s), playLevel(t, taskOf(s))) : 0
 }
 
 /** Закончено ли занятие (все блоки пройдены; итог ещё не закрыт). */
 export const isFinished = (s: TrainSession): boolean => s.log.length >= s.plan.length
-/** Начатая тренировка, которую можно продолжить (законченная — нет). */
-export const activeTrain = (t: TrainingData): TrainSession | null => (t.session && t.session.kind === 'train' && !isFinished(t.session) ? t.session : null)
+/** Открыли и не ответили ни разу: такое занятие не считается начатым и нигде не хранится. */
+export const isEmptyStart = (s: TrainSession): boolean => s.block === 0 && s.set === 0 && s.done === 0 && s.log.length === 0 && Object.keys(s.partial).length === 0 && !s.palace
+/** Блок открыт, но ни одного ответа в нём ещё нет. */
+const isEmptyBlock = (s: TrainSession): boolean => s.set === 0 && s.done === 0 && !s.palace
+/** Начатая тренировка, которую можно продолжить (законченная и пустая — нет). */
+export const activeTrain = (t: TrainingData): TrainSession | null => (t.session && t.session.kind === 'train' && !isFinished(t.session) && !isEmptyStart(t.session) ? t.session : null)
 export const isProbeFinished = (s: TrainSession): boolean => s.block >= s.plan.length
-export const activeProbe = (s: TrainSession | null): TrainSession | null => (s && s.kind === 'probe' && !isProbeFinished(s) ? s : null)
+export const activeProbe = (t: TrainingData): TrainSession | null => (t.probe && !isProbeFinished(t.probe) && !isEmptyStart(t.probe) ? t.probe : null)
+/** Завершить раньше: пройденные блоки остаются в истории и в подборе следующего плана, но днём тренировки это не считается. */
+export const endEarly = (t: TrainingData): TrainingData => ({ ...t, session: null, lastPlan: t.session && t.session.log.length > 0 ? t.session.log.map((l) => l.task) : t.lastPlan })

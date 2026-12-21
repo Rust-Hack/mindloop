@@ -3,15 +3,24 @@
 import { CONFIG } from '../config'
 import type { DayRecord, TaskResult } from './score'
 
-export type StepId = 'yq' | 'find' | 'pairs' | 'blink' | 'count' | 'recall'
+export type StepId = 'yq' | 'find' | 'pairs' | 'capsule' | 'blink' | 'count' | 'recall'
 
-/** Сколько ответов в шаге (в показе пар ответов нет). */
-export const STEP_TOTAL: Record<StepId, number> = { yq: CONFIG.pairs, find: CONFIG.rounds.find, pairs: 0, blink: CONFIG.rounds.blink, count: CONFIG.rounds.count, recall: 1 }
+/** Сколько ответов в шаге (в показе пар и в сборке капсулы ответов нет). */
+export const STEP_TOTAL: Record<StepId, number> = { yq: CONFIG.pairs, find: CONFIG.rounds.find, pairs: 0, capsule: 0, blink: CONFIG.rounds.blink, count: CONFIG.rounds.count, recall: 1 }
 
-/** Вопросы по вчерашним парам (если вчера пары запоминал) → Найди на месте → показ пар → Где мигнуло → Счёт на лету → проверка первой пары. */
-export const stepsFor = (hadYesterday: boolean): StepId[] => [...(hadYesterday ? (['yq'] as StepId[]) : []), 'find', 'pairs', 'blink', 'count', 'recall']
+/** Состав вызова: 2 — с «Капсулой на завтра» (версия 1.0), без поля — старый, с пятью парами «Вчерашнего». */
+export const COMPOSITION = 2
+
+/** Найди на месте → капсула → Где мигнуло → Счёт на лету. Перед этим один раз — пары, показанные ещё прошлой версией.
+ *  Вызов, начатый в старой версии, доигрывается старым составом: показ пяти пар и проверка первой. */
+export const stepsFor = (hadYesterday: boolean, v?: number): StepId[] => [
+  ...(hadYesterday ? (['yq'] as StepId[]) : []),
+  ...((v === COMPOSITION ? ['find', 'capsule', 'blink', 'count'] : ['find', 'pairs', 'blink', 'count', 'recall']) as StepId[]),
+]
 
 export interface Progress {
+  /** Состав вызова, с которым его начали (см. COMPOSITION). */
+  v?: number
   date: string
   hadYesterday: boolean
   /** Номер текущего шага. */
@@ -22,11 +31,13 @@ export interface Progress {
   tasks: DayRecord['tasks']
   yesterday: TaskResult | null
   recall?: TaskResult
+  /** Метка «Итогов теста»: 1 — первый вызов теста, 2 — следующие. */
+  pt?: 1 | 2
 }
 
-export const startProgress = (date: string, hadYesterday: boolean): Progress => ({ date, hadYesterday, n: 0, done: 0, correct: 0, tasks: {}, yesterday: null })
+export const startProgress = (date: string, hadYesterday: boolean): Progress => ({ v: COMPOSITION, date, hadYesterday, n: 0, done: 0, correct: 0, tasks: {}, yesterday: null })
 
-export const currentStep = (p: Progress): StepId | undefined => stepsFor(p.hadYesterday)[p.n]
+export const currentStep = (p: Progress): StepId | undefined => stepsFor(p.hadYesterday, p.v)[p.n]
 
 /** Записать ответ. Ответов сверх числа в шаге не принимаем (второй попытки нет). */
 export function recordAnswer(p: Progress, ok: boolean): Progress {
@@ -44,13 +55,23 @@ export function completeStep(p: Progress): { progress: Progress; finished: boole
   if (step === 'find' || step === 'blink' || step === 'count') next.tasks = { ...p.tasks, [step]: result }
   if (step === 'yq') next.yesterday = result
   if (step === 'recall') next.recall = result
-  return { progress: next, finished: next.n >= stepsFor(p.hadYesterday).length }
+  return { progress: next, finished: next.n >= stepsFor(p.hadYesterday, p.v).length }
+}
+
+/** Есть ли в попытке хоть один ответ или пройденный шаг. */
+export const isStarted = (p: Progress): boolean => p.n > 0 || p.done > 0
+
+/** Доигрывание вне зачёта: запоминать пары «на завтра» уже незачем, такие шаги пропускаем. */
+export function skipForOld(p: Progress): Progress {
+  let x = p
+  for (let s = currentStep(x); s === 'pairs' || s === 'capsule' || s === 'recall'; s = currentStep(x)) x = { ...x, n: x.n + 1, done: 0, correct: 0 }
+  return x
 }
 
 export const toDayRecord = (p: Progress): DayRecord => ({
   date: p.date,
   tasks: p.tasks,
   yesterday: p.yesterday,
-  memorized: true,
+  memorized: p.v !== COMPOSITION, // пары прошлой версии спрашиваем назавтра по-старому; капсула живёт отдельно
   ...(p.recall ? { recall: p.recall } : {}),
 })

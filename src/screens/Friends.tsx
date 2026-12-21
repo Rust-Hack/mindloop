@@ -1,0 +1,141 @@
+import { useCallback, useEffect, useState } from 'react'
+import { NAME_MAX, inviteLink, squaresEmoji, summaryLine } from '../lib/friends'
+import { Mascot } from '../Mascot'
+import { playedCount, sortRows, type FriendRow, type NetFail } from '../net'
+import { chatNow, clearNotice, deleteMe, joinChat, leaveChat, loadFriends, removeFriend, renameMe } from '../social'
+import { getFriends, TEST, today } from '../state'
+import { share } from '../telegram'
+
+type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; rows: FriendRow[] }
+
+const INVITE_TEXT = 'Играем в Mindloop: сравним, как у кого вызов дня. Заходи:'
+
+export function Friends({ onBack }: { onBack: () => void }) {
+  const f = getFriends()
+  const [load, setLoad] = useState<Load>({ k: 'load' })
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(f.name)
+  const [confirm, setConfirm] = useState(false)
+  const [msg, setMsg] = useState('')
+  /** Режим «убрать друга» и кого убираем (ждёт подтверждения). */
+  const [pruning, setPruning] = useState(false)
+  const [target, setTarget] = useState<FriendRow | null>(null)
+
+  const refresh = useCallback(async () => {
+    setLoad({ k: 'load' })
+    const r = await loadFriends(true)
+    setLoad(r.ok ? { k: 'ok', rows: sortRows(r.data.rows) } : { k: 'fail', why: r.error })
+  }, [])
+  useEffect(() => { clearNotice(); void refresh() }, [refresh])
+
+  const invite = async () => {
+    const link = inviteLink(getFriends().invite)
+    if (TEST && window.mindloop) window.mindloop.share.last = `${INVITE_TEXT} ${link}`
+    const how = await share(link, INVITE_TEXT)
+    setMsg(how === 'copy' ? 'Скопировал, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
+  }
+  const saveName = async () => {
+    await renameMe(draft)
+    setEditing(false)
+    void refresh()
+  }
+  const remove = async () => {
+    const ok = await deleteMe()
+    if (ok) onBack()
+    else { setConfirm(false); setMsg('Нет связи: удалить не получилось. Попробуй ещё раз, когда сеть появится.') }
+  }
+
+  const NO_NET = 'Нет связи: не получилось. Попробуй ещё раз, когда сеть появится.'
+  const drop = async (r: FriendRow) => {
+    const ok = await removeFriend(r.ref)
+    setTarget(null)
+    if (ok) { setPruning(false); setMsg(''); void refresh() } else setMsg(NO_NET)
+  }
+  const chat = chatNow()
+  const inChat = !!chat && f.chats.includes(chat)
+  const otherChats = f.chats.filter((c) => c !== chat)
+  const enter = async () => { await joinChat(); void refresh() }
+  const leave = async (list: string[]) => {
+    let ok = true
+    for (const c of list) ok = (await leaveChat(c)) && ok
+    setMsg(ok ? '' : NO_NET)
+    void refresh()
+  }
+
+  const rows = load.k === 'ok' ? load.rows : []
+  const { played, total } = playedCount(rows)
+  const alone = load.k === 'ok' && rows.filter((r) => !r.me).length === 0
+
+  return (
+    <main className="screen friends" data-testid="friends">
+      <header className="bar"><button className="link" onClick={onBack}>Назад</button><span className="bar-label">Друзья</span></header>
+
+      {load.k === 'load' && <p className="hint" role="status">Загружаю…</p>}
+      {load.k === 'fail' && (
+        <div className="notice" role="alert" data-testid="friends-offline">
+          <p>Нет связи. Игра работает как обычно, а друзья появятся, когда сеть вернётся.</p>
+          <button className="btn secondary" onClick={() => void refresh()}>Повторить</button>
+        </div>
+      )}
+      {load.k === 'ok' && (
+        <>
+          <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока ты один в списке' : summaryLine({ day: today(), played, total }, today())}</p>
+          {alone && (
+            <div className="friends-empty" data-testid="friends-empty">
+              <Mascot pose="hero" size={88} />
+              <p>Позови друга: вы увидите результаты друг друга. Сравниваем только вызов дня, он одинаковый у всех.</p>
+            </div>
+          )}
+          <ul className="frows" aria-label="Друзья сегодня">
+            {rows.map((r, i) => (
+              <li key={`${r.name}-${i}`} className={`frow ${r.me ? 'me' : ''} ${r.played ? '' : 'idle'}`} data-testid="friend-row">
+                <span className="fname">{r.name}{r.me ? ' (ты)' : ''}</span>
+                {r.played
+                  ? <><span className="fsq" aria-label="Квадраты дня">{squaresEmoji(r.squares)}</span><span className="fpct">{r.share}%</span>{r.streak > 0 && <span className="fstreak hint">серия {r.streak}</span>}</>
+                  : <span className="hint fwait">ещё не играл</span>}
+                {pruning && r.ref && <button className="link danger fdrop" data-testid="friend-drop" onClick={() => setTarget(r)}>Убрать</button>}
+              </li>
+            ))}
+          </ul>
+          {target && (
+            <div className="notice" data-testid="drop-confirm">
+              <p>Убрать из друзей: {target.name}? Вы перестанете видеть результаты друг друга.</p>
+              <div className="duo2"><button className="btn" onClick={() => void drop(target)}>Убрать</button><button className="btn secondary" onClick={() => setTarget(null)}>Отмена</button></div>
+            </div>
+          )}
+          {rows.some((r) => r.ref) && !target && <button className="link" data-testid="friends-prune" onClick={() => setPruning(!pruning)}>{pruning ? 'Готово' : 'Убрать друга'}</button>}
+        </>
+      )}
+
+      <button className="btn" onClick={() => void invite()}>Позвать друга</button>
+      <p className="hint status" role="status">{msg}</p>
+
+      {(chat || otherChats.length > 0) && (
+        <section className="friends-chat" data-testid="friends-chat" aria-label="Чаты">
+          {chat && (inChat
+            ? <p>В этом чате твой результат видят участники, которые тоже это включили. <button className="link" data-testid="chat-leave" onClick={() => void leave([chat])}>Выйти из этого чата</button></p>
+            : <p>Ты открыл игру из чата. Здесь тебя пока не видят. <button className="link" data-testid="chat-join" onClick={() => void enter()}>Показывать результат в этом чате</button></p>)}
+          {otherChats.length > 0 && <p>Других чатов, где тебя видят: {otherChats.length}. Выйти из одного можно, открыв игру из него. <button className="link" onClick={() => void leave(otherChats)}>Выйти из всех</button></p>}
+        </section>
+      )}
+
+      <section className="friends-me" aria-label="Ты в друзьях">
+        {editing ? (
+          <div className="name-edit">
+            <label htmlFor="myname" className="hint">Твоё имя (до {NAME_MAX} знаков)</label>
+            <input id="myname" data-testid="name-input" value={draft} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
+            <div className="duo2"><button className="btn" onClick={() => void saveName()}>Сохранить</button><button className="btn secondary" onClick={() => { setEditing(false); setDraft(getFriends().name) }}>Отмена</button></div>
+          </div>
+        ) : (
+          <p>Тебя видят как <button className="link" data-testid="name-edit" onClick={() => { setDraft(getFriends().name); setEditing(true) }}>{getFriends().name || 'Игрок'}</button></p>
+        )}
+        {confirm ? (
+          <div className="notice" data-testid="delete-confirm">
+            <p>Удалить имя и результаты с сервера? Друзья перестанут тебя видеть. Игра на этом телефоне останется как есть.</p>
+            <div className="duo2"><button className="btn" onClick={() => void remove()}>Удалить</button><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button></div>
+          </div>
+        ) : <button className="link danger" data-testid="delete-me" onClick={() => setConfirm(true)}>Удалить меня из друзей</button>}
+      </section>
+    </main>
+  )
+}

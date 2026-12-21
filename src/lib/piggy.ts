@@ -2,7 +2,7 @@
 // Карточка — запись `CardState` по id (`w:слово`, `c:КОД`). Новая карточка в сохранении появляется после первого ответа.
 import { CONFIG } from '../config'
 import { hashString, mulberry32 } from './daily'
-import { addDays } from './dates'
+import { addDays, daysBetween } from './dates'
 
 export type SetId = 'words' | 'countries'
 export const SET_IDS: SetId[] = ['words', 'countries']
@@ -30,7 +30,14 @@ export interface CardState {
   seen: number
   /** Дата последнего ответа. */
   last: string
+  /** Сколько раз вспомнил сам (по своей оценке) и сколько раз узнал среди вариантов. У карточек из старых версий этого нет: не досочиняем. */
+  self?: number
+  pick?: number
+  /** Самый длинный перерыв в днях, после которого вспомнил сам. */
+  gap?: number
 }
+/** Как ответил: вспомнил сам или выбрал из четырёх. */
+export type AnswerMode = 'self' | 'pick'
 
 export interface PiggyData {
   /** Выбранные наборы (можно оба). Пусто — набор ещё не выбран. */
@@ -51,9 +58,42 @@ export function doneToday(p: PiggyData, date: string): { newDone: number; revDon
 
 /** Новое состояние карточки после ответа. Новая карточка («Знакомство»: обе стороны сразу, «Запомнил») — коробка 1, вернётся завтра;
  *  вспоминать её спросим в следующий раз. Повторение: «Вспомнил» — на коробку выше (после 5-й остаётся в ней), «Не вспомнил» — в первую. */
-export function answer(prev: CardState | undefined, id: string, set: SetId, ok: boolean, date: string): CardState {
+export function answer(prev: CardState | undefined, id: string, set: SetId, ok: boolean, date: string, mode: AnswerMode = 'self'): CardState {
   const box = !prev || !ok ? 1 : Math.min(prev.box + 1, BOXES)
-  return { id, set, box, due: addDays(date, CONFIG.piggy.intervals[box - 1] as number), seen: (prev?.seen ?? 0) + 1, last: date }
+  const next: CardState = { ...prev, id, set, box, due: addDays(date, CONFIG.piggy.intervals[box - 1] as number), seen: (prev?.seen ?? 0) + 1, last: date }
+  if (prev && ok) {
+    next[mode] = (prev[mode] ?? 0) + 1
+    if (mode === 'self' && prev.last) next.gap = Math.max(prev.gap ?? 0, daysBetween(prev.last, date))
+  }
+  return next
+}
+/** «Угадал» после верного выбора: успехом не считаем и спросим завтра, но прежнюю коробку не отнимаем — один неуверенный ответ не отменяет старых.
+ *  `prev` — карточка до этого ответа: после пятой коробки просто вычесть единицу нельзя. */
+export function guessed(c: CardState, prev: CardState, date: string): CardState {
+  const { pick: _p, ...rest } = c
+  void _p
+  return { ...rest, box: prev.box, due: addDays(date, 1), ...(prev.pick === undefined ? {} : { pick: prev.pick }) }
+}
+
+/** Что про карточку известно на самом деле. «old» — отвечал в старой версии, где формат ответа не записывался. */
+export type Stage = 'met' | 'pick' | 'self' | 'after14' | 'after30' | 'old'
+export const STAGES: { id: Stage; title: string }[] = [
+  { id: 'met', title: 'Познакомился' },
+  { id: 'pick', title: 'Узнал из вариантов' },
+  { id: 'self', title: 'Вспомнил сам' },
+  { id: 'after14', title: 'Вспомнил сам после 14 дней' },
+  { id: 'after30', title: 'Вспомнил сам после 30 дней' },
+  { id: 'old', title: 'Повторял раньше, как именно — не записано' },
+]
+export function stageOf(c: CardState): Stage {
+  if ((c.gap ?? 0) >= 30) return 'after30'
+  if ((c.gap ?? 0) >= 14) return 'after14'
+  if (c.self) return 'self'
+  if (c.pick) return 'pick'
+  return c.box > 1 ? 'old' : 'met'
+}
+export function stageCounts(cards: CardState[]): { title: string; n: number }[] {
+  return STAGES.map((s) => ({ title: s.title, n: cards.filter((c) => stageOf(c) === s.id).length })).filter((s) => s.n > 0)
 }
 
 /** Выучено: карточка сейчас в последней коробке (30 дней). Это значит, что её вспомнили после перерыва в 14 дней;
@@ -74,13 +114,19 @@ export function dueCards(cards: CardState[], sets: SetId[], date: string): CardS
   return cards.filter((c) => sets.includes(c.set) && c.due <= date).sort((a, b) => (a.due === b.due ? (a.id < b.id ? -1 : 1) : a.due < b.due ? -1 : 1))
 }
 
-export interface DayCounts { reviews: number; news: number }
-/** Сколько карточек ждёт сегодня с учётом дневных лимитов. `unseen` — сколько ещё не виденных карточек в каждом выбранном наборе. */
+/** `later` — срок пришёл, но в дневной лимит не поместилось: ждёт до завтра. `newMax` — сколько новых положено на весь этот день. */
+export interface DayCounts { reviews: number; news: number; later: number; newMax: number }
+/** Сколько новых дать за день: до четырёх, пока вместе с повторениями на начало дня выходит не больше плана. */
+export const newLimit = (dueAtStart: number): number => Math.min(CONFIG.piggy.maxNew, Math.max(0, CONFIG.piggy.dayPlan - dueAtStart))
+/** Сколько карточек ждёт сегодня: сначала повторения, потом новые. `unseen` — сколько ещё не виденных карточек в каждом выбранном наборе.
+ *  Повторения «на начало дня» — оставшиеся сейчас плюс уже сделанные сегодня: выход и новый вход не дают ещё новых. */
 export function dayCounts(cards: CardState[], p: PiggyData, date: string, unseen: Record<SetId, number>): DayCounts {
   const d = doneToday(p, date)
-  const reviews = Math.min(dueCards(cards, p.sets, date).length, Math.max(0, CONFIG.piggy.maxReview - d.revDone))
+  const due = dueCards(cards, p.sets, date).length
+  const reviews = Math.min(due, Math.max(0, CONFIG.piggy.maxReview - d.revDone))
   const pool = p.sets.reduce((s, id) => s + Math.max(0, unseen[id]), 0)
-  return { reviews, news: Math.min(pool, Math.max(0, CONFIG.piggy.maxNew - d.newDone)) }
+  const newMax = newLimit(due + d.revDone)
+  return { reviews, news: Math.min(pool, Math.max(0, newMax - d.newDone)), later: due - reviews, newMax }
 }
 
 /** Сколько карточек в наборе ещё не показывали (по числу ответов, без загрузки данных). */

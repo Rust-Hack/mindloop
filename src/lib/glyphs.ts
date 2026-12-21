@@ -25,6 +25,9 @@ const COLOR_NAME: Record<Color, [string, string]> = {
   purple: ['фиолетовый', 'фиолетовая'],
 }
 
+export const shapeName = (s: Shape): string => SHAPE_NAME[s].n
+export const colorName = (c: Color): string => COLOR_NAME[c][0]
+
 export const ALL_GLYPHS: string[] = SHAPES.flatMap((s) => COLORS.map((c) => `${s}-${c}`))
 
 export function parseGlyph(id: string): { shape: Shape; color: Color } {

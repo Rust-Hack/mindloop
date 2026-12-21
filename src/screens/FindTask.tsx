@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { genFind } from '../lib/daily'
 import { glyphName } from '../lib/glyphs'
 import { speed, TEST } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph } from '../ui/Glyph'
+import { useCountdown } from '../ui/pause'
 
 type Phase = 'show' | 'ask' | 'result'
 
@@ -14,20 +15,11 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone }: { d
   const [picked, setPicked] = useState(-1)
   const r = set.rounds[round]
 
-  useEffect(() => {
-    if (phase !== 'show') return
-    const t = setTimeout(() => setPhase('ask'), set.showMs * speed)
-    return () => clearTimeout(t)
-  }, [phase, round, set.showMs])
-
-  useEffect(() => {
-    if (phase !== 'result') return
-    const t = setTimeout(() => {
-      if (round + 1 >= set.rounds.length) onDone()
-      else { setRound(round + 1); setPicked(-1); setPhase('show') }
-    }, 800 * Math.max(speed, 0.3))
-    return () => clearTimeout(t)
-  }, [phase, round, set.rounds.length, onDone])
+  useCountdown(phase === 'show', set.showMs * speed, round, () => setPhase('ask'))
+  useCountdown(phase === 'result', 800 * Math.max(speed, 0.3), round, () => {
+    if (round + 1 >= set.rounds.length) onDone()
+    else { setRound(round + 1); setPicked(-1); setPhase('show') }
+  })
 
   if (!r) return null
   const choose = (i: number) => {

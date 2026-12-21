@@ -4,7 +4,7 @@ import type { ProbeId, ProbeRecord, SetRecord } from './trainTypes'
 
 export interface TrainStat {
   task: string
-  /** Уровень в первом подходе и сейчас. */
+  /** Уровень, с которого считаем, и сейчас. После подбора считаем с принятого уровня: скачок до него — выбор, а не рост. */
   first: number
   now: number
   /** Доля верных (0..100) в последнее занятие по этому заданию и дата. */
@@ -12,20 +12,23 @@ export interface TrainStat {
   lastDate: string
   /** Сколько попыток сыграно всего. */
   total: number
+  /** Старт по подбору. */
+  fit: boolean
 }
 
 export function trainStats(blocks: SetRecord[], levels: Record<string, number>, order: string[]): TrainStat[] {
   return order.flatMap((task) => {
     const rows = blocks.filter((b) => b.task === task)
-    const first = rows[0]
+    const fit = rows.findLast((b) => b.fit)
+    const first = fit ?? rows[0]
     if (!first) return []
-    const lastDate = rows.reduce((m, r) => (r.date > m ? r.date : m), first.date)
+    const lastDate = rows.reduce((m, r) => (r.date > m ? r.date : m), '')
     const lastRows = rows.filter((r) => r.date === lastDate)
     const c = lastRows.reduce((s, r) => s + r.correct, 0)
     const t = lastRows.reduce((s, r) => s + r.total, 0)
     return [{
       task, first: first.level, now: levels[task] ?? (rows[rows.length - 1] as SetRecord).level,
-      lastShare: t ? Math.round((c / t) * 100) : 0, lastDate, total: rows.reduce((s, r) => s + r.total, 0),
+      lastShare: t ? Math.round((c / t) * 100) : 0, lastDate, total: rows.reduce((s, r) => s + r.total, 0), fit: !!fit,
     }]
   })
 }
