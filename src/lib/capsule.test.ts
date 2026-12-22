@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CAPSULE, answerPair, askHint, carryFrom, clockText, counts, gapText, hintOptions, isDone, makePairs, newCapsule, open, opensAt, partText, passedText, readyForBig, resultLine, statusOf, toDone, type Capsule, type CapsuleDone } from './capsule'
 import { CAPSULE_WORDS, STORIES } from './capsule-words'
 import { ALL_GLYPHS, colorName, parseGlyph, shapeName } from './glyphs'
@@ -60,7 +60,12 @@ describe('когда капсулу можно открыть', () => {
   it('десять минут через полночь — не «завтра»; собрал утром — в тот же день не откроется', () => {
     const late = cap('2026-12-21', '23:55')
     expect(statusOf(late, at('2026-12-22T00:05'))).toEqual({ kind: 'early', from: opensAt(late) })
-    expect(clockText(opensAt(late))).toBe('05:55')
+    // время — по часам телефона, где бы он ни был
+    for (const [zone, text] of [['Europe/Minsk', '05:55'], ['UTC', '02:55']] as const) {
+      vi.stubEnv('TZ', zone)
+      expect(clockText(opensAt(late))).toBe(text)
+    }
+    vi.unstubAllEnvs()
     expect(statusOf(cap('2026-12-21', '07:00'), at('2026-12-21T20:00'))).toMatchObject({ kind: 'early' })
   })
   it('ждёт неделю, потом устарела; начатую можно доиграть и позже', () => {
