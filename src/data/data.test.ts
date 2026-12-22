@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { choiceAllowed, flagEmoji, loadDeck, backOf } from '../lib/deck'
+import { choiceAllowed, choiceFor, flagEmoji, gapped, loadDeck, backOf } from '../lib/deck'
 import { SET_SIZE, makeChoice, type Dir } from '../lib/piggy'
-import { COUNTRIES, REGION_OF } from './countries'
-import { WORDS_EN } from './words-en'
+import { CAPITAL_ASK, COUNTRIES, REGION_OF } from './countries'
+import { IN_CONTEXT, TWINS, WORDS_EN } from './words-en'
 
 const dups = (xs: string[]) => xs.filter((x, i) => xs.indexOf(x) !== i)
 
@@ -31,6 +31,30 @@ describe('набор «Английские слова»', () => {
   })
 })
 
+describe('смысл слова виден', () => {
+  it('у каждого примера есть русский перевод', () => {
+    for (const [en, , , ex, ru] of WORDS_EN) { expect(ru, en).toMatch(/^[А-ЯЁ][^a-zA-Z]+[.!?]$/); expect(ru.length, en).toBeGreaterThan(ex.length / 3) }
+  })
+  it('слова с двумя значениями: в обратную сторону слово спрятано, пропуск ровно один', async () => {
+    const d = await loadDeck('words')
+    expect(IN_CONTEXT.size).toBeGreaterThan(25)
+    for (const en of IN_CONTEXT) {
+      const it = d.byId.get(`w:${en}`)!
+      expect(it, en).toBeTruthy()
+      const g = gapped(it)
+      expect(g.split('___').length, `${en}: ${g}`).toBe(2)
+      expect(g.toLowerCase(), en).not.toMatch(new RegExp(`\\b${en}`))
+    }
+  })
+  it('story/history, too/also, job/work не попадают друг другу в варианты ни в одну сторону', async () => {
+    const d = await loadDeck('words')
+    for (const [x, y] of TWINS) for (const [a, b] of [[x, y], [y, x]]) for (const dir of ['fwd', 'rev'] as Dir[]) {
+      const it = d.byId.get(`w:${a}`)!, twin = d.byId.get(`w:${b}`)!
+      for (let k = 0; k < 200; k++) { const q = choiceFor(it, dir, d.items, `s${k}`); if (!q) break; expect(q.options, `${a} ${dir}`).not.toContain(backOf(twin, dir)) }
+    }
+  })
+})
+
 describe('набор «Страны»', () => {
   it('193 государства — члена ООН; число в SET_SIZE совпадает', () => {
     expect(COUNTRIES.length).toBe(193)
@@ -48,13 +72,18 @@ describe('набор «Страны»', () => {
       expect(cap, iso).toMatch(/^[А-ЯЁа-яё’ ,-]+$/)
     }
   })
-  it('страны с несколькими столицами названы обе (все) и с пояснением', () => {
+  it('страны с несколькими столицами: один город, уточнённый вопрос и пояснение про остальные', () => {
     const by = Object.fromEntries(COUNTRIES.map((c) => [c[0], c]))
-    for (const iso of ['za', 'bo', 'lk', 'sz', 'bi']) {
-      expect(by[iso]?.[2], iso).toMatch(/ и | и$|, /)
+    expect(Object.keys(CAPITAL_ASK).sort()).toEqual(['bi', 'bo', 'lk', 'nr', 'sz', 'za'])
+    for (const iso of Object.keys(CAPITAL_ASK)) {
+      expect(by[iso]?.[2], iso).not.toMatch(/ и |, /)
       expect(by[iso]?.[3], iso).toBeTruthy()
     }
     expect(by.by?.[2]).toBe('Минск')
+    // смена столицы и названия в 2026 году
+    expect(by.gq?.slice(1, 3)).toEqual(['Экваториальная Гвинея', 'Сьюдад-де-ла-Пас'])
+    expect(by.nr?.slice(1, 3)).toEqual(['Наоэро', 'Ярен'])
+    expect(COUNTRIES.some((c) => c[2] === 'Малабо')).toBe(false)
   })
   it('эмодзи-флаг строится из кода: Беларусь — две региональные буквы', () => {
     expect([...flagEmoji('by')].map((c) => c.codePointAt(0))).toEqual([0x1f1e7, 0x1f1fe])
@@ -88,7 +117,7 @@ describe('честный выбор из 4', () => {
     const d = await loadDeck('countries')
     const by = (iso: string) => d.byId.get(`c:${iso}`)!
     for (const iso of ['dz', 'mc', 'pa', 'sg', 'sm', 'lu', 'tn', 'dj', 'gt', 'kw']) expect(choiceAllowed(by(iso), 'fwd', d.items), iso).toBe(false)
-    for (const iso of ['za', 'bo', 'lk', 'sz', 'bi']) expect(choiceAllowed(by(iso), 'fwd', d.items), iso).toBe(false)
+    for (const iso of ['za', 'bo', 'lk', 'sz', 'bi', 'nr']) expect(choiceAllowed(by(iso), 'fwd', d.items), iso).toBe(false)
     expect(choiceAllowed(by('by'), 'fwd', d.items)).toBe(true)
     expect(choiceAllowed(by('fr'), 'rev', d.items)).toBe(true)
   })

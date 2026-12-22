@@ -7,6 +7,8 @@ import { genNext } from './next'
 const sum = (terms: number[], ops: string): Sum => ({ terms, ops: [...ops].map((o) => (o === '-' ? '−' : '+')), answer: terms.slice(1).reduce((a, t, i) => (ops[i] === '-' ? a - t : a + t), terms[0] as number) })
 /** Посчитать «37 + 8 − 5» по записи. */
 const calc = (s: string): number => { const t = s.trim().split(' '); let r = Number(t[0]); for (let i = 1; i < t.length; i += 2) r += (t[i] === '−' ? -1 : 1) * Number(t[i + 1]); return r }
+/** Все промежуточные числа записи «42 − 21 + 7», вместе с первым и последним. */
+const values = (s: string): number[] => { const t = s.trim().split(' '); const out = [Number(t[0])]; for (let i = 1; i < t.length; i += 2) out.push((out[out.length - 1] as number) + (t[i] === '−' ? -1 : 1) * Number(t[i + 1])); return out }
 
 describe('разбор примера на счёт', () => {
   it('приёмы: два действия вместе, круглое число, округлить, дойти до десятка, десятки и единицы', () => {
@@ -30,9 +32,33 @@ describe('разбор примера на счёт', () => {
       for (const l of eqs) { const [a, b] = l.split('=') as [string, string]; expect(calc(a), l).toBe(Number(b)) }
       if (eqs.length) expect(Number((eqs[eqs.length - 1] as string).split('=')[1]), exprOf(p)).toBe(p.answer)
       const [was, now] = s.short.split(' проще решить как ')
-      if (now) expect(calc(now), s.short).toBe(calc(was as string))
+      if (now) expect(calc(now), s.short).toBe(calc((was as string).replace(/^В .*: /, '')))
     }
   })
+
+  it('простое не усложняем: прямой счёт, если он не длиннее', () => {
+    expect(solveCount(sum([8, 8], '-'))).toEqual({ trick: 'steps', lines: ['Вычитаем столько же, сколько было.', '8 − 8 = 0'], short: '8 − 8 = 0: вычитаем столько же, сколько было' })
+    expect(solveCount(sum([24, 22, 12, 14], '-+-')).lines).toEqual(['24 − 22 = 2', '2 + 12 = 14', '14 − 14 = 0'])
+    expect(solveCount(sum([55, 32, 37, 45], '+-+')).lines).toEqual(['55 + 32 = 87', '87 − 37 = 50', '50 + 45 = 95'])
+    expect(solveCount(sum([91, 8], '+')).lines).toEqual(['91 + 8 = 99'])
+    expect(solveCount(sum([41, 59], '+')).lines).toEqual(['41 + 50 = 91', '91 + 9 = 100'])
+  })
+
+  it('по пути нет чисел меньше нуля, а за сотню выходим, только если прямой счёт тоже выходит', () => {
+    let minus = 0, over = 0, wrong = 0
+    const bad: string[] = []
+    for (let k = 0; k < 250; k++) for (let L = 1; L <= 20; L++) for (const p of genCount(`ml13-${k}`, L, 10).problems) {
+      const s = solveCount(p)
+      const path = s.lines.filter((l) => l.includes('=')).flatMap((l) => values(l.split('=')[0] as string))
+      const plain = Math.max(...values(exprOf(p)))
+      const neg = path.some((v) => v < 0), far = plain <= 100 && path.some((v) => v > 100)
+      if (neg) minus++
+      if (far) over++
+      if (path.length && path[path.length - 1] !== p.answer) wrong++
+      if ((neg || far) && bad.length < 5) bad.push(`${exprOf(p)} → ${s.lines.join(' | ')}`)
+    }
+    expect({ minus, over, wrong, bad }).toEqual({ minus: 0, over: 0, wrong: 0, bad: [] })
+  }, 60_000)
 
   it('похожие примеры: три разных новых на тот же приём, верный ответ среди вариантов', () => {
     for (let L = 1; L <= 20; L++) for (const p of genCount(`исходный${L}`, L, 12).problems) {

@@ -36,7 +36,7 @@ const Why = ({ t, tens }: { t: Task; tens: boolean }) => (
 )
 
 /** «Разобрать ошибку»: приём на своей ошибке и три новых похожих примера. Без времени, без зачёта и без уровня. */
-export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
+export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вернёмся: «К тренировке», «К моему пути», «К итогу». */ back: string; onExit: () => void }) {
   const [own] = useState<Task>(() => (miss.count ? fromCount(miss.count) : fromNext(miss.next as NextItem)))
   const [list] = useState<Task[]>(() => (miss.count ? similarCount(miss.count, miss.level, miss.id, 3, miss.from === 'train' ? (miss.gen ?? COUNT_GEN) : 1).map(fromCount) : similarNext(miss.next as NextItem, miss.level, miss.id).map(fromNext)))
   const [i, setI] = useState(-1) // −1 — своя ошибка, дальше новые примеры
@@ -51,7 +51,7 @@ export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
         <h2>Верно {right} из {list.length}</h2>
         <p className="lead small">{own.title}: этот приём пригодится и в следующий раз.</p>
         <p className="hint">В зачёт и в уровень это не идёт.</p>
-        <button className="btn" onClick={onExit}>Готово</button>
+        <button className="btn" data-testid="review-back" onClick={onExit}>{back}</button>
       </main>
     )
   }

@@ -8,11 +8,11 @@ import { TASKS, dayShare, streakInfo } from '../lib/score'
 import { sameLevel, sameLevelText, seriesPoints, type Pick } from '../lib/series'
 import { POOL, TITLE } from '../lib/tasks'
 import type { Miss } from '../lib/misses'
-import { SET_SIZE, boxCounts, learnedCount, stageCounts } from '../lib/piggy'
+import { SET_SIZE, boxCounts, learnedCount, recalledCount, stageCounts } from '../lib/piggy'
 import { weekSummary } from '../lib/week'
 import { getSave, today } from '../state'
 import { Chart } from '../ui/Chart'
-import { learnedLine } from './cards-text'
+import { cardsPhrase, recalledLine } from './cards-text'
 
 const SERIES: { title: string; pick: Pick }[] = [
   ...TASKS.map((t) => ({ title: t.title, pick: ((d) => d.tasks[t.id]) as Pick })),
@@ -111,7 +111,8 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
           <p className="hint">Карточек пока нет. Открой «Копилку» на главном экране и выбери набор.</p>
         ) : (
           <>
-            <p className="lead small" data-testid="path-learned">{learnedLine(learnedCount(save.cards, 'words'), learnedCount(save.cards, 'countries'))}</p>
+            <p className="lead small" data-testid="path-met">{cardsPhrase(save.cards.length)}</p>
+            <p data-testid="path-recalled">{recalledLine(recalledCount(save.cards, 'words'), recalledCount(save.cards, 'countries'))}</p>
             <div className="chart-card">
               <h3>Как ты их вспоминал</h3>
               <ul className="stage-rows" data-testid="path-stages">
@@ -130,7 +131,7 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
                   </li>
                 ))}
               </ul>
-              <p className="hint small">Коробка — через сколько дней карточка вернётся. Из слов открыто {save.cards.filter((c) => c.set === 'words').length} из {SET_SIZE.words}, из стран {save.cards.filter((c) => c.set === 'countries').length} из {SET_SIZE.countries}. «Выучено» — карточка в последней коробке, «30 дней». Это про карточки в игре, не про жизнь.</p>
+              <p className="hint small">Ступень — через сколько дней карточка вернётся. Из слов открыто {save.cards.filter((c) => c.set === 'words').length} из {SET_SIZE.words}, из стран {save.cards.filter((c) => c.set === 'countries').length} из {SET_SIZE.countries}. На пятой ступени: {learnedCount(save.cards)}. Такие обычно возвращаются через 30 дней, а после догадки — раньше.</p>
             </div>
           </>
         )}

@@ -2,6 +2,7 @@
 import { carryFrom, isDone, minskDay, newCapsule, open, statusOf, toDone, type Capsule, type CapsuleDone, type CapsulePair } from './lib/capsule'
 import { minskDateKey, pairQuestion } from './lib/daily'
 import { addDays, isDateKey } from './lib/dates'
+import { isHard, lessonOn, type First, type Lesson, type Open } from './lib/lesson'
 import { answer, doneToday, guessed, type AnswerMode, type CardState, type SetId } from './lib/piggy'
 import * as pilot from './lib/pilot'
 import { addTo, type Miss } from './lib/misses'
@@ -43,6 +44,10 @@ export const hasConflict = (): boolean => conflict
 let undeleted = false
 export const deleteFailed = (): boolean => undeleted
 
+/** Последнее сохранение не дошло до телефона: прогресс живёт, пока игра открыта. */
+let lost = false
+export const saveLost = (): boolean => lost
+
 /** Записать новое состояние вместе со счётчиками «Итогов теста» — одним сохранением. true — дошло до хранилища. */
 function commit(next: SaveData, ev?: pilot.Event): boolean {
   if (conflict || changedOutside()) { conflict = true; emit(); return false }
@@ -54,6 +59,7 @@ function commit(next: SaveData, ev?: pilot.Event): boolean {
 function store(next: SaveData): boolean {
   save = next
   const ok = writeSave(save)
+  lost = !ok && isPersistent()
   if (ok && !save.pilot) undeleted = false
   if (!ok && isPersistent() && save.pilot && !save.pilot.over && !save.pilot.gap) save = { ...save, pilot: { ...save.pilot, gap: true } }
   return ok
@@ -278,16 +284,54 @@ export function setPiggySets(sets: SetId[]): void {
 }
 /** Последний верный выбор из вариантов и карточка до него: нужны, если игрок скажет «Угадал». */
 let lastPick: { prev: CardState; day: string } | null = null
-/** Копилка: записывает ответ по карточке сразу (вышел — ничего не потеряно) и считает дневные лимиты. */
-export function answerPiggy(id: string, set: SetId, ok: boolean, mode: AnswerMode = 'self'): void {
-  const date = today()
+/** Экран собран на другой день (наступила полночь): нажатие никуда не пишем, список пересоберётся. */
+function dayGone(day: string): boolean {
+  if (today() === day) return false
+  refresh()
+  return true
+}
+/** Копилка: ответ на плановое повторение. Пишем сразу и один раз: пока срок карточки не пришёл снова, повторный сигнал ничего не меняет. */
+export function answerPiggy(id: string, ok: boolean, day: string, mode: AnswerMode = 'self'): void {
+  if (dayGone(day)) return
   const prev = save.cards.find((c) => c.id === id)
-  const next = answer(prev, id, set, ok, date, mode)
-  const cards = prev ? save.cards.map((c) => (c.id === id ? next : c)) : [...save.cards, next]
-  const d = doneToday(save.piggy, date)
-  lastPick = prev && ok && mode === 'pick' ? { prev, day: date } : null
-  commit({ ...save, cards, piggy: { ...save.piggy, day: date, newDone: d.newDone + (prev ? 0 : 1), revDone: d.revDone + (prev ? 1 : 0), revOk: d.revOk + (prev && ok ? 1 : 0) } }, pilot.act)
+  if (!prev || prev.due > day) return
+  const next = answer(prev, id, prev.set, ok, day, mode)
+  const d = doneToday(save.piggy, day)
+  lastPick = ok && mode === 'pick' ? { prev, day } : null
+  commit({ ...save, cards: save.cards.map((c) => (c.id === id ? next : c)), piggy: { ...save.piggy, day, ...d, revDone: d.revDone + 1, revOk: d.revOk + (ok ? 1 : 0) } }, pilot.act)
   emit()
+}
+/** Копилка: посмотрел новую карточку. Знакомство бывает один раз, второе нажатие ничего не меняет. */
+export function meetPiggy(id: string, set: SetId, day: string): void {
+  if (dayGone(day) || save.cards.some((c) => c.id === id)) return
+  const d = doneToday(save.piggy, day)
+  commit({ ...save, cards: [...save.cards, answer(undefined, id, set, true, day)], piggy: { ...save.piggy, day, ...d, newDone: d.newDone + 1 } }, pilot.act)
+  emit()
+}
+
+// ---------- Урок: проверка в день знакомства. Карточки, сроки и счётчики дня не трогает ----------
+export const getLesson = (): Lesson => lessonOn(save.piggy.lesson, today())
+function setLesson(l: Lesson): void { commit({ ...save, piggy: { ...save.piggy, lesson: l } }); emit() }
+/** Открыл ответ или варианты: после перезапуска вопрос останется открытым. */
+export function lessonOpen(id: string, how: Open, day: string): void {
+  if (dayGone(day)) return
+  const l = getLesson()
+  if (!l.first[id] && l.open?.id !== id) setLesson({ ...l, open: { id, how } })
+}
+/** Первый ответ не переписываем. Можно только признаться после верного выбора, что угадал. */
+export function lessonFirst(id: string, first: First, day: string): void {
+  if (dayGone(day)) return
+  const l = getLesson()
+  if (l.first[id] && !(l.first[id] === 'pick' && first === 'guess')) return
+  const { open: _o, ...rest } = l
+  void _o
+  setLesson({ ...rest, first: { ...l.first, [id]: first } })
+}
+/** Повтор трудной. Вспомненное однажды обратно в трудные не возвращаем. */
+export function lessonAgain(id: string, ok: boolean, day: string): void {
+  if (dayGone(day)) return
+  const l = getLesson()
+  if (isHard(l.first[id]) && l.again[id] !== true && l.again[id] !== ok) setLesson({ ...l, again: { ...l.again, [id]: ok } })
 }
 
 /** Копилка: «Угадал» — верный выбор успехом не считаем, но прежнюю коробку оставляем. Второе нажатие ничего не меняет;

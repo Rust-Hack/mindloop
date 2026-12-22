@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { About } from './screens/About'
 import { CapsuleOpen } from './screens/CapsuleOpen'
 import { Challenge } from './screens/Challenge'
@@ -17,6 +17,8 @@ import { Today, type Route } from './screens/Today'
 import { getFriends, getOld, getSave, getTick, hasConflict, refresh, subscribe, today } from './state'
 import { setSoundEnabled } from './sound'
 import { sync } from './social'
+import { takeLearn } from './telegram'
+import { useBack } from './ui/back'
 import { GlyphDefs } from './ui/Glyph'
 import { LoadFailed } from './ui/LoadFailed'
 
@@ -30,6 +32,7 @@ function PiggyLoader({ onExit }: { onExit: () => void }) {
     import('./screens/Piggy').then((m) => { if (!off) setPiggy(() => m.Piggy) }, () => { if (!off) setFailed(true) })
     return () => { off = true }
   }, [tries])
+  useBack(Piggy ? null : onExit)
   if (Piggy) return <Piggy onExit={onExit} />
   return (
     <main className="screen">
@@ -70,15 +73,26 @@ export default function App() {
     if (r === 'old') setChallengeDate(getOld()?.date ?? today())
     setRoute(r)
   }
-  // Разбор ошибки открывают с итога, из тренировки и из «Моего пути»; выход всегда на главный экран.
-  const [miss, setMiss] = useState<Miss | null>(null)
-  const review = (m: Miss) => { setMiss(m); setRoute('review') }
+  // Ссылка из бота «Учить слова и столицы»: открываем «Копилку», только если игрок ещё на главном экране.
+  // Telegram может загрузиться позже — тогда приходит событие; начатое задание оно не прерывает.
+  useEffect(() => {
+    const learn = () => { if (takeLearn()) setRoute((r) => (r === 'today' ? 'piggy' : r)) }
+    learn()
+    globalThis.addEventListener('mindloop-start', learn)
+    return () => globalThis.removeEventListener('mindloop-start', learn)
+  }, [])
+  // Разбор ошибки открывают с итога, из тренировки и из «Моего пути»; туда же и возвращаемся, на то же место экрана.
+  const [miss, setMiss] = useState<{ m: Miss; from: Route; y: number } | null>(null)
+  const review = (m: Miss) => { setMiss({ m, from: route, y: globalThis.scrollY }); setRoute('review') }
+  const scrollBack = useRef<number | null>(null)
+  const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
+  useEffect(() => { if (scrollBack.current !== null) globalThis.scrollTo(0, scrollBack.current); scrollBack.current = null }, [route])
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />
   else if (route === 'capsule') screen = <CapsuleOpen onExit={home} onPlay={getSave().days[today()] ? undefined : () => go('challenge')} />
   else if (route === 'training') screen = <Training onExit={home} onReview={review} />
-  else if (route === 'review' && miss) screen = <Review miss={miss} onExit={home} />
+  else if (route === 'review' && miss) screen = <Review miss={miss.m} back={miss.from === 'training' ? 'К тренировке' : miss.from === 'path' ? 'К моему пути' : 'К итогу'} onExit={reviewDone} />
   else if (route === 'probe') screen = <Probe onExit={home} />
   else if (route === 'piggy') screen = <PiggyLoader onExit={home} />
   else if (route === 'path') screen = <Path onBack={home} onReview={review} onPilot={() => setRoute('pilot')} />

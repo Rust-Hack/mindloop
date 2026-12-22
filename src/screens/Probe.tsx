@@ -80,8 +80,7 @@ export function Probe({ onExit }: { onExit: () => void }) {
         <h2>{TITLE[task]}</h2>
         <p className="lead small">Около 2 минут. Условия всегда одни и те же, подстройки нет: так замер можно сравнивать с прошлым.</p>
         <button className="btn" onClick={() => setPhase(getSave().seenHowTo[key] ? 'play' : 'howto')}>Начать</button>
-        <button className="btn secondary" onClick={onExit}>Выйти</button>
-        <p className="hint">Если выйдешь посреди задания, оно начнётся заново.</p>
+        <p className="hint">Если прервёшь задание, начнёшь его заново.</p>
       </main>
     )
   }

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // Файл набора не скачался: ошибку не запоминаем, иначе «Начать ещё раз» никогда не сработает.
 let fail = 0
 let asked = 0
-const words = () => { asked++; if (fail > 0) { fail--; throw new Error('нет сети') } return { WORDS_EN: [['apple', 'яблоко', 'n', 'An apple.'], ['run', 'бежать', 'v', 'I run.']] } }
+const words = () => { asked++; if (fail > 0) { fail--; throw new Error('нет сети') } return { WORDS_EN: [['apple', 'яблоко', 'n', 'An apple.', 'Яблоко.'], ['run', 'бежать', 'v', 'I run.', 'Я бегу.']], TWINS: [], POS_OF: {}, IN_CONTEXT: new Set() } }
 
 describe('загрузка набора', () => {
   beforeEach(() => { fail = 0; asked = 0; vi.resetModules(); vi.doMock('../data/words-en', words) })

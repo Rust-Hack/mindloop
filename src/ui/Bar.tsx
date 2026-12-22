@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useBack } from './back'
 import { hold } from './pause'
 
 /** Шапка задания: «Выйти» (с подтверждением), подпись шага и полоска шагов вызова.
  *  Пока окно открыто, задание на паузе. `timed` — задание на время: если игру свернули, ждёт кнопки «Продолжить». */
-export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false }: { /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
+export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false, back = false }: { /** Системная кнопка «Назад» в Telegram открывает и закрывает окно выхода. */ back?: boolean; /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
   const [open, setOpen] = useState<'exit' | 'away' | 'pause' | null>(null)
+  useBack(back ? () => setOpen(open ? null : 'exit') : null)
   useEffect(() => (open ? hold() : undefined), [open])
   useEffect(() => {
     if (!timed) return

@@ -3,6 +3,7 @@
 import { CONFIG } from '../config'
 import { hashString, mulberry32 } from './daily'
 import { addDays, daysBetween } from './dates'
+import type { Lesson } from './lesson'
 
 export type SetId = 'words' | 'countries'
 export const SET_IDS: SetId[] = ['words', 'countries']
@@ -35,6 +36,10 @@ export interface CardState {
   pick?: number
   /** Самый длинный перерыв в днях, после которого вспомнил сам. */
   gap?: number
+  /** В какую сторону спросить в следующий раз. Нет поля — по чётности `seen`. */
+  dir?: Dir
+  /** В прошлый раз не вспомнил или угадал: вернём тот же вопрос, без вариантов. */
+  again?: true
 }
 /** Как ответил: вспомнил сам или выбрал из четырёх. */
 export type AnswerMode = 'self' | 'pick'
@@ -48,6 +53,8 @@ export interface PiggyData {
   revDone: number
   /** Из повторений за день — сколько вспомнил (для итога после продолжения). */
   revOk: number
+  /** Черновик сегодняшнего урока. */
+  lesson?: Lesson
 }
 export const emptyPiggy = (): PiggyData => ({ sets: [], day: '', newDone: 0, revDone: 0, revOk: 0 })
 
@@ -60,19 +67,28 @@ export function doneToday(p: PiggyData, date: string): { newDone: number; revDon
  *  вспоминать её спросим в следующий раз. Повторение: «Вспомнил» — на коробку выше (после 5-й остаётся в ней), «Не вспомнил» — в первую. */
 export function answer(prev: CardState | undefined, id: string, set: SetId, ok: boolean, date: string, mode: AnswerMode = 'self'): CardState {
   const box = !prev || !ok ? 1 : Math.min(prev.box + 1, BOXES)
-  const next: CardState = { ...prev, id, set, box, due: addDays(date, CONFIG.piggy.intervals[box - 1] as number), seen: (prev?.seen ?? 0) + 1, last: date }
+  const { dir: _d, again: _a, ...old } = prev ?? {}
+  void _d; void _a
+  const next: CardState = { ...old, id, set, box, due: addDays(date, CONFIG.piggy.intervals[box - 1] as number), seen: (prev?.seen ?? 0) + 1, last: date }
   if (prev && ok) {
     next[mode] = (prev[mode] ?? 0) + 1
     if (mode === 'self' && prev.last) next.gap = Math.max(prev.gap ?? 0, daysBetween(prev.last, date))
   }
-  return next
+  // вспомнил — в следующий раз спросим в другую сторону; нет — вернём именно этот вопрос
+  return prev ? turn(next, ok ? flip(dirOf(prev)) : dirOf(prev), !ok) : next
+}
+const flip = (d: Dir): Dir => (d === 'fwd' ? 'rev' : 'fwd')
+const turn = (c: CardState, dir: Dir, again: boolean): CardState => {
+  const { dir: _d, again: _a, ...rest } = c
+  void _d; void _a
+  return { ...rest, ...(dir === directionOf(c.seen) ? {} : { dir }), ...(again ? { again: true as const } : {}) }
 }
 /** «Угадал» после верного выбора: успехом не считаем и спросим завтра, но прежнюю коробку не отнимаем — один неуверенный ответ не отменяет старых.
  *  `prev` — карточка до этого ответа: после пятой коробки просто вычесть единицу нельзя. */
 export function guessed(c: CardState, prev: CardState, date: string): CardState {
   const { pick: _p, ...rest } = c
   void _p
-  return { ...rest, box: prev.box, due: addDays(date, 1), ...(prev.pick === undefined ? {} : { pick: prev.pick }) }
+  return turn({ ...rest, box: prev.box, due: addDays(date, 1), ...(prev.pick === undefined ? {} : { pick: prev.pick }) }, dirOf(prev), true)
 }
 
 /** Что про карточку известно на самом деле. «old» — отвечал в старой версии, где формат ответа не записывался. */
@@ -149,11 +165,13 @@ export function nextDueDate(cards: CardState[], sets: SetId[], date: string): st
 export type Dir = 'fwd' | 'rev'
 /** Направление по числу ответов: первый раз — слово → перевод (страна → столица), второй — наоборот, и так по очереди. */
 export const directionOf = (seen: number): Dir => (seen % 2 === 0 ? 'fwd' : 'rev')
+/** Направление следующего вопроса по карточке: после ошибки — то же, что было. */
+export const dirOf = (c: Pick<CardState, 'seen' | 'dir'>): Dir => c.dir ?? directionOf(c.seen)
 
 /** Выбор из 4 вариантов вместо самооценки: только для повторений (на новой карточке догадка ничего не проверяет).
  *  Решение принимается по карточке и дате, а не случайно: после перезагрузки вопрос остаётся тем же. */
 export function wantsChoice(c: CardState | undefined, date: string, forced = false): boolean {
-  if (!c) return false
+  if (!c || c.again) return false
   if (forced) return true
   return hashString(`choice:${c.id}:${date}:${c.seen}`) % CONFIG.piggy.choiceEvery === 0
 }
@@ -161,18 +179,26 @@ export function wantsChoice(c: CardState | undefined, date: string, forced = fal
 /** Постоянный «перемешанный» порядок новых карточек: у всех одинаковый, не зависит от даты. */
 export const mixedKey = (id: string): number => hashString(`order:${id}`)
 
-/** Какие новые карточки показать сегодня: поочерёдно из выбранных наборов, в порядке `order` каждого набора. */
-export function pickNew(order: Record<SetId, string[]>, seenIds: Set<string>, sets: SetId[], count: number): string[] {
-  const lists = sets.map((s) => order[s].filter((id) => !seenIds.has(id)))
-  const out: string[] = []
-  for (let i = 0; out.length < count && lists.some((l) => i < l.length); i++) {
-    for (const l of lists) {
-      const id = l[i]
-      if (id !== undefined && out.length < count) out.push(id)
-    }
+/** Из каких наборов брать новые, по порядку: каждый раз — тот, с которым сегодня знакомились меньше (поровну — слова первыми).
+ *  Набор кончился — остаток из другого. `met` — сколько знакомств уже было сегодня, поэтому выход и новый вход порядок не ломают. */
+export function newSets(sets: SetId[], met: Record<SetId, number>, left: Record<SetId, number>, count: number): SetId[] {
+  const m = { ...met }, l = { ...left }
+  const out: SetId[] = []
+  while (out.length < count) {
+    const s = sets.filter((x) => l[x] > 0).sort((a, b) => m[a] - m[b] || SET_IDS.indexOf(a) - SET_IDS.indexOf(b))[0]
+    if (!s) break
+    out.push(s); m[s]++; l[s]--
   }
   return out
 }
+/** Какие новые карточки показать сегодня: в порядке `order` каждого набора. */
+export function pickNew(order: Record<SetId, string[]>, seenIds: Set<string>, sets: SetId[], count: number, met: Record<SetId, number> = { words: 0, countries: 0 }): string[] {
+  const list = { words: order.words.filter((id) => !seenIds.has(id)), countries: order.countries.filter((id) => !seenIds.has(id)) }
+  const at = { words: 0, countries: 0 }
+  return newSets(sets, met, { words: list.words.length, countries: list.countries.length }, count).map((s) => list[s][at[s]++] as string)
+}
+/** Сколько карточек набора вспомнил сам после перерыва хотя бы в день. */
+export const recalledCount = (cards: CardState[], set?: SetId): number => cards.filter((c) => (c.gap ?? 0) >= 1 && (!set || c.set === set)).length
 
 export interface ChoiceQuestion { options: string[]; correct: number }
 export interface ChoicePoolItem { text: string; /** Часть речи (слова) или часть света (страны): чужой вариант берём из той же. */ group?: string }

@@ -220,7 +220,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         </ul>
         {fact && <p data-testid="train-fact">{fact}</p>}
         {easy.length === 0 && <p className="hint">Уровень здесь — про сами задания игры. Как идёт дело, видно в «Моём пути».</p>}
-        {miss && <button className="btn secondary" data-testid="review-start" onClick={() => { close(); onReview(miss) }}>Разобрать ошибку, около минуты</button>}
+        {miss && <button className="btn secondary" data-testid="review-start" onClick={() => { if (!ended) update({ ...ref.current, session: null }); onReview(miss) }}>Разобрать ошибку, около минуты</button>}
         {easy.length > 0 && <button className="btn" data-testid="fit-offer" onClick={harder}>{easy.length === 1 ? `Подобрать уровень ${LEVEL_OF[(easy[0] as BlockLog).task]}` : 'Подобрать уровни'}</button>}
         <button className={easy.length > 0 ? 'btn secondary' : 'btn'} onClick={done}>Готово</button>
       </main>
@@ -252,6 +252,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
                   <li key={id}>
                     <span>{TITLE[id]}: {x.stale ? `уровень изменился, теперь ${levelOf(t, id)}. Подбор был на ${x.q}` : `на пробу ${x.q}, сохранён ${x.s}`}</span>
                     {x.stale && <button className="link" onClick={() => update(renewTrial(ref.current, id))}>Всё равно пробуем</button>}
+                    {!x.stale && <button className="link" data-testid={`try-${id}`} aria-label={`Попробовать уровень ${x.q}: ${TITLE[id]}`} onClick={() => { plan(afterFit(ref.current, { first: id, second: null, avoid: [], choice: null })); setPhase('intro') }}>Попробовать {x.q}</button>}
                     {!trialBegun(t, id) && <button className="link" aria-label={`Отменить подбор: ${TITLE[id]}`} onClick={() => dropTrial(id)}>Отменить</button>}
                   </li>
                 )

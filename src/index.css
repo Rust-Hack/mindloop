@@ -487,3 +487,5 @@ button.fit-row { cursor: pointer; }
 .duo .tile .btn { line-height: 1.2; }
 /* Семь фигур в одну строку на узком телефоне */
 @media (max-width: 380px) { .seq { gap: 4px; } .seq .seq-glyph, .seq .seq-gap { padding: 0 2px; } }
+.pprompt { margin: 0; font-size: 18px; font-weight: 600; }
+.pextra p { margin: 0; }

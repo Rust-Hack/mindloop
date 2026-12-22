@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { addDays } from './dates'
 import { CONFIG } from '../config'
 import { WORDS_EN } from '../data/words-en'
 import {
-  SET_SIZE, answer, boxCounts, dayCounts, directionOf, doneToday, dueCards, emptyPiggy, guessed, isLearned, learnedCount, makeChoice, nextDueDate, pickNew,
-  stageCounts, stageOf, tomorrowCount, unseenOf, wantsChoice, type CardState, type PiggyData,
+  SET_SIZE, answer, boxCounts, dayCounts, dirOf, directionOf, doneToday, dueCards, emptyPiggy, guessed, isLearned, learnedCount, makeChoice, nextDueDate, pickNew,
+  stageCounts, stageOf, tomorrowCount, unseenOf, wantsChoice, type CardState, type SetId, type PiggyData,
 } from './piggy'
 
 const D = '2026-12-10'
@@ -127,7 +128,7 @@ describe('расписание дня', () => {
       const c = answer(prev, 'w:a', 'words', true, D, 'pick')
       expect(c).toMatchObject({ box: Math.min(5, box + 1), pick: 3 })
       const g = guessed(c, prev, D)
-      expect(g).toEqual({ ...c, box, due: '2026-12-11', pick: 2 }) // показ, повтор и прежние ответы по памяти на месте
+      expect(g).toEqual({ ...c, box, due: '2026-12-11', pick: 2, dir: 'rev', again: true }) // показ, повтор и прежние ответы по памяти на месте
       expect(g).toMatchObject({ self: 3, gap: 14, seen: prev.seen + 1 })
     }
     const first = card('w:b', 1, D)
@@ -145,6 +146,12 @@ describe('расписание дня', () => {
     expect(pickNew(order, new Set(['w:1', 'c:A']), ['words', 'countries'], 10)).toEqual(['w:2', 'c:B', 'w:3', 'w:4'])
     expect(pickNew(order, new Set(), ['countries'], 1)).toEqual(['c:A'])
     expect(pickNew(order, new Set(), [], 5)).toEqual([])
+    // выходил после каждой карточки: всё равно два слова и две страны
+    const seen: string[] = []
+    for (let k = 0; k < 4; k++) seen.push(pickNew(order, new Set(seen), ['words', 'countries'], 4 - k, { words: seen.filter((x) => x.startsWith('w')).length, countries: seen.filter((x) => x.startsWith('c')).length })[0] as string)
+    expect(seen).toEqual(['w:1', 'c:A', 'w:2', 'c:B'])
+    // набор кончился — остаток из другого
+    expect(pickNew({ words: order.words, countries: ['c:A'] }, new Set(), ['words', 'countries'], 4)).toEqual(['w:1', 'c:A', 'w:2', 'w:3'])
   })
 
   it('«Завтра вернутся N»: карточки со сроком к завтрашнему дню, не больше дневного лимита', () => {
@@ -178,6 +185,37 @@ describe('расписание дня', () => {
 describe('направление и выбор из 4 вариантов', () => {
   it('направление чередуется: вперёд, назад, вперёд…', () => {
     expect([0, 1, 2, 3].map(directionOf)).toEqual(['fwd', 'rev', 'fwd', 'rev'])
+  })
+
+  it('не вспомнил или угадал — завтра тот же вопрос без вариантов; вспомнил — в другую сторону', () => {
+    let c = answer(undefined, 'w:a', 'words', true, '2026-12-01')
+    expect(dirOf(c)).toBe('rev')
+    c = answer(c, 'w:a', 'words', false, '2026-12-02')
+    expect([dirOf(c), c.again]).toEqual(['rev', true])
+    expect(wantsChoice(c, '2026-12-03', true)).toBe(false)
+    c = answer(c, 'w:a', 'words', false, '2026-12-03')
+    expect(dirOf(c)).toBe('rev')
+    c = answer(c, 'w:a', 'words', true, '2026-12-04')
+    expect(dirOf(c)).toBe('fwd')
+    expect(c).not.toHaveProperty('again')
+    const g = guessed(answer(c, 'w:a', 'words', true, c.due, 'pick'), c, c.due)
+    expect([dirOf(g), g.again]).toEqual(['fwd', true])
+    expect(dirOf(answer(g, 'w:a', 'words', true, g.due))).toBe('rev')
+  })
+
+  it('две недели по одной карточке за вход, все ответы верные: ровно 28 слов и 28 стран', () => {
+    const order = { words: Array.from({ length: 100 }, (_, i) => `w:${i}`), countries: Array.from({ length: 100 }, (_, i) => `c:${i}`) }
+    let cards: CardState[] = []
+    for (let n = 0; n < 14; n++) {
+      const day = addDays('2026-12-01', n)
+      cards = cards.map((c) => (c.due <= day ? answer(c, c.id, c.set, true, day) : c))
+      for (let k = 0; k < 4; k++) {
+        const met = (s: SetId) => cards.filter((c) => c.set === s && c.seen === 1 && c.last === day).length
+        const id = pickNew(order, new Set(cards.map((c) => c.id)), ['words', 'countries'], 4 - k, { words: met('words'), countries: met('countries') })[0] as string
+        cards.push(answer(undefined, id, id.startsWith('w:') ? 'words' : 'countries', true, day))
+      }
+    }
+    expect(['words', 'countries'].map((s) => cards.filter((c) => c.set === s).length)).toEqual([28, 28])
   })
 
   it('выбор из 4 — только на повторении; примерно каждая четвёртая карточка; одинаково при перезагрузке', () => {

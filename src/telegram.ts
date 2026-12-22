@@ -23,6 +23,7 @@ interface TgWebApp {
   disableVerticalSwipes?: () => void
   requestFullscreen?: () => void
   openTelegramLink?: (url: string) => void
+  BackButton?: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void }
   onEvent?: (name: string, cb: () => void) => void
   HapticFeedback?: {
     impactOccurred(style: string): void
@@ -117,7 +118,30 @@ export async function initTelegram(
   setTheme()
   for (const ev of ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged']) a.onEvent?.(ev, setInsets)
   a.onEvent?.('themeChanged', setTheme)
+  syncBack() // экран с «Назад» мог открыться раньше, чем загрузился Telegram
   return true
+}
+
+/** Системная кнопка «Назад»: работает для верхнего из открытых экранов, на остальных спрятана. */
+const backs: (() => void)[] = []
+const goBack = (): void => backs[backs.length - 1]?.()
+let wired = false
+function syncBack(): void {
+  try {
+    const b = app()?.BackButton
+    if (!b) return
+    if (backs.length > 0) {
+      if (!wired) { b.onClick(goBack); wired = true }
+      b.show()
+    } else if (wired) { b.offClick(goBack); wired = false; b.hide() }
+  } catch {
+    // старый клиент: остаётся кнопка на самом экране
+  }
+}
+export function onBack(fn: () => void): () => void {
+  backs.push(fn)
+  syncBack()
+  return () => { const i = backs.lastIndexOf(fn); if (i >= 0) backs.splice(i, 1); syncBack() }
 }
 
 export type HapticKind = 'light' | 'medium' | 'heavy' | 'success' | 'error'
@@ -192,6 +216,18 @@ export function inviteFromParam(p: string | null | undefined): string | null {
 
 export function startParam(): string | null {
   return parseStartParam(globalThis.location?.hash ?? '', globalThis.location?.search ?? '', app()?.initDataUnsafe?.start_param)
+}
+
+let learnTaken = false
+/** Ссылка `?startapp=learn` открывает «Копилку» — один раз за запуск: перезагрузка страницы внутри игры снова туда не уводит. */
+export function takeLearn(): boolean {
+  if (learnTaken || startParam() !== 'learn') return false
+  learnTaken = true
+  try {
+    if (sessionStorage.getItem('mindloop.learn')) return false
+    sessionStorage.setItem('mindloop.learn', '1')
+  } catch { /* нет хранилища — хватит отметки в памяти */ }
+  return true
 }
 
 /** Номер чата, из которого открыта игра (chat_instance), только внутри Telegram. */

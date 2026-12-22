@@ -212,6 +212,29 @@ test('время вышло: уровня нет, готовое задание 
   expect(tr.trials.next).toBeUndefined()
 })
 
+test('«Попробовать 15»: короткое занятие начинается с этого задания; сохранённый уровень 6 на месте, пока не ответил', async ({ page }) => {
+  await open(page, D)
+  await withProbe(page)
+  await inject(page, { training: training({ levels: { count: 6, next: 6 }, trials: { count: { q: 15, s: 6, gen: 2 } } }), seenHowTo })
+  await page.getByTestId('train-start').click()
+  const go = page.getByTestId('try-count')
+  await expect(go).toHaveText('Попробовать 15')
+  expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await go.click()
+  await expect(page.getByTestId('block-count')).toHaveText('Блок 1 из 2')
+  await startBlock(page)
+  await expect(page.getByTestId('level-chip')).toContainText('15')
+  await page.getByRole('button', { name: 'Выйти' }).click()
+  await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+  await page.getByTestId('train-start').click()
+  // до первого ответа ничего не начато: предложение и обычные занятия на месте
+  await expect(page.getByTestId('fit-trials')).toContainText('на пробу 15, сохранён 6')
+  expect((await saved(page)).training).toMatchObject({ levels: { count: 6 }, trials: { count: { q: 15, s: 6 } }, session: null })
+  await expect(page.getByTestId('format-short')).toBeVisible()
+  await page.getByRole('button', { name: /^Отменить подбор/ }).click()
+  expect((await saved(page)).training).toMatchObject({ trials: {}, levels: { count: 6 } })
+})
+
 test('накопленные ответы: сначала доигрываем свой уровень, проба ждёт; её можно отменить', async ({ page }) => {
   await open(page, D, '&plan=order,count')
   await withProbe(page)

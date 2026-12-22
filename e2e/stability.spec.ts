@@ -222,7 +222,7 @@ test('набор «Копилки» не скачался: «Начать» ещ
   await page.getByTestId('set-words').click()
   await page.route(/assets\/words-en-.*\.js/, (r) => r.abort())
   await page.getByTestId('piggy-start').click()
-  await expect(page.getByRole('alert')).toContainText('нажми «Начать» ещё раз')
+  await expect(page.getByRole('alert')).toContainText('нажми кнопку ещё раз')
   await page.unroute(/assets\/words-en-.*\.js/)
   await page.getByTestId('piggy-start').dblclick()
   await expect(page.getByTestId('piggy-card')).toBeVisible()

@@ -7,7 +7,8 @@ import type { Capsule, CapsuleAnswer, CapsuleDone, CapsulePair } from './lib/cap
 import { isDateKey } from './lib/dates'
 import { emptyFriends, NAME_MAX, type FriendsData } from './lib/friends'
 import { ALL_GLYPHS } from './lib/glyphs'
-import { SET_IDS, emptyPiggy, type CardState, type PiggyData, type SetId } from './lib/piggy'
+import { FIRSTS, type First, type Lesson, type Open } from './lib/lesson'
+import { SET_IDS, emptyPiggy, type CardState, type Dir, type PiggyData, type SetId } from './lib/piggy'
 import { COMPOSITION, type Progress } from './lib/progress'
 import type { CountProblem } from './lib/daily'
 import { MISSES_KEPT, type Miss } from './lib/misses'
@@ -228,7 +229,10 @@ function parseCard(x: unknown): CardState | null {
   if (!isObj(x) || typeof x.id !== 'string' || !SET_IDS.includes(x.set as SetId) || typeof x.due !== 'string') return null
   const box = Math.round(num(x.box))
   if (box < 1 || box > 5) return null
-  const extra = Object.fromEntries((['self', 'pick', 'gap'] as const).filter((k) => typeof x[k] === 'number').map((k) => [k, count(x[k])]))
+  const extra = {
+    ...Object.fromEntries((['self', 'pick', 'gap'] as const).filter((k) => typeof x[k] === 'number').map((k) => [k, count(x[k])])),
+    ...(x.dir === 'fwd' || x.dir === 'rev' ? { dir: x.dir as Dir } : {}), ...(x.again === true ? { again: true as const } : {}),
+  }
   return { id: x.id, set: x.set as SetId, box, due: x.due, seen: count(x.seen), last: str(x.last), ...extra }
 }
 function parseCards(x: unknown): CardState[] {
@@ -240,7 +244,16 @@ function parseCards(x: unknown): CardState[] {
 function parsePiggy(x: unknown): PiggyData {
   if (!isObj(x)) return emptyPiggy()
   const sets = Array.isArray(x.sets) ? SET_IDS.filter((s) => (x.sets as unknown[]).includes(s)) : []
-  return { sets, day: str(x.day), newDone: Math.max(0, Math.round(num(x.newDone))), revDone: Math.max(0, Math.round(num(x.revDone))), revOk: Math.max(0, Math.round(num(x.revOk))) }
+  return { sets, day: str(x.day), newDone: Math.max(0, Math.round(num(x.newDone))), revDone: Math.max(0, Math.round(num(x.revDone))), revOk: Math.max(0, Math.round(num(x.revOk))), ...parseLesson(x.lesson) }
+}
+/** Черновик урока. Испорчен — выбрасываем только его, карточки остаются. */
+function parseLesson(x: unknown): { lesson?: Lesson } {
+  if (!isObj(x) || !isDateKey(str(x.day)) || !isObj(x.first) || !isObj(x.again)) return {}
+  const first = Object.fromEntries(Object.entries(x.first).filter((e): e is [string, First] => FIRSTS.includes(e[1] as First)))
+  const again = Object.fromEntries(Object.entries(x.again).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'))
+  const o = x.open
+  const open = isObj(o) && typeof o.id === 'string' && (o.how === 'shown' || o.how === 'opts') ? { open: { id: o.id, how: o.how as Open } } : {}
+  return { lesson: { day: str(x.day), first, again, ...open } }
 }
 
 function parseFriends(x: unknown): FriendsData {
