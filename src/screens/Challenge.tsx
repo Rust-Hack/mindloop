@@ -41,7 +41,7 @@ function initial(date: string, counted: boolean): Progress {
 
 /** Вызов дня. `date` — дата вызова: если наступила полночь, начатый вызов доигрывается под своей датой.
  *  `counted={false}` — старая попытка вне зачёта: ни серии, ни итога дня, ни отправки друзьям. */
-export function Challenge({ date, counted = true, onExit, onFinish }: { date: string; counted?: boolean; onExit: () => void; onFinish: () => void }) {
+export function Challenge({ date, counted = true, onExit, onFinish }: { date: string; counted?: boolean; onExit: () => void; /** `saved` — итог дня записан; null — вне зачёта или этот день уже был. */ onFinish: (day: DayRecord | null, saved: boolean) => void }) {
   const [p, setP] = useState<Progress>(() => initial(date, counted))
   const [result, setResult] = useState<DayRecord | null>(null)
   const ref = useRef(p)
@@ -49,28 +49,36 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   const steps = stepsFor(p.hadYesterday, p.v)
   const step = currentStep(p)
 
-  const update = useCallback((np: Progress, answered = false) => {
+  /** Вызов уже завершён: запоздалые нажатия ничего не меняют. */
+  const over = useRef(false)
+
+  const update = useCallback((np: Progress, answered = false, noCapsule = false) => {
     ref.current = np
     setP(np)
-    if (counted) setProgress(np, answered)
+    if (counted) setProgress(np, answered, noCapsule)
     else setOld(np)
   }, [counted])
 
-  const onAnswer = useCallback((ok: boolean) => update(recordAnswer(ref.current, ok), true), [update])
 
-  const complete = useCallback(() => {
+  /** Закрыть шаг `n`. Событие прошлого экрана, второе нажатие и шаг без нужного числа ответов не принимаем: `ref` уже новый, хотя экран ещё старый. */
+  const complete = useCallback((n: number, noCapsule = false) => {
+    if (over.current || ref.current.n !== n) return
+    const shown = currentStep(ref.current)
+    if (shown && ref.current.done < STEP_TOTAL[shown]) return
     const { progress: next, finished: last } = completeStep(ref.current)
     const progress = counted ? next : skipForOld(next)
     const finished = last || !currentStep(progress)
+    if (finished) over.current = true
     if (finished && !counted) {
       setOld(null)
       setResult(toDayRecord(progress))
     } else if (finished) {
-      commitDay(toDayRecord(progress))
-      setProgress(null)
-      onFinish()
+      const day = toDayRecord(progress)
+      const how = commitDay(day)
+      if (how === 'repeat') setProgress(null)
+      onFinish(how === 'repeat' ? null : day, how === 'ok')
     } else {
-      update(progress)
+      update(progress, false, noCapsule)
       setIntro(true)
     }
   }, [update, onFinish, counted])
@@ -78,8 +86,14 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   // Вышли в момент, когда последний ответ шага уже дан, — шаг закрываем сразу при возврате.
   useEffect(() => {
     const s = currentStep(ref.current)
-    if (!s || (STEP_TOTAL[s] > 0 && ref.current.done >= STEP_TOTAL[s])) complete()
+    if (!s || (STEP_TOTAL[s] > 0 && ref.current.done >= STEP_TOTAL[s])) complete(ref.current.n)
   }, [complete])
+
+  // Экран шага отвечает только за свой шаг.
+  const n = p.n
+  const onAnswer = useCallback((ok: boolean) => { if (ref.current.n === n) update(recordAnswer(ref.current, ok), true) }, [update, n])
+  const onDone = useCallback(() => complete(n), [complete, n])
+  const onSkip = useCallback(() => complete(n, true), [complete, n])
 
   if (result) {
     const parts = TASKS.map((t) => result.tasks[t.id]).filter((r) => !!r)
@@ -102,13 +116,13 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
 
   const start = p.done
   let body
-  if (step === 'yq') body = <PairsQuiz date={addDays(date, -1)} indices={[0, 1, 2, 3, 4]} title="Вчерашнее" startAt={start} onAnswer={onAnswer} onDone={complete} />
-  else if (step === 'find') body = <FindTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} />
-  else if (step === 'pairs') body = <PairsShow date={date} onDone={complete} />
-  else if (step === 'capsule') body = <CapsuleMake day={date} onDone={complete} />
-  else if (step === 'blink') body = <BlinkTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} />
-  else if (step === 'count') body = <CountTask date={date} startAt={start} onAnswer={onAnswer} onDone={complete} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
-  else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которую только что запоминал" startAt={start} onAnswer={onAnswer} onDone={complete} />
+  if (step === 'yq') body = <PairsQuiz date={addDays(date, -1)} indices={[0, 1, 2, 3, 4]} title="Вчерашнее" startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'find') body = <FindTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'pairs') body = <PairsShow date={date} onDone={onDone} />
+  else if (step === 'capsule') body = <CapsuleMake day={date} onDone={onDone} onSkip={onSkip} />
+  else if (step === 'blink') body = <BlinkTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'count') body = <CountTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
+  else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которую только что запоминал" startAt={start} onAnswer={onAnswer} onDone={onDone} />
 
   return (
     <Play>

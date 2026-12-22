@@ -22,7 +22,7 @@ describe('уровень из подбора', () => {
   it('принятие не меняет сохранённые уровни; второе предложение можно не брать', () => {
     const t = accept(base({ count: 6, blink: 6 }), q15)
     expect(t.levels).toEqual({ count: 6, blink: 6 })
-    expect(t.trials).toEqual({ count: { q: 15, s: 6 } })
+    expect(t.trials).toEqual({ count: { q: 15, s: 6, gen: 2 } })
     const s = begin(t, ['count', 'blink'])
     expect(s.session!.blockFrom).toBe(15)
     expect([playLevel(s, 'count'), playLevel(s, 'blink')]).toEqual([15, 6])
@@ -38,7 +38,7 @@ describe('уровень из подбора', () => {
     const back = play(t, 7)
     expect(back.training.levels.count).toBe(6)
     expect(back.training.trials).toEqual({})
-    expect(back.training.blocks).toEqual([{ date: D, task: 'count', level: 15, correct: 7, total: 10, back: true }]) // сыгранное остаётся в истории, но помечено
+    expect(back.training.blocks).toEqual([{ date: D, task: 'count', level: 15, correct: 7, total: 10, back: true, gen: 2 }]) // сыгранное остаётся в истории, но помечено
     expect(back).toMatchObject({ moved: 0, tried: { q: 15, s: 6, back: true } })
     // дальше — обычная лесенка от 6
     expect(play(back.training, 10).training.levels.count).toBe(7)

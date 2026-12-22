@@ -198,7 +198,7 @@ describe('короткая тренировка', () => {
       return t
     }
     const one = run('count', 15, [7], 10)
-    expect(one.blocks).toEqual([{ date: '2026-12-21', task: 'count', level: 15, correct: 7, total: 10, back: true, called: true }])
+    expect(one.blocks).toEqual([{ date: '2026-12-21', task: 'count', level: 15, correct: 7, total: 10, back: true, called: true, gen: 2 }])
     expect(weakTask(one, {}, '2026-12-21')).toBeNull()
     expect(weakTask({ ...one, blocks: one.blocks.map(({ back: _b, ...b }) => { void _b; return b }) }, {}, '2026-12-21')).toBe('count')
     // решение набралось за два коротких подхода — помечены оба, прежний подход на своём уровне цел

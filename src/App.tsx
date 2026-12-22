@@ -3,6 +3,8 @@ import { About } from './screens/About'
 import { CapsuleOpen } from './screens/CapsuleOpen'
 import { Challenge } from './screens/Challenge'
 import type { Miss } from './lib/misses'
+import type { DayRecord } from './lib/score'
+import { LateDay } from './screens/LateDay'
 import { Path } from './screens/Path'
 import { Pilot } from './screens/Pilot'
 import { Probe } from './screens/Probe'
@@ -56,7 +58,13 @@ export default function App() {
   // Каждый вход: если друзья включены — довести до сервера неотправленное (результат, чат). Приглашение само не принимается.
   useEffect(() => { if (getFriends().on === true) void sync() }, [])
   // После вызова всегда итог. Про друзей игра сама не спрашивает: их включают кнопкой, приглашение ждёт на главном экране.
-  const afterChallenge = () => { if (getFriends().on === true) void sync(); home() }
+  // Доиграл вчерашний уже после полуночи — на главном экране новый день, поэтому счёт показываем отдельно, один раз.
+  const [late, setLate] = useState<{ day: DayRecord; saved: boolean } | null>(null)
+  const afterChallenge = (day: DayRecord | null, saved: boolean) => {
+    if (getFriends().on === true) void sync()
+    setLate(day && day.date < today() ? { day, saved } : null)
+    home()
+  }
   const go = (r: Route) => {
     if (r === 'challenge') setChallengeDate(today())
     if (r === 'old') setChallengeDate(getOld()?.date ?? today())
@@ -79,6 +87,7 @@ export default function App() {
   else if (route === 'invite') screen = <Invite onDone={setRoute} />
   else if (route === 'friends') screen = <Friends onBack={home} />
   else if (route === 'about') screen = <About onBack={home} />
+  else if (late) screen = <LateDay day={late.day} saved={late.saved} onHome={() => setLate(null)} />
   else screen = <Today go={go} onReview={review} />
   if (hasConflict()) {
     // Другое окно уже записало своё: поверх него не пишем, иначе пропадут его ответы.

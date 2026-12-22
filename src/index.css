@@ -439,6 +439,8 @@ p { margin: 0; }
 .fit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .fit-row { width: 100%; min-height: 48px; text-align: left; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding: 10px 44px 10px 14px; border-radius: 12px; border: 2px solid transparent; background: var(--card); color: var(--text); font: inherit; font-size: 16px; position: relative; }
 button.fit-row { cursor: pointer; }
+.fit-lead { display: grid; gap: 6px; }
+.fit-lead h3 { margin: 0; }
 .fit-row span { color: var(--hint); }
 .fit-row[aria-pressed='true'] { border-color: var(--accent); }
 .fit-row[aria-pressed='true']::after { content: '✓'; position: absolute; top: 9px; right: 14px; font-size: 18px; font-weight: 700; color: var(--accent); }

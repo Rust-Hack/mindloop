@@ -11,6 +11,8 @@ export const TITLE: Record<string, string> = {
 export const REPEAT: Record<string, string> = { find: 'места', blink: 'вспышки', shift: 'смену правил', count: 'счёт', next: 'ряды', order: 'порядок', palace: 'маршрут' }
 /** «Подобрать уровень вспышек». */
 export const LEVEL_OF: Record<string, string> = { find: 'мест', blink: 'вспышек', shift: 'смены правил', count: 'счёта', next: 'рядов', order: 'порядка', palace: '«Дворца»' }
+/** «До следующего занятия со счётом». */
+export const WITH: Record<string, string> = { find: 'с местами', blink: 'со вспышками', shift: 'со сменой правил', count: 'со счётом', next: 'с рядами', order: 'с порядком', palace: 'с «Дворцом»' }
 /** Ключ экрана «Как играть». */
 export const HOWTO_OF: Record<string, string> = { find: 'find', blink: 'blink', shift: 'shift', count: 'count', next: 'next', order: 'order', palace: 'palace', stop: 'stop', rulefind: 'rulefind', back: 'back' }
 

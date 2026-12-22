@@ -292,7 +292,7 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 6, training }))
     resetMemoryForTests()
     const t = loadSave().training
-    expect(t.trials).toEqual({ count: { q: 15, s: 6, on: true, pt: 1 }, blink: { q: 8, s: 6 } })
+    expect(t.trials).toEqual({ count: { q: 15, s: 6, gen: 1, on: true, pt: 1 }, blink: { q: 8, s: 6 } })
     expect(t.fitNo).toEqual({ find: '2026-12-21' })
     expect(t.levels).toEqual({ count: 6, blink: 6 })
     expect(t.blocks[0]).toHaveProperty('fit', true)

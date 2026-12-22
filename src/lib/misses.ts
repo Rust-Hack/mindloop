@@ -16,6 +16,8 @@ export interface Miss {
   picked: string | null
   count?: CountProblem
   next?: NextItem
+  /** «Счёт» в тренировке: с какими вариантами был пример. Нет метки — неизвестно. */
+  gen?: 1 | 2
   /** Уже разобрал. */
   done?: boolean
   /** Метка «Итогов теста»: 1 — разбор начат, 2 — закончен. */

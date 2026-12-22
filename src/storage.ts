@@ -154,9 +154,11 @@ const strs = (x: unknown): string[] => (Array.isArray(x) ? x.filter((n): n is st
 
 const isLevel = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= 20
 
+/** С какими вариантами ответа был «Счёт»: чего не знаем, того не додумываем. */
+const genMark = (x: unknown): { gen?: 1 | 2 } => (x === 1 || x === 2 ? { gen: x } : {})
 function parseSet(x: unknown): SetRecord | null {
   if (!isObj(x) || typeof x.task !== 'string') return null
-  return { date: str(x.date), task: x.task, level: num(x.level), correct: num(x.correct), total: num(x.total), ...(x.fit === true ? { fit: true as const } : {}), ...(x.back === true ? { back: true as const } : {}), ...(x.called === true ? { called: true as const } : {}) }
+  return { date: str(x.date), task: x.task, level: num(x.level), correct: num(x.correct), total: num(x.total), ...(x.fit === true ? { fit: true as const } : {}), ...(x.back === true ? { back: true as const } : {}), ...(x.called === true ? { called: true as const } : {}), ...genMark(x.gen) }
 }
 function parseLog(x: unknown): BlockLog | null {
   if (!isObj(x) || typeof x.task !== 'string') return null
@@ -180,13 +182,14 @@ function parseSession(x: unknown): TrainSession | null {
     ...(isLevel(x.back) ? { back: x.back } : {}), ...(x.pt === 0 || x.pt === 1 ? { pt: x.pt } : {}),
   }
 }
-/** Проба уровня: целиком или никак — тогда просто играем на сохранённом. */
-function parseTrial(x: unknown): Trial | null {
+/** Проба уровня: целиком или никак — тогда просто играем на сохранённом. До схемы 7 варианты в «Счёте» были только прежние. */
+function parseTrial(x: unknown, id: string, schema: number): Trial | null {
   if (!isObj(x) || !isLevel(x.q) || !isLevel(x.s) || x.q === x.s) return null
-  return { q: x.q, s: x.s, ...(x.fresh === true ? { fresh: true as const } : {}), ...(x.on === true ? { on: true as const } : {}), ...(x.stale === true ? { stale: true as const } : {}), ...(x.pt === 1 ? { pt: 1 as const } : {}) }
+  const gen = id !== 'count' ? {} : schema < 7 ? { gen: 1 as const } : genMark(x.gen)
+  return { q: x.q, s: x.s, ...gen, ...(x.fresh === true ? { fresh: true as const } : {}), ...(x.on === true ? { on: true as const } : {}), ...(x.stale === true ? { stale: true as const } : {}), ...(x.pt === 1 ? { pt: 1 as const } : {}) }
 }
 /** Тренировка: из схемы 1 (в ней были только пустые `levels` и `blocks`) берём, что подходит, остальное — запасные значения. */
-function parseTraining(x: unknown): TrainingData {
+function parseTraining(x: unknown, schema: number): TrainingData {
   const base = emptyTraining()
   if (!isObj(x)) return base
   const levels: Record<string, number> = {}
@@ -195,7 +198,7 @@ function parseTraining(x: unknown): TrainingData {
   if (isObj(x.acc)) for (const [k, v] of Object.entries(x.acc)) if (isObj(v)) acc[k] = { c: num(v.c), t: num(v.t) }
   const days = nums(x.days).filter((d) => d >= 0 && d <= 6)
   const trials: TrainingData['trials'] = {}
-  if (isObj(x.trials)) for (const [k, v] of Object.entries(x.trials)) { const r = parseTrial(v); if (r) trials[k] = r }
+  if (isObj(x.trials)) for (const [k, v] of Object.entries(x.trials)) { const r = parseTrial(v, k, schema); if (r) trials[k] = r }
   const fitNo: Record<string, string> = {}
   if (isObj(x.fitNo)) for (const [k, v] of Object.entries(x.fitNo)) if (typeof v === 'string' && isDateKey(v)) fitNo[k] = v
   const s = parseSession(x.session)
@@ -300,7 +303,7 @@ function parseMiss(x: unknown): Miss | null {
   if (!isObj(x) || !str(x.id) || !isDateKey(str(x.date))) return null
   const c = parseCount(x.count), n = parseNext(x.next)
   if (!c && !n) return null
-  return { id: str(x.id), date: str(x.date), from: x.from === 'train' ? 'train' : 'day', level: Math.min(20, Math.max(1, count(x.level))), late: x.late === true, picked: typeof x.picked === 'string' ? x.picked : null, ...(c ? { count: c } : n ? { next: n } : {}), ...(x.done === true ? { done: true } : {}), ...mark(x.pt) }
+  return { id: str(x.id), date: str(x.date), from: x.from === 'train' ? 'train' : 'day', level: Math.min(20, Math.max(1, count(x.level))), late: x.late === true, picked: typeof x.picked === 'string' ? x.picked : null, ...(c ? { count: c } : n ? { next: n } : {}), ...genMark(x.gen), ...(x.done === true ? { done: true } : {}), ...mark(x.pt) }
 }
 
 const STOPS: Stop[] = ['start', 'find', 'capsule', 'blink', 'count', 'done']
@@ -353,7 +356,7 @@ function parse(raw: string | null): SaveData | null {
       old: parseProgress(x.old),
       soundOn: x.soundOn !== false,
       seenHowTo: isObj(x.seenHowTo) ? Object.fromEntries(Object.entries(x.seenHowTo).map(([k, v]) => [k, v === true])) : {},
-      training: parseTraining(x.training),
+      training: parseTraining(x.training, num(x.schema)),
       cards: parseCards(x.cards),
       piggy: parsePiggy(x.piggy),
       probes: Array.isArray(x.probes) ? x.probes.map(parseProbe).filter((p): p is ProbeRecord => !!p) : [],

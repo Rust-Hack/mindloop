@@ -1,5 +1,5 @@
 // Проверка SQL без настоящей базы: поднимает Postgres в памяти (PGlite, WASM), создаёт роли anon/authenticated как в Supabase,
-// выполняет supabase/mindloop-проверка.sql (там схема + проверки) и ждёт ошибку ALL_OK; потом ставит mindloop.sql
+// выполняет supabase/mindloop-selftest.sql (там схема + проверки) и ждёт ошибку ALL_OK; потом ставит mindloop.sql
 // отдельно, дважды (повтор безопасен), и гоняет только тело проверки на уже готовой схеме.
 // Запуск: node tests/sql_check.mjs. Это не настоящая база Supabase: pg_cron, Vault и настройки платформы здесь не проверяются.
 import { PGlite } from '@electric-sql/pglite'
@@ -11,10 +11,10 @@ import { build } from './sql_build.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const schema = readFileSync(join(root, 'supabase/mindloop.sql'), 'utf8')
 const body = readFileSync(join(root, 'tests/sql/selftest-body.sql'), 'utf8')
-const shipped = readFileSync(join(root, 'supabase/mindloop-проверка.sql'), 'utf8')
+const shipped = readFileSync(join(root, 'supabase/mindloop-selftest.sql'), 'utf8')
 
 const fail = (m) => { console.error('SQL: ' + m); process.exit(1) }
-if (shipped !== build()) fail('mindloop-проверка.sql устарел, выполни node tests/sql_build.mjs')
+if (shipped !== build()) fail('mindloop-selftest.sql устарел, выполни node tests/sql_build.mjs')
 const code = schema.replace(/--.*$/gm, '')
 if (/\bnet\.|hamster_|cron\.|vault\./i.test(code)) fail('в mindloop.sql есть чужие объекты (net., hamster_, cron., vault.)')
 if (/\bdrop\s+(table|function)/i.test(code)) fail('в mindloop.sql есть drop')

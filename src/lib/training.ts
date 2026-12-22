@@ -1,5 +1,6 @@
 // Тренировка: подбор заданий, ход занятия и «лесенка». Чистые функции без React: проверяются Vitest.
 // Ход (блок, подход, ответы) пишется в сохранение после каждого ответа: вышел — продолжишь с того же места.
+import { COUNT_GEN, type CountGen } from './daily'
 import { DOWN_BELOW, L_START, feed, type Decision, type Tried } from './ladder'
 import { DEFAULT_DAYS } from './schedule'
 import { addDays } from './dates'
@@ -24,9 +25,17 @@ export function arm(t: TrainingData, id: string): TrainingData {
 /** Принять уровни из подбора. Сохранённые уровни не меняются: их проверит первое обычное решение «лесенки». */
 export function accept(t: TrainingData, list: { id: string; q: number; s: number; fresh: boolean }[]): TrainingData {
   let trials = t.trials
-  for (const x of list) trials = x.q === x.s ? without(trials, x.id) : { ...trials, [x.id]: { q: x.q, s: x.s, ...(x.fresh ? { fresh: true as const } : {}) } }
+  for (const x of list) trials = x.q === x.s ? without(trials, x.id) : { ...trials, [x.id]: { q: x.q, s: x.s, ...(x.fresh ? { fresh: true as const } : {}), ...(x.id === 'count' ? { gen: COUNT_GEN } : {}) } }
   return { ...t, trials }
 }
+/** До этого уровня варианты ответа в «Счёте» при любых правилах одни и те же. */
+export const SAME_OPTIONS = 5
+/** Варианты «Счёта» в этом подходе: пока уровень из подбора не проверен — те, с которыми его подбирали, иначе — занятия. */
+export const countGen = (t: TrainingData): CountGen => { const x = t.trials.count; return (x?.on ? x.gen : undefined) ?? t.session?.gen ?? 1 }
+/** Проба «Счёта», про которую неизвестно, с какими вариантами её подбирали: до первого ответа спрашиваем. */
+export const trialChanged = (t: TrainingData, id: string): boolean => { const x = t.trials[id]; return id === 'count' && !!x && !x.gen && x.q > SAME_OPTIONS && !trialBegun(t, id) }
+/** «Попробовать 15» после смены вариантов. */
+export const keepTrial = (t: TrainingData, id: string): TrainingData => { const x = t.trials[id]; return x ? { ...t, trials: { ...t.trials, [id]: { ...x, gen: COUNT_GEN } } } : t }
 /** Уже есть ответы на уровне из подбора: такую пробу доигрываем, отменить её нельзя. */
 export function trialBegun(t: TrainingData, id: string): boolean {
   const s = t.session
@@ -104,10 +113,10 @@ export function weakTask(t: TrainingData, days: Record<string, DayRecord>, today
   return list[0]?.[0] ?? null
 }
 
-/** План короткой: первое задание — где недавно ошибался, второе — из другой группы, для разнообразия. */
-export function pickShort(t: TrainingData, weak: string | null, rng: () => number): string[] {
+/** План короткой: первое задание — где недавно ошибался, второе — из другой группы, для разнообразия (`avoid` не берём). */
+export function pickShort(t: TrainingData, weak: string | null, rng: () => number, avoid: string[] = []): string[] {
   const first = weak ?? (pickPlan(t, rng)[0] as string)
-  const other = pickPlan(t, rng, POOL.filter((id) => FAMILY[id] !== FAMILY[first]))
+  const other = pickPlan(t, rng, POOL.filter((id) => FAMILY[id] !== FAMILY[first] && !avoid.includes(id)))
   return [first, ...other].slice(0, SHORT_PLAN_SIZE)
 }
 
@@ -199,7 +208,7 @@ export function completeSet(t: TrainingData, date: string, short = false, called
     acc: { ...t.acc, [task]: fed.pending },
     blocks: [
       ...(tried?.back && decided ? markBack(t.blocks, task, level, decided.total - s.done) : t.blocks),
-      { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}), ...(tried?.back ? { back: true as const } : {}), ...(called ? { called: true as const } : {}) },
+      { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}), ...(tried?.back ? { back: true as const } : {}), ...(called ? { called: true as const } : {}), ...(task === 'count' ? { gen: countGen(t) } : {}) },
     ],
   }
   const more = { moved: tried?.back ? (0 as const) : fed.moved, decided, task, ...(tried ? { tried } : {}) }

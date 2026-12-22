@@ -76,7 +76,7 @@ test('40 из 40: «Подобрать уровни» → счёт 15 и всп�
   await expect(page.getByTestId('fit-trial')).toContainText('Пробуем уровень 15. До подбора был 6.')
   let t = (await saved(page)).training
   expect(t.levels).toEqual({ count: 6, blink: 6 })
-  expect(t.trials).toEqual({ count: { q: 15, s: 6 } })
+  expect(t.trials).toEqual({ count: { q: 15, s: 6, gen: 2 } })
   await startBlock(page)
   await expect(page.getByTestId('level-chip')).toHaveText('Уровень 15 · проба')
   await answerSet(page, 'count', 10, [3])
@@ -98,7 +98,7 @@ test('итог по заданиям: у «Счёта» две сложност�
   test.setTimeout(60_000)
   await open(page, D, '&plan=count,blink')
   await withProbe(page)
-  await inject(page, { training: training({ levels: { count: 6, blink: 4 }, trials: { count: { q: 15, s: 6 } } }), seenHowTo })
+  await inject(page, { training: training({ levels: { count: 6, blink: 4 }, trials: { count: { q: 15, s: 6, gen: 2 } } }), seenHowTo })
   await page.getByTestId('train-start').click()
   await page.getByTestId('format-short').click()
   await startBlock(page)
@@ -120,7 +120,7 @@ test('итог по заданиям: у «Счёта» две сложност�
 test('проба не подошла: 7 из 10 — вернулись на свой уровень и так и написано', async ({ page }) => {
   await open(page, D, '&plan=count,find&short=1')
   await withProbe(page)
-  await inject(page, { training: training({ levels: { count: 6 }, trials: { count: { q: 15, s: 6 } } }), seenHowTo })
+  await inject(page, { training: training({ levels: { count: 6 }, trials: { count: { q: 15, s: 6, gen: 2 } } }), seenHowTo })
   await page.getByTestId('train-start').click()
   await page.getByTestId('format-short').click()
   await expect(page.getByTestId('fit-trial')).toContainText('Пробуем уровень 15')
@@ -297,10 +297,10 @@ test('из готового плана: подобрал и вернулся в 
   await row(page, 'count').click()
   await page.getByRole('button', { name: 'Начать подбор' }).click()
   await answerSet(page, 'count', 8)
-  await page.getByRole('button', { name: 'Попробовать в тренировке' }).click()
+  await page.getByRole('button', { name: 'Вернуться к плану' }).click()
   await expect(page.getByTestId('plan')).toBeVisible()
   expect(await rows.allTextContents()).toEqual(plan)
-  expect((await saved(page)).training.trials).toEqual({ count: { q: 15, s: 6 } })
+  expect((await saved(page)).training.trials).toEqual({ count: { q: 15, s: 6, gen: 2 } })
 })
 
 for (const [w, h] of [[360, 640], [390, 844]] as const) for (const scheme of ['light', 'dark'] as const) {

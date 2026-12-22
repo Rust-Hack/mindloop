@@ -1,4 +1,4 @@
-// Собирает supabase/mindloop-проверка.sql = заголовок + вся схема (supabase/mindloop.sql) + тело проверки (tests/sql/selftest-body.sql).
+// Собирает supabase/mindloop-selftest.sql = заголовок + вся схема (supabase/mindloop.sql) + тело проверки (tests/sql/selftest-body.sql).
 // Так самопроверку можно запускать ДО mindloop.sql: схема создаётся внутри того же запуска, а в конце ошибка ALL_OK откатывает всё.
 // Использование: node tests/sql_build.mjs (записать) или node tests/sql_build.mjs --check (проверить, что файл свежий).
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -16,10 +16,10 @@ export const build = () =>
   header + '\n' + readFileSync(join(root, 'supabase/mindloop.sql'), 'utf8') + '\n' + readFileSync(join(root, 'tests/sql/selftest-body.sql'), 'utf8')
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const out = join(root, 'supabase/mindloop-проверка.sql')
+  const out = join(root, 'supabase/mindloop-selftest.sql')
   if (process.argv.includes('--check')) {
     let cur = ''
     try { cur = readFileSync(out, 'utf8') } catch { /* нет файла */ }
-    if (cur !== build()) { console.error('mindloop-проверка.sql устарел: node tests/sql_build.mjs'); process.exit(1) }
+    if (cur !== build()) { console.error('mindloop-selftest.sql устарел: node tests/sql_build.mjs'); process.exit(1) }
   } else writeFileSync(out, build())
 }

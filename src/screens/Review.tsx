@@ -38,7 +38,7 @@ const Why = ({ t, tens }: { t: Task; tens: boolean }) => (
 /** «Разобрать ошибку»: приём на своей ошибке и три новых похожих примера. Без времени, без зачёта и без уровня. */
 export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
   const [own] = useState<Task>(() => (miss.count ? fromCount(miss.count) : fromNext(miss.next as NextItem)))
-  const [list] = useState<Task[]>(() => (miss.count ? similarCount(miss.count, miss.level, miss.id, 3, miss.from === 'train' ? COUNT_GEN : 1).map(fromCount) : similarNext(miss.next as NextItem, miss.level, miss.id).map(fromNext)))
+  const [list] = useState<Task[]>(() => (miss.count ? similarCount(miss.count, miss.level, miss.id, 3, miss.from === 'train' ? (miss.gen ?? COUNT_GEN) : 1).map(fromCount) : similarNext(miss.next as NextItem, miss.level, miss.id).map(fromNext)))
   const [i, setI] = useState(-1) // −1 — своя ошибка, дальше новые примеры
   const [picked, setPicked] = useState<string | null>(null)
   const [right, setRight] = useState(0)

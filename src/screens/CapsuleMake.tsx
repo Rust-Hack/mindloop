@@ -3,13 +3,13 @@ import { clockText, makePairs, numWord, pairsWord, passedText, recentWords, stat
 import { minskDateKey } from '../lib/daily'
 import { dayMonth } from '../lib/dates'
 import { glyphName } from '../lib/glyphs'
-import { createCapsule, getSave, nowMs, setForecast, skipCapsule, today } from '../state'
+import { createCapsule, getSave, nowMs, setForecast, today } from '../state'
 import { Glyph } from '../ui/Glyph'
 import { Mascot } from '../Mascot'
 
 /** Шаг вызова «Капсула на завтра»: пары листает сам игрок, потом прогноз. Капсула сохраняется сразу после последней пары,
  *  даже если вызов потом не доиграют. Прошлую неоткрытую капсулу без спроса не заменяем. */
-export function CapsuleMake({ day, onDone }: { day: string; onDone: () => void }) {
+export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () => void; /** «Сегодня без капсулы». */ onSkip: () => void }) {
   const save = getSave()
   const made = save.capsule?.day === day ? save.capsule : null // этот вызов капсулу уже собрал: вернулись после выхода
   const [waiting] = useState(() => {
@@ -72,7 +72,7 @@ export function CapsuleMake({ day, onDone }: { day: string; onDone: () => void }
       <button className="btn" onClick={next}>{last ? 'Запомнил' : 'Дальше'}</button>
       <div className="link-row center">
         {i > 0 && <button className="link" onClick={() => setI(i - 1)}>Прошлая пара</button>}
-        {i === 0 && <button className="link" onClick={() => { skipCapsule(); onDone() }}>Сегодня без капсулы</button>}
+        {i === 0 && <button className="link" onClick={onSkip}>Сегодня без капсулы</button>}
       </div>
     </div>
   )

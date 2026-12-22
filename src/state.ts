@@ -169,11 +169,12 @@ const stopOf = (p: Progress): pilot.Stop => {
   const step = currentStep(p)
   return step === 'capsule' || step === 'blink' || step === 'count' ? step : 'find'
 }
-/** Ход вызова. `answered` — принят ответ: сегодня играли. */
-export function setProgress(p: Progress | null, answered = false): void {
+/** Ход вызова. `answered` — принят ответ: сегодня играли. `noCapsule` — «Сегодня без капсулы»: пропуск и переход дальше одной записью. */
+export function setProgress(p: Progress | null, answered = false, noCapsule = false): void {
   const evs = [
     ...(answered ? [pilot.act] : []),
     ...(answered && p?.pt && p.n === 0 && p.done === 1 ? [pilot.callFirst] : []),
+    ...(noCapsule && p?.pt ? [pilot.capsuleNone] : []),
     ...(p?.pt === 1 ? [pilot.callStop(stopOf(p))] : []),
   ]
   commit({ ...save, progress: p }, pilot.both(...evs))
@@ -235,14 +236,11 @@ export function addProbe(rec: ProbeRecord): void {
 
 /** Капсула собрана: пишем сразу, она не зависит от того, доиграют ли вызов. Вернувшаяся пара уже внутри, второй раз её не ждём. */
 export function createCapsule(day: string, pairs: CapsulePair[]): void {
+  if (save.capsule?.day === day) return // второе нажатие «Запомнил»: капсула этого вызова уже есть
   const prev = save.capsule
   const mine = !!save.progress?.pt && counts() // капсулы из вызовов, начатых до теста, не считаем
   const c: Capsule = { ...newCapsule(day, today(), nowMs(), pairs), ...(mine ? { pt: save.pilot?.first ? (2 as const) : (1 as const) } : {}) }
   commit({ ...save, capsule: c, carry: null }, pilot.both(pilot.act, mine ? pilot.capsuleMade(c, prev) : pilot.capsuleGone(prev)))
-}
-/** «Сегодня без капсулы». */
-export function skipCapsule(): void {
-  if (save.progress?.pt) track(pilot.capsuleNone)
 }
 /** Капсула пишется после каждого действия; экран не перерисовываем (ход держит сам экран). Последний ответ сразу закрывает её. */
 export function setCapsule(c: Capsule | null): void {
@@ -320,14 +318,14 @@ export const TEST_OFFLINE = TEST && q.get('offline') === '1'
 export const TEST_TGNAME = TEST ? q.get('tgname') : null
 export const TEST_FRIENDS = TEST ? Math.max(0, Math.min(4, Number(q.get('friends') ?? 0) || 0)) : 0
 
-/** Записывает итог дня. Повторное прохождение в тот же день не засчитывается (false). */
-export function commitDay(rec: DayRecord): boolean {
-  if (save.days[rec.date]) return false
+/** Записывает итог дня. `repeat` — этот день уже сыгран, второй раз не засчитываем; `unsaved` — телефон не сохранил. */
+export function commitDay(rec: DayRecord): 'ok' | 'unsaved' | 'repeat' {
+  if (save.days[rec.date]) return 'repeat'
   const mine = save.progress?.date === rec.date ? save.progress.pt : undefined
-  commit({ ...save, days: { ...save.days, [rec.date]: rec }, progress: save.progress?.date === rec.date ? null : save.progress },
+  const ok = commit({ ...save, days: { ...save.days, [rec.date]: rec }, progress: save.progress?.date === rec.date ? null : save.progress },
     mine ? pilot.both(pilot.callDone, ...(mine === 1 ? [pilot.callStop('done')] : [])) : undefined)
   emit()
-  return true
+  return ok || !isPersistent() ? 'ok' : 'unsaved'
 }
 
 export const yesterdayRecord = (date = today()): DayRecord | undefined => save.days[addDays(date, -1)]

@@ -81,6 +81,8 @@ test('полночь: начатый вызов доигрывается под 
   test.setTimeout(90_000)
   await open(page, '2026-12-01')
   await playDay(page, '2026-12-01', { midnightAfterFind: { at: 2, next: '2026-12-02' }, noSummary: true })
+  await expect(page.getByTestId('late-day')).toContainText('Вызов за 1 декабря завершён')
+  await page.getByRole('button', { name: 'Перейти к сегодняшнему дню' }).click()
   await expect(page.getByTestId('level')).toHaveText('Сегодня: среда, средне')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible() // новый день ещё не сыгран
   const saved = await page.evaluate(() => window.mindloop!.save())

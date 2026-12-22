@@ -73,8 +73,8 @@ describe('серия дней', () => {
   })
   it('повторное прохождение в тот же день серию не растит', () => {
     // состояние в тестовом режиме не нужно: проверяем записью дня дважды
-    expect(commitDay(day('2026-12-10'))).toBe(true)
-    expect(commitDay(day('2026-12-10', [0, 0, 0, 0]))).toBe(false)
+    expect(commitDay(day('2026-12-10'))).not.toBe('repeat')
+    expect(commitDay(day('2026-12-10', [0, 0, 0, 0]))).toBe('repeat')
     expect(Object.keys(getSave().days)).toEqual(['2026-12-10'])
     expect(streakInfo(Object.keys(getSave().days), '2026-12-10').current).toBe(1)
     expect(getSave().days['2026-12-10']?.tasks.find?.correct).toBe(6)

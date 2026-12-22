@@ -5,8 +5,9 @@ import {
 } from '../lib/fit'
 import { describeLevel } from '../lib/levels'
 import { palaceLength } from '../lib/palace'
+import { fitNext, fitWords, type FitNext, type Taken } from '../lib/fitPlan'
 import { fitDone, fitStart } from '../lib/pilot'
-import { FAMILY, HOWTO_OF, POOL, TITLE } from '../lib/tasks'
+import { HOWTO_OF, POOL, TITLE } from '../lib/tasks'
 import { trialBegun } from '../lib/training'
 import type { TrainingData } from '../lib/trainTypes'
 import { FIT_LIMIT_MS, getSave, track } from '../state'
@@ -118,15 +119,15 @@ type Phase = 'pick' | 'ready' | 'play' | 'result'
  *  `onAccept` записывает выбранное и возвращает false, если телефон не сохранил. */
 export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   t: TrainingData
-  /** Пришли из готового плана занятия и вернёмся в него. */
-  planned: boolean
+  /** Задания готового плана, если пришли из него и вернёмся в него же. */
+  planned: string[] | null
   /** Какие задания отметить сразу. */
   pre: string[]
   /** Куда вернуться без изменений. */
   back: () => void
   onAccept: (list: { id: string; q: number; s: number; fresh: boolean }[]) => boolean
-  /** Дальше — обычное занятие с этими заданиями; null — просто вернуться к тренировке. */
-  onTry: (tasks: string[] | null) => void
+  /** Дальше — обычное занятие, первым идёт взятое задание; null — просто вернуться к тренировке. */
+  onTry: (next: FitNext | null) => void
 }) {
   const [phase, setPhase] = useState<Phase>('pick')
   const [picked, setPicked] = useState<string[]>(() => pre.filter((id) => !blockedBy(t, id)).slice(0, FIT_MAX))
@@ -138,6 +139,10 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   const [off, setOff] = useState<string[]>([])
   const [failed, setFailed] = useState(false)
   const [note, setNote] = useState('')
+  /** Оба взятых из одной группы: с чего начать. */
+  const [lead, setLead] = useState<string | null>(null)
+  /** Выбор уже записан: второе нажатие до смены экрана ничего не добавит. */
+  const sent = useRef(false)
 
   const limit = FIT_LIMIT_MS ?? (queue.length > 1 ? FIT_PAIR_MS : FIT_ONE_MS)
   const id = queue[k]
@@ -157,7 +162,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   const start = (list: string[]) => {
     const order = POOL.filter((x) => list.includes(x)).sort((a, b) => list.indexOf(a) - list.indexOf(b))
     shown.current = []
-    setTasks(order); setResults([]); setOff([])
+    setTasks(order); setResults([]); setOff([]); setLead(null)
     begin(order)
   }
   const step = (list: FitResult[]) => {
@@ -220,17 +225,21 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
 
   // Рекомендации: каждую можно снять. Сохранённые уровни не трогаем — их проверит обычное занятие.
   const offers = results.filter(changed)
-  const chosen = offers.filter((r) => !off.includes(r.base.id))
-  const waits = chosen.some((r) => (t.acc[r.base.id]?.t ?? 0) > 0)
-  const [a, b] = tasks
-  /** Оба задания из одной группы: в короткой занятии второе возьмём из другой. */
-  const later = !planned && a && b && FAMILY[a] === FAMILY[b] && chosen.length > 0
+  const isOn = (r: FitResult) => !off.includes(r.base.id)
+  const chosen = offers.filter(isOn)
+  /** Уровень остался прежним, а старая проба ещё ждёт: снимаем её только с ведома игрока. */
+  const olds = results.filter((r) => r.q === r.base.s && t.trials[r.base.id])
+  const drops = olds.filter(isOn)
+  const taken: Taken[] = chosen.map((r) => ({ ...r.base, q: r.q as number }))
+  const next = fitNext(tasks, results, taken.map((x) => x.id), lead)
   const accept = () => {
-    // Подбор закончен, а уровень прежний: старое предложение по этому заданию тоже больше не нужно.
-    const same = results.filter((r) => r.q === r.base.s && t.trials[r.base.id])
-    if (!onAccept([...chosen, ...same].map((r) => ({ id: r.base.id, q: r.q as number, s: r.base.s, fresh: r.base.fresh })))) { setFailed(true); return }
-    onTry(chosen.length > 0 ? tasks : null)
+    if (sent.current) return
+    const list = [...chosen, ...drops].map((r) => ({ id: r.base.id, q: r.q as number, s: r.base.s, fresh: r.base.fresh }))
+    if (list.length > 0 && !onAccept(list)) { setFailed(true); return }
+    sent.current = true
+    onTry(next)
   }
+  const main = failed ? 'Повторить' : planned && chosen.length > 0 ? 'Вернуться к плану' : chosen.length > 0 ? 'Попробовать в тренировке' : drops.length > 0 ? 'Снять пробу' : planned ? 'Вернуться к плану' : 'К тренировке'
   return (
     <main className="screen block-intro" data-testid="fit-result">
       <header className="bar"><span className="bar-label">Подбор уровня</span></header>
@@ -239,14 +248,21 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
         {results.map((r) => {
           const { id: x, s, fresh } = r.base
           const on = !off.includes(x)
-          const next = fresh && (r.q ?? s) < s ? `начнём с уровня ${r.q}` : `пробуем ${r.q}`
+          const to = fresh && (r.q ?? s) < s ? `начнём с уровня ${r.q}` : `пробуем ${r.q}`
+          const toggle = () => { setFailed(false); setOff(on ? [...off, x] : off.filter((y) => y !== x)) }
           return (
             <li key={x} data-task={x}>
               {changed(r) ? (
-                <button className="fit-row" data-testid={`fit-${x}`} aria-pressed={on} onClick={() => setOff(on ? [...off, x] : off.filter((y) => y !== x))}>
+                <button className="fit-row" data-testid={`fit-${x}`} aria-pressed={on} onClick={toggle}>
                   <b>{TITLE[x]}</b>
-                  <span>{fresh ? 'впервые' : `сейчас ${s}`} → {next}</span>
+                  <span>{fresh ? 'впервые' : `сейчас ${s}`} → {to}</span>
                   <span>{runsText(r)} {describeLevel(x, r.q as number)}.</span>
+                </button>
+              ) : olds.includes(r) ? (
+                <button className="fit-row" data-testid={`fit-${x}`} aria-pressed={on} onClick={toggle}>
+                  <b>{TITLE[x]}</b>
+                  <span>Снять пробу уровня {t.trials[x]?.q}?</span>
+                  <span>Оставим уровень {s}. {runsText(r)}</span>
                 </button>
               ) : (
                 <div className="fit-row still" data-testid={`fit-${x}`}>
@@ -260,11 +276,18 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
           )
         })}
       </ul>
-      {offers.length > 0 && <p className="hint">Твои уровни сохранены. Проверим выбор на обычных заданиях.{waits ? ' Сначала закончим начатый уровень, подбор применим со следующего блока.' : ''}</p>}
-      {later && <p className="hint">Сейчас начнём с «{TITLE[a]}». Второй уровень сохраним до его задания.</p>}
+      {next?.choice && !planned && (
+        <section className="fit-lead" data-testid="fit-lead">
+          <h3>С чего начнём?</h3>
+          {next.choice.map((x) => (
+            <button key={x} className="fit-row" aria-pressed={next.first === x} onClick={() => setLead(x)}><b>{TITLE[x]}, уровень {taken.find((y) => y.id === x)?.q}</b></button>
+          ))}
+        </section>
+      )}
+      {next && <p className="hint" data-testid="fit-next-text">{fitWords(t, next, taken, planned)}</p>}
       {failed && <p className="notice" role="alert">Не удалось сохранить выбор</p>}
-      <button className="btn" onClick={accept}>{failed ? 'Повторить' : chosen.length > 0 ? 'Попробовать в тренировке' : 'К тренировке'}</button>
-      {offers.length > 0 && <button className="btn secondary" onClick={back}>Оставить как было</button>}
+      <button className="btn" onClick={accept}>{main}</button>
+      {offers.length + olds.length > 0 && <button className="btn secondary" onClick={back}>Оставить как было</button>}
     </main>
   )
 }
