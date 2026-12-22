@@ -1,6 +1,6 @@
 // Тренировка: подбор заданий, ход занятия и «лесенка». Чистые функции без React: проверяются Vitest.
 // Ход (блок, подход, ответы) пишется в сохранение после каждого ответа: вышел — продолжишь с того же места.
-import { COUNT_GEN, type CountGen } from './daily'
+import { BLINK_GEN, COUNT_GEN, type CountGen } from './daily'
 import { DOWN_BELOW, L_START, feed, type Decision, type Tried } from './ladder'
 import { DEFAULT_DAYS } from './schedule'
 import { addDays } from './dates'
@@ -102,13 +102,13 @@ export function weakTask(t: TrainingData, days: Record<string, DayRecord>, today
   const add = (id: string, correct: number, total: number) => { const x = n.get(id) ?? { bad: 0, all: 0 }; n.set(id, { bad: x.bad + total - correct, all: x.all + total }) }
   const clean = new Map<string, SetRecord>()
   for (const id of new Set(t.blocks.map((b) => b.task))) {
-    const sets = t.blocks.filter((b) => b.task === id && !b.back)
+    const sets = t.blocks.filter((b) => b.task === id && !b.back && (id !== 'blink' || b.gen === BLINK_GEN)) // ошибки прежнего «Где мигнуло» о новом ничего не говорят
     const k = lastClean(sets)
     if (k >= 0) clean.set(id, sets[k] as SetRecord)
     for (const b of sets.slice(k + 1)) if (b.date >= since && b.date <= today) add(id, b.correct, b.total)
   }
   const before = (id: string, date: string) => { const c = clean.get(id); return !!c && (date < c.date || (date === c.date && c.called === true)) }
-  for (const d of Object.values(days)) if (d.date >= since && d.date <= today) for (const [id, r] of Object.entries(d.tasks)) if (!before(id, d.date)) add(id, r.correct, r.total)
+  for (const d of Object.values(days)) if (d.date >= since && d.date <= today) for (const [id, r] of Object.entries(d.tasks)) if (!before(id, d.date) && (id !== 'blink' || d.blinkGen === BLINK_GEN)) add(id, r.correct, r.total)
   const list = [...n].filter(([id, x]) => x.bad >= 2 && (POOL as string[]).includes(id)).sort(([, a], [, b]) => b.bad / b.all - a.bad / a.all)
   return list[0]?.[0] ?? null
 }
@@ -208,7 +208,7 @@ export function completeSet(t: TrainingData, date: string, short = false, called
     acc: { ...t.acc, [task]: fed.pending },
     blocks: [
       ...(tried?.back && decided ? markBack(t.blocks, task, level, decided.total - s.done) : t.blocks),
-      { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}), ...(tried?.back ? { back: true as const } : {}), ...(called ? { called: true as const } : {}), ...(task === 'count' ? { gen: countGen(t) } : {}) },
+      { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}), ...(tried?.back ? { back: true as const } : {}), ...(called ? { called: true as const } : {}), ...(task === 'count' ? { gen: countGen(t) } : task === 'blink' ? { gen: BLINK_GEN } : {}) },
     ],
   }
   const more = { moved: tried?.back ? (0 as const) : fed.moved, decided, task, ...(tried ? { tried } : {}) }

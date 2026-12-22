@@ -184,6 +184,13 @@ describe('короткая тренировка', () => {
     // другое задание чистый подход не оправдывает
     expect(weakTask({ ...emptyTraining(), blocks: [{ ...set('2026-12-22', 10), task: 'find' }] }, day('2026-12-21', 6, 4), '2026-12-22')).toBe('count')
   })
+  it('короткая тренировка не зовёт повторить «Где мигнуло» из-за ошибок по прежним правилам', () => {
+    const b = (gen?: 2) => ({ date: '2026-12-22', task: 'blink', level: 4, correct: 5, total: 10, ...(gen ? { gen } : {}) })
+    const d = (blinkGen?: 2) => ({ '2026-12-22': { date: '2026-12-22', memorized: false, yesterday: null, tasks: { blink: { correct: 3, total: 8 } }, ...(blinkGen ? { blinkGen } : {}) } })
+    expect(weakTask({ ...emptyTraining(), blocks: [b()] }, d(), '2026-12-22')).toBeNull()
+    expect(weakTask({ ...emptyTraining(), blocks: [b(2)] }, {}, '2026-12-22')).toBe('blink')
+    expect(weakTask(emptyTraining(), d(2), '2026-12-22')).toBe('blink')
+  })
   it('неудачная проба из подбора — не «недавно ошибался»; старые подходы без метки не трогаем', () => {
     const e = emptyTraining()
     const run = (task: string, q: number, results: number[], rounds: number) => {

@@ -83,19 +83,27 @@ export function genFind(date: string, L: number = levelForDate(date), n: number 
 }
 
 // ---------- «Где мигнуло» ----------
-export interface BlinkRound { dir: number; distractors: number[] }
+export type BlinkSign = 'plus' | 'cross'
+/** За один взгляд: знак в центре и кольцо с прорезью сверху (`dir`) среди колец с другой прорезью (`gap`: 1 — вправо, 2 — вниз, 3 — влево). */
+export interface BlinkRound { sign: BlinkSign; dir: number; others: { dir: number; gap: number }[] }
 export interface BlinkSet { dirs: number; flashMs: number; rounds: BlinkRound[] }
 
+/** Правила: 1 — только место вспышки (до версии 1.5), 2 — знак и место. Результаты и уровни разных правил не сравниваем. */
+export const BLINK_GEN = 2
+/** Штриховка после вспышки: без неё помогал бы след в глазу. */
+export const BLINK_MASK_MS = 100
+
+/** Длина вспышки и число колец — Допущение, подобрать на живых игроках. */
 export function genBlink(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.blink): BlinkSet {
   const r = rngFor(date, 'blink')
   const dirs = Math.round(atLevel(3, 8, 8, L))
-  const flashMs = Math.round(atLevel(500, 150, 50, L))
-  const nd = Math.min(dirs - 1, Math.round(atLevel(0, 4, 8, L)))
+  const flashMs = Math.round(atLevel(600, 300, 150, L))
+  const nd = Math.min(dirs - 1, Math.round(atLevel(1, 3, 6, L)))
   const rounds: BlinkRound[] = []
   for (let k = 0; k < rn; k++) {
     const dir = int(r, dirs)
-    const others = shuffle(Array.from({ length: dirs }, (_, i) => i).filter((i) => i !== dir), r)
-    rounds.push({ dir, distractors: others.slice(0, nd) })
+    const others = shuffle(Array.from({ length: dirs }, (_, i) => i).filter((i) => i !== dir), r).slice(0, nd).map((d) => ({ dir: d, gap: 1 + int(r, 3) }))
+    rounds.push({ sign: r() < 0.5 ? 'plus' : 'cross', dir, others })
   }
   return { dirs, flashMs, rounds }
 }
@@ -138,7 +146,10 @@ export function genCount(date: string, L: number = levelForDate(date), rn: numbe
     let acc = terms[0] as number
     for (let i = 1; i < n; i++) {
       const minus = r() < 0.5 && acc > 2
-      const b = minus ? 2 + int(r, Math.min(max, acc) - 1) : 2 + int(r, max - 1)
+      let b = minus ? 2 + int(r, Math.min(max, acc) - 1) : 2 + int(r, max - 1)
+      // 27 − 27 + 40 считать нечего: сдвигаем число, которое гасит соседнее
+      const wasMinus = i > 1 && ops[i - 2] === '−'
+      if (b === terms[i - 1] && minus !== wasMinus) b += b > 2 ? -1 : minus && acc < 4 ? 0 : 1
       ops.push(minus ? '−' : '+')
       terms.push(b)
       acc = minus ? acc - b : acc + b

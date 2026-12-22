@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Mascot } from '../Mascot'
 import { acceptInvite, chatNow, pendingInvite, skipInvite, type InviteAnswer } from '../social'
 import { getFriends } from '../state'
+import { Head } from '../ui/Head'
 
 const OVER: Partial<Record<InviteAnswer, string>> = {
   gone: 'Приглашение больше не действует. Попроси у друга новую ссылку.',
@@ -27,7 +28,7 @@ export function Invite({ onDone }: { onDone: (to: 'today' | 'friends') => void }
     if (r === 'ok') onDone('friends')
     else setState(r)
   }
-  const head = <header className="bar"><button className="link" onClick={() => onDone('today')}>Назад</button><span className="bar-label">Приглашение</span></header>
+  const head = <Head label="Приглашение" onBack={() => onDone('today')} />
   const over = OVER[state as InviteAnswer]
   if (over) {
     return (

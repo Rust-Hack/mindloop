@@ -20,21 +20,29 @@ test.describe('карточка «Тренировка»', () => {
     await open(page, MON)
     const when = page.getByTestId('train-when')
     await expect(when).toHaveText('Сегодня день тренировки')
-    await page.getByRole('button', { name: 'Дни и подробности' }).click()
+    const details = async () => { await page.getByTestId('train-start').click(); await page.getByRole('button', { name: 'Дни и подробности' }).click() }
+    const back = () => page.getByRole('button', { name: 'Назад' }).click()
+    await details()
     const days = page.getByTestId('days').getByRole('button')
     await expect(days).toHaveCount(7)
     const pressed = await days.evaluateAll((els) => els.map((e) => e.getAttribute('aria-pressed') === 'true' ? e.textContent : null).filter(Boolean))
     expect(pressed).toEqual(['пн', 'ср', 'сб'])
     for (const b of await days.all()) expect((await b.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    await back()
     await page.evaluate(() => window.mindloop!.setDate('2026-12-08'))
     await expect(when).toHaveText('Следующая — в среду')
     await page.evaluate(() => window.mindloop!.setDate('2026-12-10'))
     await expect(when).toHaveText('Следующая — в субботу')
+    await details()
     await page.getByTestId('days').getByRole('button', { name: 'сб' }).click()
+    await back()
     await expect(when).toHaveText('Следующая — в понедельник')
+    await details()
     await page.getByTestId('days').getByRole('button', { name: 'чт' }).click()
+    await back()
     await expect(when).toHaveText('Сегодня день тренировки')
     expect((await page.evaluate(() => window.mindloop!.save())).training.days).toEqual([1, 3, 4])
+    await details()
     await expect(page.getByTestId('honest')).toContainText('Для разминки хватит вызова дня')
     await expect(page.getByTestId('honest')).toContainText('2–3 раза в неделю по 20–30 минут')
     expect(errors).toEqual([])
@@ -47,14 +55,14 @@ test.describe('карточка «Тренировка»', () => {
   expect(await inView('.play-btn')).toBe(true)
   expect(await inView('[data-testid=train-start]')).toBe(true)
   expect(await inView('[data-testid=piggy-open]')).toBe(true) // и вход в Копилку — рядом с тренировкой, тоже без прокрутки
-  await expect(page.getByRole('heading', { name: 'Тренировка' })).toBeInViewport()
-  await expect(page.getByRole('heading', { name: 'Копилка' })).toBeInViewport()
   await page.evaluate(() => window.mindloop!.loadDemo(true))
   await expect(page.getByTestId('summary')).toBeVisible()
   expect(await inView('[data-testid=summary] .btn')).toBe(true)
+  await expect(page.getByTestId('day-total')).toHaveText('16 из 20')
+  // обычный день — три задания, без пар прошлых версий
+  await page.evaluate(() => { const { days } = window.mindloop!.save(); const d = days['2026-12-13']!; window.mindloop!.inject({ days: { ...days, '2026-12-13': { ...d, yesterday: null } } } as never) })
   expect(await inView('[data-testid=train-start]')).toBe(true)
   expect(await inView('[data-testid=piggy-open]')).toBe(true)
-  await expect(page.getByTestId('summary').locator('.sq-row')).toContainText('🟩')
   const sound = page.getByRole('button', { name: /Звук/ })
   const bb = await sound.boundingBox()
   expect(bb!.width).toBeGreaterThanOrEqual(44)
@@ -64,6 +72,7 @@ test.describe('карточка «Тренировка»', () => {
 test('дни тренировки не уже 44 px на 360', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
   await open(page, '2026-12-07')
+  await page.getByTestId('train-start').click()
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   for (const b of await page.getByTestId('days').getByRole('button').all()) {
     const bb = await b.boundingBox()
@@ -82,7 +91,7 @@ test('перезагрузка страницы посреди трениров�
   await startBlock(page)
   await answerSet(page, 'find', 4, [1])
   await page.reload()
-  await expect(page.getByTestId('train-start')).toHaveText('Продолжить тренировку · блок 1 из 4')
+  await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок 1 из 4')
   await page.getByTestId('train-start').click()
   await expect(page.locator('[data-testid=find-grid][data-answer]')).toBeVisible()
   expect(await session(page)).toMatchObject({ block: 0, done: 4, correct: 3 })
@@ -168,7 +177,7 @@ test('выход посреди тренировки: «Продолжить» �
   await answerSet(page, 'find', 3, [1]) // 3 ответа, второй неверный
   expect(await session(page)).toMatchObject({ block: 0, set: 0, done: 3, correct: 2, kind: 'train' })
   await exitFromPlay(page)
-  await expect(page.getByTestId('train-start')).toHaveText('Продолжить тренировку · блок 1 из 4')
+  await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок 1 из 4')
   await page.getByTestId('train-start').click()
   await expect(page.locator('[data-testid=find-grid][data-answer]')).toBeVisible() // сразу задание, без «Как играть» и без паузы
   expect(await session(page)).toMatchObject({ block: 0, done: 3, correct: 2 })
@@ -177,7 +186,7 @@ test('выход посреди тренировки: «Продолжить» �
   expect((await session(page))).toMatchObject({ block: 1, set: 0, done: 0 })
   // выход на паузе между блоками: продолжить — со 2-го блока
   await page.getByRole('button', { name: 'Продолжить позже' }).click()
-  await expect(page.getByTestId('train-start')).toHaveText('Продолжить тренировку · блок 2 из 4')
+  await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок 2 из 4')
   await page.getByTestId('train-start').click()
   await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 4')
   // результат первого блока сохранился: 9 из 10 → уровень на месте
@@ -224,7 +233,7 @@ test('тренировка не ломает вызов дня: он играе�
   await page.getByRole('button', { name: 'Завершить занятие' }).click()
   await expect(page.getByTestId('train-verdict')).toHaveText('Готово 1 из 4')
   await page.getByRole('button', { name: 'Готово' }).click()
-  await expect(page.getByTestId('train-start')).toHaveText('Начать тренировку')
+  await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   expect((await page.evaluate(() => window.mindloop!.save())).training.done).toEqual([]) // часть занятия — не полная тренировка
   // уровень тренировки поднялся, а уровень вызова дня остался по дню недели
   expect((await page.evaluate(() => window.mindloop!.save())).training.levels.find).toBe(5)

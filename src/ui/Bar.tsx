@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useBack } from './back'
+import { Modal } from './Modal'
 import { hold } from './pause'
 
 /** Шапка задания: «Выйти» (с подтверждением), подпись шага и полоска шагов вызова.
  *  Пока окно открыто, задание на паузе. `timed` — задание на время: если игру свернули, ждёт кнопки «Продолжить». */
-export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false, back = false }: { /** Системная кнопка «Назад» в Telegram открывает и закрывает окно выхода. */ back?: boolean; /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
+export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false }: { /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
   const [open, setOpen] = useState<'exit' | 'away' | 'pause' | null>(null)
-  useBack(back ? () => setOpen(open ? null : 'exit') : null)
+  useBack(() => setOpen(open ? null : 'exit')) // системная «Назад» в Telegram открывает и закрывает окно выхода
   useEffect(() => (open ? hold() : undefined), [open])
   useEffect(() => {
     if (!timed) return
@@ -26,8 +27,7 @@ export function Bar({ label, steps, current, onExit, what = 'вызова', note
         {Array.from({ length: steps }, (_, i) => <li key={i} className={i < current ? 'done' : i === current ? 'now' : ''} />)}
       </ol>
       {open && (
-        <div className="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" data-testid={open === 'exit' ? 'exit-dialog' : 'pause-dialog'}>
-          <div className="modal-card">
+        <Modal onClose={() => setOpen(null)} testId={open === 'exit' ? 'exit-dialog' : 'pause-dialog'}>
             <h2 id="exit-title">{open === 'exit' ? (title ?? `Выйти из ${what}?`) : 'Пауза'}</h2>
             <p>{open === 'exit' ? note : open === 'pause' ? 'Время стоит, условие спрятано.' : awayNote}</p>
             {open === 'exit' ? (
@@ -42,8 +42,7 @@ export function Bar({ label, steps, current, onExit, what = 'вызова', note
                 <button className="btn secondary" onClick={onExit}>Выйти</button>
               </>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   )

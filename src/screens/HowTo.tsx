@@ -1,6 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { STOP_PAIRS, genRule, stopPrompt } from '../lib/probe'
+import { useBack } from '../ui/back'
 import { Glyph } from '../ui/Glyph'
+import { Ring, Sign } from './BlinkTask'
+import { BlinkTry } from './BlinkTry'
 import { FindTry } from './FindTry'
 
 export interface HowToInfo { title: string; line: string; example: ReactNode }
@@ -19,13 +22,11 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
   blink: {
     title: 'Где мигнуло',
-    line: 'Смотри на точку в центре. Когда у края мигнёт кружок, нажми на это место.',
+    line: 'Смотри в центр. На миг появятся знак и кольца вокруг. Поймай оба: какой был знак и где стояло кольцо с прорезью сверху.',
     example: (
-      <svg width="140" height="90" viewBox="0 0 140 90" role="img" aria-label="Пример: точка в центре и кружок у края">
-        <circle cx="70" cy="45" r="4" fill="var(--text)" />
-        <circle cx="16" cy="45" r="11" fill="var(--accent)" />
-        <circle cx="124" cy="45" r="11" fill="none" stroke="var(--hint)" strokeWidth="2.5" />
-      </svg>
+      <div className="ex-blink" role="img" aria-label="Пример: в центре плюс, слева кольцо с прорезью сверху — его и ищем, справа прорезь сбоку">
+        <span className="hit"><Ring gap={0} size={44} /></span><Sign id="plus" size={44} /><Ring gap={1} size={44} />
+      </div>
     ),
   },
   count: {
@@ -102,11 +103,12 @@ function probeInfo(keyName: string, index: number): HowToInfo | undefined {
   return undefined
 }
 
-export function HowTo({ keyName, onOk, probe = 0 }: { keyName: string; onOk: () => void; probe?: number }) {
+export function HowTo({ keyName, onOk, onBack, probe = 0 }: { /** Системная «Назад» в Telegram. */ onBack: () => void; keyName: string; onOk: () => void; probe?: number }) {
   const [trying, setTrying] = useState(false)
+  useBack(trying ? () => setTrying(false) : onBack)
   const h = probeInfo(keyName, probe) ?? HOWTO[keyName]
   if (!h) return null
-  if (trying) return <FindTry onOk={onOk} />
+  if (trying) return keyName === 'blink' ? <BlinkTry onOk={onOk} /> : <FindTry onOk={onOk} />
   return (
     <main className="screen howto" data-testid="howto">
       <p className="eyebrow">Как играть</p>
@@ -114,7 +116,7 @@ export function HowTo({ keyName, onOk, probe = 0 }: { keyName: string; onOk: () 
       <div className="example">{h.example}</div>
       <p className="lead small">{h.line}</p>
       <button className="btn" onClick={onOk}>Понятно</button>
-      {keyName === 'find' && <button className="btn secondary" onClick={() => setTrying(true)}>Сначала попробовать</button>}
+      {(keyName === 'find' || keyName === 'blink') && <button className="btn secondary" onClick={() => setTrying(true)}>Сначала попробовать</button>}
     </main>
   )
 }

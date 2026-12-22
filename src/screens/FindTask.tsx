@@ -5,6 +5,7 @@ import { speed, TEST } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph } from '../ui/Glyph'
 import { useCountdown } from '../ui/pause'
+import { TaskTop } from '../ui/TaskTop'
 
 type Phase = 'show' | 'ask' | 'result'
 
@@ -33,6 +34,7 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone }: { d
 
   return (
     <div className="task">
+      <TaskTop n={round + 1} of={set.rounds.length} timer={{ on: phase === 'show', ms: set.showMs * speed, key: `${round}-${phase === 'show'}` }} />
       <p className="prompt" aria-live="polite">
         {phase === 'show' ? 'Запоминай, где что стоит' : <><span>Где был <b>{glyphName(r.ask)}</b>?</span><Glyph id={r.ask} size={32} /></>}
       </p>
@@ -52,7 +54,6 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone }: { d
           )
         })}
       </div>
-      <div className={`timer ${phase === 'show' ? 'run' : ''}`} style={{ animationDuration: `${set.showMs * speed}ms` }} key={`${round}-${phase === 'show'}`} />
     </div>
   )
 }

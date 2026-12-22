@@ -17,6 +17,7 @@ export function RuleFindTask({ index, boards, onDone }: { index: number; boards?
   if (!board) return null
   const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i]))
   const ready = () => {
+    if (picked.length === 0) return // нужные значки есть на каждой доске; второе нажатие не сдаёт новую доску пустой
     outs.current.push(scoreBoard(board, picked, performance.now() - t0.current))
     if (b + 1 >= set.boards.length) onDone(scoreRule(outs.current))
     else { setB(b + 1); setPicked([]); t0.current = performance.now() }
@@ -32,7 +33,7 @@ export function RuleFindTask({ index, boards, onDone }: { index: number; boards?
           </button>
         ))}
       </div>
-      <button className="btn" onClick={ready}>Готово</button>
+      <button className="btn" disabled={picked.length === 0} onClick={ready}>Готово</button>
     </div>
   )
 }

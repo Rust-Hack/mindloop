@@ -9,6 +9,7 @@ import { act } from '../lib/pilot'
 import { reviewed, reviewOpened, TEST, track } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph } from '../ui/Glyph'
+import { Head } from '../ui/Head'
 
 /** Одинаковый вид для примера на счёт и для ряда. */
 interface Task { expr: string | null; row: NextItem | null; options: string[]; answer: string; title: string; lines: string[] }
@@ -72,7 +73,7 @@ export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вер
 
   return (
     <main className="screen play review" data-testid="review">
-      <header className="bar"><button className="link" onClick={onExit}>Выйти</button><span className="bar-label">Разобрать ошибку</span></header>
+      <Head label="Разобрать ошибку" onBack={onExit} text="Выйти" />
       <div className="task center" data-testid="review-q" data-answer={TEST && i >= 0 && picked === null ? t.answer : undefined}>
         <p className="prompt">{i < 0 ? (miss.late ? 'Здесь не хватило времени' : 'Здесь ты ошибся') : `Похожий пример ${i + 1} из ${list.length}. Не спеши`}</p>
         <Question t={t} solved={i < 0 || picked !== null} />

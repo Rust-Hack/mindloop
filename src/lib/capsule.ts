@@ -75,9 +75,12 @@ export const minskDay = (at: number): string => minskDateKey(new Date(at))
 /** С какого момента можно открыть: новая дата по Минску и минимум 6 часов после показа. */
 export const opensAt = (c: Capsule): number => Math.max(minskMidnight(addDays(c.madeOn, 1)), c.madeAt + CAPSULE.minHours * HOUR)
 
+/** Капсулу уже открыли: слово показано, даже если ответа ещё нет. Срок хранения её больше не касается. */
+export const isOpened = (c: Capsule): boolean => !!c.openedAt || c.answers.length > 0 || c.hintNow
+
 export function statusOf(c: Capsule, now: number): CapsuleStatus {
   if (isDone(c)) return { kind: 'done' }
-  if (c.answers.length > 0 || c.hintNow) return { kind: 'ready' } // уже открыта: доигрываем в любое время
+  if (isOpened(c)) return { kind: 'ready' } // уже открыта: доигрываем в любое время
   if (now < opensAt(c)) return { kind: 'early', from: opensAt(c) }
   return now - c.madeAt > CAPSULE.keepDays * DAY ? { kind: 'old' } : { kind: 'ready' }
 }

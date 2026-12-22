@@ -23,6 +23,8 @@ import { NextTask } from './train/NextTask'
 import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
+import { TrainDetails } from './TrainCard'
+import { Head } from '../ui/Head'
 
 const pct = (c: number, t: number) => (t > 0 ? `${Math.round((c / t) * 100)}%` : '—')
 /** Продолжаем начатое; нет начатого — сначала выбор, какое занятие. */
@@ -233,7 +235,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     const trials = POOL.filter((id) => t.trials[id])
     return (
       <main className="screen block-intro" data-testid="train-choose">
-        <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Тренировка</span></header>
+        <Head label="Тренировка" onBack={onExit} />
         <h2>Сколько есть времени?</h2>
         <ul className="sets">
           <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
@@ -260,6 +262,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
             </ul>
           </section>
         )}
+        <TrainDetails rerender={() => { ref.current = { ...ref.current, days: getTraining().days }; setT(ref.current) }} />
       </main>
     )
   }
@@ -274,7 +277,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     const asks = !!trial?.on && trialChanged(t, task)
     return (
       <main className="screen block-intro" data-testid="block-intro">
-        <header className="bar"><button className="link" onClick={leave}>Выйти</button><span className="bar-label">Тренировка</span></header>
+        <Head label="Тренировка" onBack={leave} text="Выйти" />
         <ol className="steps" aria-label={`Блок ${s.block + 1} из ${s.plan.length}`}>
           {s.plan.map((_, i) => <li key={i} className={i < s.block ? 'done' : i === s.block ? 'now' : ''} />)}
         </ol>
@@ -318,7 +321,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
       </main>
     )
   }
-  if (phase === 'howto') return <HowTo keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
+  if (phase === 'howto') return <HowTo onBack={leave} keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
 
   const k = `${s.block}-${s.set}`
   const p = { startAt: s.done, onAnswer, onDone: onSetDone }

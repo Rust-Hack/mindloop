@@ -3,6 +3,7 @@ import { explainNext, genNext, type NextItem } from '../../lib/next'
 import { glyphName } from '../../lib/glyphs'
 import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
+import { TaskTop } from '../../ui/TaskTop'
 import { Glyph } from '../../ui/Glyph'
 import { useCountdown } from '../../ui/pause'
 import type { TaskProps } from './props'
@@ -33,7 +34,8 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone, onMis
   const show = (v: string, size: number) => (it.kind === 'num' ? v : <Glyph id={v} size={size} />)
   return (
     <div className="task center" data-testid="next" data-answer={TEST && picked === null ? it.answer : undefined}>
-      <p className="prompt">{i + 1} из {set.items.length}. Что дальше?</p>
+      <TaskTop n={i + 1} of={set.items.length} />
+      <p className="prompt">Что дальше?</p>
       <ol className="seq" aria-label="Ряд">
         {it.shown.map((v, k) => <li key={k} className={it.kind === 'num' ? 'seq-num' : 'seq-glyph'} aria-label={it.kind === 'glyph' ? glyphName(v) : undefined}>{show(v, 36)}</li>)}
         <li className="seq-gap" aria-label="Пропуск">?</li>

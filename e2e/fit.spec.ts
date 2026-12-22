@@ -1,6 +1,6 @@
 // «Подобрать уровень»: путь 40 из 40 → рекомендации → обычное занятие. Пробные ответы никуда не попадают.
 import { expect, test, type Page } from '@playwright/test'
-import { checkScreen, open, watchErrors } from './helpers.ts'
+import { answerBlink, checkScreen, open, watchErrors } from './helpers.ts'
 import { ROUNDS, answerSet, startBlock, withProbe } from './trainhelpers.ts'
 
 const D = '2026-12-21'
@@ -17,16 +17,8 @@ async function toPick(page: Page) {
   await page.getByTestId('fit-open').click()
   await expect(page.getByTestId('fit-pick')).toBeVisible()
 }
-/** Ошибиться во вспышке в режиме подбора: нажать на соседний кружок (мимо кружков касание не считается). */
-async function wrongBlink(page: Page) {
-  await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 15_000 })
-  const t = await page.evaluate(() => window.mindloop!.blinkTarget!)
-  const b = (await page.locator('[data-testid=stage] canvas').boundingBox())!
-  const [cx, cy, rx, ry] = [b.x + b.width / 2, b.y + b.height / 2, b.width / 2 - 34, b.height / 2 - 44]
-  const a = Math.atan2((t.y - cy) / ry, (t.x - cx) / rx) + (2 * Math.PI) / 7 // на уровне 8 семь направлений
-  await page.mouse.click(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry)
-  await page.waitForFunction(() => !window.mindloop?.blinkTarget)
-}
+/** Ошибиться во вспышке: место верное, знак — нет. */
+const wrongBlink = (page: Page) => answerBlink(page, 'sign')
 
 test('40 из 40: «Подобрать уровни» → счёт 15 и вспышки 8, взял одно — играем на 15 и на 6; 10 из 10 оставляет новый уровень', async ({ page }) => {
   test.setTimeout(90_000)
@@ -257,37 +249,21 @@ test('накопленные ответы: сначала доигрываем �
   expect((await saved(page)).training).toMatchObject({ trials: {}, levels: { order: 6 } })
 })
 
-test('«Где мигнуло» в подборе: нажал мимо кружков — не ошибка, подсказка и ответ ещё ждём', async ({ page }) => {
+test('«Где мигнуло» в подборе: нажал мимо кнопок — не ошибка, ответ ещё ждём', async ({ page }) => {
   await open(page, D)
   await withProbe(page)
   await inject(page, { training: training({ levels: { blink: 6 } }), seenHowTo })
   await toPick(page)
   await row(page, 'blink').click()
   await page.getByRole('button', { name: 'Начать подбор' }).click()
-  await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 15_000 })
-  const b = (await page.locator('[data-testid=stage] canvas').boundingBox())!
+  const el = page.locator('[data-testid=blink][data-answer]')
+  await el.waitFor({ timeout: 15_000 })
+  const b = (await page.locator('.blink-field').boundingBox())!
   await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) // центр экрана
   await page.waitForTimeout(300)
-  expect(await page.evaluate(() => !!window.mindloop!.blinkTarget)).toBe(true) // вопрос всё ещё открыт
+  await expect(el).toHaveAttribute('data-phase', 'sign') // вопрос всё ещё открыт
   await answerSet(page, 'blink', 4)
   await expect(chip(page)).toHaveText('Серия 2 из 2 · пробуем уровень 15')
-})
-
-test('сцена вспышек не загрузилась: время не идёт, можно повторить или пропустить, ошибок игроку не пишем', async ({ page }) => {
-  await page.route(/\/blink-[^/]*\.js/, (r) => r.abort())
-  await open(page, D, '&fit=2')
-  await withProbe(page)
-  await inject(page, { training: training({ levels: { blink: 6 } }), seenHowTo })
-  const before = await saved(page)
-  await toPick(page)
-  await row(page, 'blink').click()
-  await page.getByRole('button', { name: 'Начать подбор' }).click()
-  await expect(page.getByRole('button', { name: 'Повторить' })).toBeVisible()
-  await page.waitForTimeout(2500) // дольше лимита
-  await expect(page.getByTestId('fit-play')).toBeVisible()
-  await page.getByRole('button', { name: 'Пропустить задание' }).click()
-  await expect(page.getByTestId('train-choose')).toBeVisible()
-  expect(await saved(page)).toEqual(before)
 })
 
 test('«Дворец»: одна серия, семь мест, минута примеров; уровень счёта не меняется', async ({ page }) => {

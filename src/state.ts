@@ -192,9 +192,13 @@ export function getOld(date = today()): Progress | null {
   if (p && p.date !== date && isStarted(p)) return p
   return save.old
 }
-/** Убрать старую попытку из места сегодняшнего вызова (она остаётся в `old`) или записать её ход. */
-export function setOld(old: Progress | null, date = today()): void {
-  commit({ ...save, old, progress: save.progress && save.progress.date === date ? save.progress : null })
+/** Записать ход старой попытки: из места сегодняшнего вызова она переезжает в `old`. Начатый вызов другого дня не трогаем. */
+export function setOld(old: Progress): void {
+  commit({ ...save, old, progress: save.progress?.date === old.date ? null : save.progress })
+}
+/** Убрать старую попытку этого дня, где бы она ни лежала. Остальные остаются. */
+export function dropOld(date: string): void {
+  commit({ ...save, old: save.old?.date === date ? null : save.old, progress: save.progress?.date === date ? null : save.progress })
 }
 
 /** Запомнить ошибку, которую можно разобрать. Экран не перерисовываем: ответ ещё показывается. */
@@ -380,7 +384,7 @@ export function demoDays(end: string, n: number): Record<string, DayRecord> {
   for (let i = n; i >= 1; i--) {
     const date = addDays(end, -i)
     const g = (base: number, tot: number): TaskResult => ({ total: tot, correct: Math.min(tot, Math.max(0, Math.round(tot * (base + (n - i) * 0.02 + ((i * 7) % 5) * 0.03)))) })
-    days[date] = { date, memorized: true, yesterday: g(0.5, 5), tasks: { find: g(0.55, 6), blink: g(0.45, 8), count: g(0.6, 6) } }
+    days[date] = { date, memorized: true, yesterday: g(0.5, 5), tasks: { find: g(0.55, 6), blink: g(0.45, 8), count: g(0.6, 6) }, blinkGen: 2 }
   }
   return days
 }
@@ -398,7 +402,6 @@ declare global {
       inject(p: Partial<SaveData>): void
       share: { last: string | null }
       net?: { offline(on: boolean): void; delay(ms: number): void; reset(): void; log: string[] }
-      blinkTarget: { x: number; y: number } | null
       dayShare(d: DayRecord): number | null
       pairQuestion(date: string, i: number): { word: string; options: string[]; answer: string }
     }
@@ -419,13 +422,12 @@ if (TEST) {
     reset() { save = emptySave(); emit() },
     loadDemo(includeToday = false) {
       const days = demoDays(today(), 12)
-      if (includeToday) days[today()] = { date: today(), memorized: true, yesterday: { correct: 4, total: 5 }, tasks: { find: { correct: 5, total: 6 }, blink: { correct: 8, total: 8 }, count: { correct: 3, total: 6 } } }
+      if (includeToday) days[today()] = { date: today(), memorized: true, yesterday: { correct: 4, total: 5 }, tasks: { find: { correct: 5, total: 6 }, blink: { correct: 8, total: 8 }, count: { correct: 3, total: 6 } }, blinkGen: 2 }
       save = { ...save, days }
       emit()
     },
     inject(p) { save = settled({ ...save, ...p }); emit() },
     share: { last: null },
-    blinkTarget: null,
     dayShare,
     pairQuestion,
   }

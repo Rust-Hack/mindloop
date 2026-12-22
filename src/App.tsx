@@ -21,6 +21,7 @@ import { takeLearn } from './telegram'
 import { useBack } from './ui/back'
 import { GlyphDefs } from './ui/Glyph'
 import { LoadFailed } from './ui/LoadFailed'
+import { Head } from './ui/Head'
 
 /** «Копилка» — отдельным куском сборки: главный экран и вызов дня её не тянут. Нет связи — «Повторить», а не пустой экран. */
 function PiggyLoader({ onExit }: { onExit: () => void }) {
@@ -36,7 +37,7 @@ function PiggyLoader({ onExit }: { onExit: () => void }) {
   if (Piggy) return <Piggy onExit={onExit} />
   return (
     <main className="screen">
-      <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Копилка</span></header>
+      <Head label="Копилка" onBack={onExit} />
       {failed ? <LoadFailed tries={tries} onRetry={() => { setFailed(false); setTries(tries + 1) }} /> : <p className="hint">Загружаю…</p>}
     </main>
   )

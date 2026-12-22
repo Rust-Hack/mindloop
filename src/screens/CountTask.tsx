@@ -3,6 +3,7 @@ import { genCount, type CountGen, type CountProblem } from '../lib/daily'
 import { speed } from '../state'
 import { feedback } from '../ui/feedback'
 import { useCountdown } from '../ui/pause'
+import { TaskTop } from '../ui/TaskTop'
 
 export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMiss, quiet, gen }: { quiet?: boolean; /** Вид вариантов; без него — как в вызове дня. */ gen?: CountGen; /** Неверный ответ или время вышло (picked = null): пример можно разобрать. */ onMiss?: (p: CountProblem, picked: number | null) => void; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
   const set = useMemo(() => genCount(date, level, rounds, gen), [date, level, rounds, gen])
@@ -27,17 +28,17 @@ export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMi
   }
 
   return (
-    <div className="task">
-      {!quiet && <p className="prompt">{round + 1} из {set.problems.length}</p>}
+    <div className="task count">
+      {quiet ? <div key={`${round}-${picked === undefined}`} className={`timer ${picked === undefined ? 'run' : ''}`} style={{ animationDuration: `${set.seconds}s` }} />
+        : <TaskTop n={round + 1} of={set.problems.length} timer={{ on: picked === undefined, ms: set.seconds * 1000, key: `${round}-${picked === undefined}` }} />}
       <p className="expr" data-testid="expr">{p.terms.map((t, i) => (i ? `${p.ops[i - 1]} ${t}` : `${t}`)).join(' ')} = ?</p>
+      <p className="hint late" role="status">{picked === null ? 'Время вышло' : ''}</p>
       <div className="opts2">
         {p.options.map((o) => {
           const cls = picked === undefined ? '' : o === p.answer ? 'good' : o === picked ? 'bad' : ''
           return <button key={o} className={`opt ${cls}`} disabled={picked !== undefined} onClick={() => choose(o)}>{o}</button>
         })}
       </div>
-      {picked === null && <p className="hint">Время вышло</p>}
-      <div className={`timer ${picked === undefined ? 'run' : ''}`} style={{ animationDuration: `${set.seconds}s` }} key={`${round}-${picked === undefined}`} />
     </div>
   )
 }

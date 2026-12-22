@@ -30,7 +30,7 @@ export function Practice({ day, list, items, onExit }: { day: string; list: { it
   const { item, dir } = list[i] as { item: Item; dir: Dir }
   return (
     <main className="screen piggy-play" data-testid="piggy-practice">
-      <Bar back label="Без зачёта" steps={list.length} current={i} onExit={onExit} what="повтора" note="Это повтор для себя: сроки карточек он не меняет." />
+      <Bar label="Без зачёта" steps={list.length} current={i} onExit={onExit} what="повтора" note="Это повтор для себя: сроки карточек он не меняет." />
       <Ask
         key={i} item={item} dir={dir} items={items[item.set]} label={`Вопрос ${i + 1} из ${list.length}`} choice={null}
         onDone={(x) => {

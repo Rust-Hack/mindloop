@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Mascot } from '../Mascot'
 import { chatNow, declineFriends, enableFriends } from '../social'
 
@@ -8,7 +8,10 @@ export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
   const [busy, setBusy] = useState(false)
   const [inChat, setInChat] = useState(false)
   const chat = chatNow()
-  const yes = async () => { setBusy(true); await enableFriends(inChat); onDone(true) }
+  // Ушли с экрана, пока сеть думала: включение доходит само, но никуда не переводим.
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  const yes = async () => { setBusy(true); await enableFriends(inChat); if (here.current) onDone(true) }
   const no = () => { declineFriends(); onDone(false) }
   return (
     <main className="screen consent" data-testid="consent">

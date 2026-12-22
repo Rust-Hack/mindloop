@@ -15,14 +15,21 @@ export function seriesPoints(days: DayRecord[], pick: Pick): { points: Point[]; 
   return { points: [...by].map(([w, v]) => ({ label: `неделя с ${shortDate(w)}`, value: v.reduce((a, b) => a + b, 0) / v.length })), weekly: true }
 }
 
+/** Дни с теми же правилами «Где мигнуло», что у последнего: рекорды и графики разных правил не смешиваем. */
+export function sameRulesDays(days: DayRecord[]): DayRecord[] {
+  const last = days.reduce<DayRecord | null>((m, d) => (!m || d.date > m.date ? d : m), null)
+  return days.filter((d) => d.blinkGen === last?.blinkGen)
+}
+
 export interface SameLevel { from: { date: string; correct: number }; to: { date: string; correct: number }; total: number }
-/** Последний сыгранный день против прошлого дня с такой же сложностью и тем же числом ответов. Разные уровни не сравниваем: воскресенье труднее понедельника. */
-export function sameLevel(days: DayRecord[], pick: Pick, last?: string): SameLevel | null {
+/** Последний сыгранный день против прошлого дня с такой же сложностью и тем же числом ответов. Разные уровни не сравниваем: воскресенье труднее понедельника.
+ *  `blink` — в результат входит «Где мигнуло»: дни с прежними и новыми правилами тоже не сравниваем. */
+export function sameLevel(days: DayRecord[], pick: Pick, last?: string, blink = false): SameLevel | null {
   const rows = days.filter((d) => (pick(d)?.total ?? 0) > 0).sort((a, b) => (a.date < b.date ? 1 : -1))
   const to = last ? rows.find((d) => d.date === last) : rows[0]
   if (!to) return null
   const total = pick(to)?.total ?? 0
-  const from = rows.find((d) => d.date < to.date && levelForDate(d.date) === levelForDate(to.date) && pick(d)?.total === total)
+  const from = rows.find((d) => d.date < to.date && levelForDate(d.date) === levelForDate(to.date) && pick(d)?.total === total && (!blink || d.blinkGen === to.blinkGen))
   const val = (d: DayRecord) => pick(d)?.correct ?? 0
   return from ? { from: { date: from.date, correct: val(from) }, to: { date: to.date, correct: val(to) }, total } : null
 }

@@ -23,6 +23,11 @@ describe('сравнение подходов', () => {
     expect(fact(set(9, undefined, 6), set(8, 2, 6))).toBe('')
     expect(fact(set(9, undefined, 8, { task: 'find' }), set(8, undefined, 8, { task: 'find' }))).toContain('Найди на месте · последний подход')
   })
+  it('«Где мигнуло»: подходы до и после смены правил не сравниваем и на низких уровнях', () => {
+    const b = (c: number, gen?: 2) => set(c, gen, 4, { task: 'blink' })
+    expect(fact(b(9), b(5, 2))).toBe('')
+    expect(fact(b(9, 2), b(5, 2))).toContain('в прошлый раз 9 из 10')
+  })
   it('«стало труднее» тоже не говорим про разные правила', () => {
     expect(fact(set(10, 2, 6), set(9, 2, 15))).toContain('Верно 9 из 10.')
     expect(fact(set(10, 1, 6), set(9, 2, 15))).toBe('')
@@ -78,7 +83,7 @@ describe('чтение старых сохранений', () => {
     const tr = { levels: { count: 5 }, blocks: [set(9), set(8, undefined, 5)], trials: { count: { q: 15, s: 5 }, blink: { q: 8, s: 4 } } }
     mem.set(STORAGE_KEY, raw(6, tr))
     let s = loadSave()
-    expect(s.training.trials).toEqual({ count: { q: 15, s: 5, gen: 1 }, blink: { q: 8, s: 4 } })
+    expect(s.training.trials).toEqual({ count: { q: 15, s: 5, gen: 1 } })
     writeSave(s)
     s = loadSave()
     expect(s.training).toMatchObject({ levels: tr.levels, trials: { count: { gen: 1 } } })

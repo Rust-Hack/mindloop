@@ -40,10 +40,7 @@ for (const [w, h, dark] of [[360, 640, false], [390, 844, true]] as const) {
     await expect(page.getByTestId('fit-ready')).toBeVisible()
     await shot('fit-ready')
     await page.getByRole('button', { name: 'Начать', exact: true }).click()
-    await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 15_000 })
-    const b = (await page.locator('[data-testid=stage] canvas').boundingBox())!
-    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
-    await page.waitForTimeout(150)
+    await page.locator('[data-testid=blink][data-answer]').waitFor({ timeout: 15_000 })
     await shot('fit-blink')
     await answerSet(page, 'blink', 8)
     await expect(page.getByTestId('fit-result')).toBeVisible()

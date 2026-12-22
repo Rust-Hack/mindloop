@@ -40,7 +40,7 @@ function mode(limit: ((due: number) => number) | null, guess = 0) {
   return { opened: median(runs.map((r) => r.opened)), maxRest: median(runs.map((r) => r.maxRest)), lastRest: median(runs.map((r) => r.lastRest)), worst: Math.max(...runs.map((r) => r.maxRest)) }
 }
 
-describe('Копилка: нагрузка на 90 дней', () => {
+describe('Копилка: нагрузка на 90 дней', { timeout: 30_000 }, () => { // тяжёлый расчёт: на занятом маке 5 секунд не хватает
   it('почему не 10 новых: даже без ошибок на 26-й день приходит срок сразу 40 карточек при лимите 30', () => {
     const { dues } = run(() => 0, 0.85, 26, () => 10)
     expect(dues[25]).toBe(40)

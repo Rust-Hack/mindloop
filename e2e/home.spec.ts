@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { exitAndResume, open, playDay, watchErrors } from './helpers.ts'
 
-test('«Сегодня» открывается без ошибок, без Phaser и без Telegram; видно сложность дня', async ({ page }) => {
+test('«Сегодня» открывается без ошибок, без Telegram; видно сложность дня', async ({ page }) => {
   const errors = watchErrors(page)
   const scripts: string[] = []
   page.on('request', (r) => scripts.push(r.url()))
@@ -18,11 +18,11 @@ test('«Сегодня» открывается без ошибок, без Phas
   expect((await play.boundingBox())?.height).toBeGreaterThanOrEqual(44)
   await expect(page.getByRole('button', { name: 'Мой путь' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Как это работает' })).toBeVisible()
-  expect(scripts.some((u) => /phaser|blink|telegram/i.test(u))).toBe(false)
+  expect(scripts.some((u) => /telegram/i.test(u))).toBe(false)
   expect(errors).toEqual([])
 })
 
-test('полный вызов дня без ошибок; Phaser грузится только на «Где мигнуло»; в чате первого дня нет «вчерашнее»', async ({ page }) => {
+test('полный вызов дня без ошибок и без догрузки кода; в чате первого дня нет «вчерашнее»', async ({ page }) => {
   test.setTimeout(90_000)
   const errors = watchErrors(page)
   const scripts: string[] = []
@@ -30,17 +30,16 @@ test('полный вызов дня без ошибок; Phaser грузитс�
   await open(page, '2026-12-01')
   await page.getByRole('button', { name: 'Играть' }).click()
   await expect(page.getByTestId('howto')).toBeVisible() // «Как играть» перед первым разом
-  expect(scripts.some((u) => /blink/i.test(u))).toBe(false)
   await page.goto('./?test=1&date=2026-12-01')
   await playDay(page, '2026-12-01')
-  expect(scripts.some((u) => /blink/i.test(u))).toBe(true)
+  expect(scripts.filter((u) => u.includes('/assets/')).every((u) => /index-/.test(u))).toBe(true)
   expect(errors).toEqual([])
   const saved = await page.evaluate(() => window.mindloop!.save())
   expect(Object.keys(saved.days)).toEqual(['2026-12-01'])
   expect(saved.progress).toBeNull()
   expect(saved.days['2026-12-01']?.tasks.find?.correct).toBe(6)
   await expect(page.getByTestId('day-total')).toHaveText('20 из 20')
-  await expect(page.getByTestId('day-parts')).toHaveText('Места 6/6 · внимание 8/8 · счёт 6/6')
+  await expect(page.getByTestId('day-parts')).toHaveAttribute('aria-label', 'Места 6/6 · внимание 8/8 · счёт 6/6')
   // итог: ни «Играть», ни «Продолжить» — переиграть нельзя
   await expect(page.getByRole('button', { name: 'Играть' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Продолжить' })).toHaveCount(0)
@@ -101,12 +100,12 @@ test('«Мой путь» и «Как это работает» открываю
   await open(page, '2026-12-13')
   await page.evaluate(() => window.mindloop!.loadDemo())
   await page.getByRole('button', { name: 'Мой путь' }).click()
-  // сразу — неделя, одно действие и «Итоги теста»; графики — по просьбе, на том же экране
+  // сразу — неделя, один график и «Итоги теста»; остальные графики — по просьбе, на том же экране
   await expect(page.getByTestId('pilot-open')).toBeInViewport()
-  await expect(page.locator('svg.chart')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Показать графики' }).click()
+  await expect(page.locator('svg.chart')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Показать все графики' }).click()
   await expect(page.getByRole('heading', { name: 'Мои результаты' })).toBeVisible()
-  await expect(page.locator('svg.chart')).toHaveCount(4)
+  await expect(page.locator('svg.chart')).toHaveCount(5)
   await expect(page.getByRole('button', { name: 'Скрыть графики' })).toBeVisible()
   // подписей меньше 16 px на экране нет
   const small = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) && parseFloat(getComputedStyle(e).fontSize) < 16).length)
@@ -123,11 +122,10 @@ for (const [w, h] of [[375, 620], [360, 640]] as const) {
     await open(page, '2026-12-13')
     await page.evaluate(() => window.mindloop!.loadDemo(true))
     await expect(page.getByTestId('summary')).toBeVisible()
-    // с 0.3 под ссылками на низком экране лежит карточка «Тренировка»: итог и кнопки видны без прокрутки, карточка — ниже
-    const bottom = await page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-testid=summary] button, .links button')].map((b) => b.getBoundingClientRect().bottom)))
+    // итог и его кнопки видны без прокрутки, остальные разделы — строками ниже
+    const bottom = await page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-testid=summary] button')].map((b) => b.getBoundingClientRect().bottom)))
     expect(bottom).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight))
     await expect(page.getByTestId('train-card')).toBeAttached()
-    await expect(page.getByRole('button', { name: 'Как это работает' })).toBeInViewport()
   })
 }
 

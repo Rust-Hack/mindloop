@@ -4,28 +4,32 @@ import { shortDate, plural } from '../lib/dates'
 import { gapText } from '../lib/capsule'
 import { probePoints, trainStats } from '../lib/pathStats'
 import { PROBE_NOTE, PROBE_PLAN, headline, lines } from '../lib/probe'
-import { TASKS, dayShare, streakInfo } from '../lib/score'
-import { sameLevel, sameLevelText, seriesPoints, type Pick } from '../lib/series'
+import { TASKS, dayShare, dayTotal, streakInfo } from '../lib/score'
+import { sameLevel, sameRulesDays, sameLevelText, seriesPoints, type Pick } from '../lib/series'
 import { POOL, TITLE } from '../lib/tasks'
 import type { Miss } from '../lib/misses'
 import { SET_SIZE, boxCounts, learnedCount, recalledCount, stageCounts } from '../lib/piggy'
 import { weekSummary } from '../lib/week'
 import { getSave, today } from '../state'
 import { Chart } from '../ui/Chart'
+import { WeekDots } from '../ui/WeekDots'
 import { cardsPhrase, recalledLine } from './cards-text'
+import { Head } from '../ui/Head'
 
-const SERIES: { title: string; pick: Pick }[] = [
-  ...TASKS.map((t) => ({ title: t.title, pick: ((d) => d.tasks[t.id]) as Pick })),
+const SERIES: { title: string; pick: Pick; blink?: boolean }[] = [
+  ...TASKS.map((t) => ({ title: t.title, blink: t.id === 'blink', pick: ((d) => d.tasks[t.id]) as Pick })),
 ]
 /** Пары прошлой версии (пять, выбор из вариантов): с капсулой не складываем. */
-const OLD_PAIRS: { title: string; pick: Pick } = { title: 'Вчерашнее (прошлая версия)', pick: (d) => d.yesterday }
+const OLD_PAIRS: { title: string; pick: Pick; blink?: boolean } = { title: 'Вчерашнее (прошлая версия)', pick: (d) => d.yesterday }
 
 export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onReview: (m: Miss) => void; onPilot: () => void }) {
   const save = getSave()
   const [open, setOpen] = useState(false)
   const days = useMemo(() => Object.values(save.days), [save.days])
   const info = streakInfo(Object.keys(save.days), today())
-  const best = days.map((d) => ({ d, s: dayShare(d) })).filter((x) => x.s !== null).sort((a, b) => (b.s as number) - (a.s as number) || (a.d.date < b.d.date ? 1 : -1))[0]
+  const mine = sameRulesDays(days)
+  const total = seriesPoints(mine, dayTotal)
+  const best = mine.map((d) => ({ d, s: dayShare(d) })).filter((x) => x.s !== null).sort((a, b) => (b.s as number) - (a.s as number) || (a.d.date < b.d.date ? 1 : -1))[0]
   const stats = trainStats(save.training.blocks, save.training.levels, POOL)
   const week = weekSummary(save.days, save.capsules, save.misses, today())
   const probes = save.probes
@@ -35,16 +39,24 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
 
   return (
     <main className="screen path">
-      <header className="bar"><button className="link" onClick={onBack}>Назад</button><span className="bar-label">Мой путь</span></header>
+      <Head label="Мой путь" onBack={onBack} />
 
       <section className="path-block" data-testid="path-week" aria-labelledby="week-title">
         <h2 id="week-title">За семь дней</h2>
+        <WeekDots today={today()} played={new Set(Object.keys(save.days))} />
         <p className="lead small">{week.lines.join(' ')}</p>
+        {total.points.length >= 4 && (
+          <div className="chart-card" data-testid="path-total">
+            <h3>Верных ответов в вызове <span className="hint">{total.weekly ? 'по неделям' : 'по дням'}</span></h3>
+            <Chart points={total.points} title="Верных ответов в вызове" />
+          </div>
+        )}
+        {mine.length < days.length && total.points.length >= 4 && <p className="hint" data-testid="path-rules">«Где мигнуло» стало труднее, поэтому прежние дни в этот график не входят.</p>}
         {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Потренировать счёт без таймера</button>}
         <button className="btn secondary" data-testid="pilot-open" onClick={onPilot}>Итоги теста</button>
       </section>
 
-      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Скрыть графики' : 'Показать графики'}</button>
+      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Скрыть графики' : 'Показать все графики'}</button>
       {open && <>
 
       <section className="path-block" data-testid="path-better" aria-labelledby="better-title">
@@ -73,8 +85,8 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
               <div><span className="hint">Лучшая серия</span><b>{info.best} {plural(info.best, 'день', 'дня', 'дней')}</b></div>
             </div>
             {(days.some((d) => d.yesterday) ? [...SERIES, OLD_PAIRS] : SERIES).map((s) => {
-              const { points, weekly } = seriesPoints(days, s.pick)
-              const same = sameLevel(days, s.pick)
+              const { points, weekly } = seriesPoints(s.blink ? mine : days, s.pick)
+              const same = sameLevel(days, s.pick, undefined, s.blink)
               return (
                 <section key={s.title} className="chart-card">
                   <h3>{s.title} <span className="hint">{weekly ? 'по неделям' : 'по дням'}</span></h3>
@@ -141,7 +153,7 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
         <h2 id="probe-title">Контрольный замер</h2>
         <p className="lead small">{PROBE_NOTE} Раз в 4 недели, ты против себя: без норм и без сравнения с возрастом.</p>
         {probes.length === 0 ? (
-          <p className="hint">Замеров ещё не было. Первый станет нулевой точкой: он предлагается в карточке «Тренировка».</p>
+          <p className="hint">Замеров ещё не было. Первый станет нулевой точкой: он предлагается на главном экране.</p>
         ) : (
           <>
             <p className="verdict" data-testid="path-verdict">{headline(ls)}</p>

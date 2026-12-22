@@ -110,7 +110,7 @@ test('«Дворец»: вышел на втором месте маршрута
   await expect(page.getByTestId('palace-show')).toContainText('Место 2 из 6')
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
-  await expect(page.getByTestId('train-start')).toContainText('Продолжить тренировку')
+  await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок')
   expect((await session(page))!.palace).toMatchObject({ phase: 'show', i: 1 })
   await page.getByTestId('train-start').click()
   await expect(page.getByTestId('palace-show')).toContainText('Место 2 из 6')

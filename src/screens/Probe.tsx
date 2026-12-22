@@ -12,6 +12,7 @@ import { HowTo } from './HowTo'
 import { BackTask } from './train/BackTask'
 import { RuleFindTask } from './train/RuleFindTask'
 import { StopTask } from './train/StopTask'
+import { Head } from '../ui/Head'
 
 type Phase = 'intro' | 'howto' | 'play' | 'summary'
 
@@ -72,7 +73,7 @@ export function Probe({ onExit }: { onExit: () => void }) {
   if (phase === 'intro') {
     return (
       <main className="screen block-intro" data-testid="probe-intro">
-        <header className="bar"><button className="link" onClick={onExit}>Выйти</button><span className="bar-label">Контрольный замер</span></header>
+        <Head label="Контрольный замер" onBack={onExit} text="Выйти" />
         <ol className="steps" aria-label={`Задание ${s.block + 1} из ${s.plan.length}`}>
           {s.plan.map((_, i) => <li key={i} className={i < s.block ? 'done' : i === s.block ? 'now' : ''} />)}
         </ol>
@@ -84,7 +85,7 @@ export function Probe({ onExit }: { onExit: () => void }) {
       </main>
     )
   }
-  if (phase === 'howto') return <HowTo keyName={key} probe={index} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
+  if (phase === 'howto') return <HowTo onBack={onExit} keyName={key} probe={index} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
 
   // Пауза прерывает замер: задание снимаем с экрана и после паузы начинаем заново, иначе условия были бы разными.
   let body

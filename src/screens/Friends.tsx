@@ -5,6 +5,7 @@ import { playedCount, sortRows, type FriendRow, type NetFail } from '../net'
 import { chatNow, clearNotice, deleteMe, joinChat, leaveChat, loadFriends, removeFriend, renameMe } from '../social'
 import { getFriends, TEST, today } from '../state'
 import { share } from '../telegram'
+import { Head } from '../ui/Head'
 
 type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; rows: FriendRow[] }
 
@@ -39,8 +40,9 @@ export function Friends({ onBack }: { onBack: () => void }) {
     setMsg(how === 'copy' ? 'Скопировал, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
   }
   const saveName = async () => {
-    await renameMe(draft)
+    const sent = await renameMe(draft)
     setEditing(false)
+    setMsg(sent ? '' : 'Нет связи: друзья увидят новое имя, когда она появится.')
     void refresh()
   }
   const remove = async () => {
@@ -72,7 +74,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
 
   return (
     <main className="screen friends" data-testid="friends">
-      <header className="bar"><button className="link" onClick={onBack}>Назад</button><span className="bar-label">Друзья</span></header>
+      <Head label="Друзья" onBack={onBack} />
 
       {news && <p className="notice" role="status" data-testid="friends-news">{news}</p>}
       {load.k === 'load' && <p className="hint" role="status">Загружаю…</p>}

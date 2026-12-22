@@ -5,11 +5,12 @@
 // уже есть и пока пустые: добавлять их позже можно без переписывания.
 import type { Capsule, CapsuleAnswer, CapsuleDone, CapsulePair } from './lib/capsule'
 import { isDateKey } from './lib/dates'
+import { L_START } from './lib/ladder'
 import { emptyFriends, NAME_MAX, type FriendsData } from './lib/friends'
 import { ALL_GLYPHS } from './lib/glyphs'
 import { FIRSTS, type First, type Lesson, type Open } from './lib/lesson'
 import { SET_IDS, emptyPiggy, type CardState, type Dir, type PiggyData, type SetId } from './lib/piggy'
-import { COMPOSITION, type Progress } from './lib/progress'
+import { COMPOSITION, currentStep, type Progress } from './lib/progress'
 import type { CountProblem } from './lib/daily'
 import { MISSES_KEPT, type Miss } from './lib/misses'
 import type { NextItem } from './lib/next'
@@ -19,9 +20,9 @@ import { emptyTraining } from './lib/training'
 import type { BlockLog, PalaceSave, ProbeRecord, SetRecord, TrainSession, TrainingData, Trial } from './lib/trainTypes'
 
 export const STORAGE_KEY = 'mindloop.v1'
-/** Схема 6 (версия 1.1): уровни на пробу после подбора (`training.trials`) и «Итоги теста» (`pilot`); обе части необязательны. Схема 5 (версия 1.0): «Капсула на завтра» — сама капсула, итоги прошлых и пара на возврат; у хода вызова появился состав `v`. Схема 4 (версия 0.6): друзья внутри игры (`friends`: личность, согласие, код приглашения). Схема 3 (версия 0.5): «Копилка» — карточки по коробкам и выбранные наборы. Схема 2 (0.3): тренировка с уровнями, ходом и днями; замер.
+/** Схема 8 (версия 1.5): новые правила «Где мигнуло» — метка `blinkGen` у дня, прежний уровень этого задания снят. Схема 6 (версия 1.1): уровни на пробу после подбора (`training.trials`) и «Итоги теста» (`pilot`); обе части необязательны. Схема 5 (версия 1.0): «Капсула на завтра» — сама капсула, итоги прошлых и пара на возврат; у хода вызова появился состав `v`. Схема 4 (версия 0.6): друзья внутри игры (`friends`: личность, согласие, код приглашения). Схема 3 (версия 0.5): «Копилка» — карточки по коробкам и выбранные наборы. Схема 2 (0.3): тренировка с уровнями, ходом и днями; замер.
  *  Схема 1 (0.2) читается и дополняется запасными значениями. Старые поля при подъёме схемы не теряются. */
-export const SCHEMA = 7
+export const SCHEMA = 8
 
 export interface SaveData {
   v: 1
@@ -117,6 +118,7 @@ function parseResult(x: unknown): TaskResult | null {
   return isObj(x) ? { correct: num(x.correct), total: num(x.total) } : null
 }
 
+const blinkMark = (x: unknown): { blinkGen?: 2 } => (x === 2 ? { blinkGen: 2 } : {})
 function parseDay(date: string, x: unknown): DayRecord | null {
   if (!isObj(x)) return null
   const tasks: DayRecord['tasks'] = {}
@@ -125,7 +127,7 @@ function parseDay(date: string, x: unknown): DayRecord | null {
     if (r) tasks[id] = r
   }
   const rec = parseResult(x.recall)
-  return { date, tasks, yesterday: parseResult(x.yesterday), memorized: x.memorized === true, ...(rec ? { recall: rec } : {}) }
+  return { date, tasks, yesterday: parseResult(x.yesterday), memorized: x.memorized === true, ...(rec ? { recall: rec } : {}), ...blinkMark(x.blinkGen) }
 }
 
 function parseResult2(x: unknown): TaskResult | undefined {
@@ -145,7 +147,7 @@ function parseProgress(x: unknown): Progress | null {
   return {
     ...(x.v === COMPOSITION ? { v: COMPOSITION } : {}),
     date: x.date, hadYesterday: x.hadYesterday === true, n: num(x.n), done: num(x.done), correct: num(x.correct),
-    tasks, yesterday: parseResult(x.yesterday), ...(recall ? { recall } : {}), ...mark(x.pt),
+    tasks, yesterday: parseResult(x.yesterday), ...(recall ? { recall } : {}), ...blinkMark(x.blinkGen), ...mark(x.pt),
   }
 }
 
@@ -266,7 +268,7 @@ function parseFriends(x: unknown): FriendsData {
   return {
     on: ok && x.on === true ? true : x.on === false ? false : null,
     device: ok ? device : '', secret: ok ? secret : '',
-    name: str(x.name).slice(0, NAME_MAX),
+    name: str(x.name).slice(0, NAME_MAX), ...(ok && x.nameDue === true ? { nameDue: true as const } : {}),
     invite: ok && /^[0-9a-f]{10}$/.test(str(x.invite)) ? str(x.invite) : '',
     since: isDateKey(str(x.since)) ? str(x.since) : '',
     chats: [...new Set(strs(x.chats).filter((c) => /^[0-9A-Za-z_-]{1,64}$/.test(c)))].slice(-50),
@@ -350,6 +352,17 @@ function parsePilot(x: unknown): Pilot | null {
   }
 }
 
+/** До схемы 8 «Где мигнуло» было другим заданием: уровень, подбор и начатый подход к новому не подходят. Начинаем с обычного старта, история остаётся. */
+function newBlink(t: TrainingData): TrainingData {
+  const drop = <T,>(r: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(r).filter(([k]) => k !== 'blink'))
+  const s = t.session
+  const now = s && s.plan[s.block] === 'blink' ? { ...s, set: 0, done: 0, correct: 0, blockFrom: L_START, blockCorrect: 0, blockTotal: 0 } : s
+  return { ...t, levels: drop(t.levels), acc: drop(t.acc), trials: drop(t.trials), fitNo: drop(t.fitNo), session: now }
+}
+
+/** Вызов, начатый до схемы 8 посреди «Где мигнуло»: ответы по прежним правилам к новым не прибавляем, это задание — сначала. */
+const newBlinkStep = (p: Progress | null): Progress | null => (p && currentStep(p) === 'blink' ? { ...p, done: 0, correct: 0 } : p)
+
 function parse(raw: string | null): SaveData | null {
   if (!raw) return null
   try {
@@ -365,11 +378,11 @@ function parse(raw: string | null): SaveData | null {
       ...base,
       schema: SCHEMA,
       days,
-      progress: parseProgress(x.progress),
-      old: parseProgress(x.old),
+      progress: num(x.schema) < 8 ? newBlinkStep(parseProgress(x.progress)) : parseProgress(x.progress),
+      old: num(x.schema) < 8 ? newBlinkStep(parseProgress(x.old)) : parseProgress(x.old),
       soundOn: x.soundOn !== false,
-      seenHowTo: isObj(x.seenHowTo) ? Object.fromEntries(Object.entries(x.seenHowTo).map(([k, v]) => [k, v === true])) : {},
-      training: parseTraining(x.training, num(x.schema)),
+      seenHowTo: isObj(x.seenHowTo) ? Object.fromEntries(Object.entries(x.seenHowTo).filter(([k]) => k !== 'blink' || num(x.schema) >= 8).map(([k, v]) => [k, v === true])) : {},
+      training: num(x.schema) < 8 ? newBlink(parseTraining(x.training, num(x.schema))) : parseTraining(x.training, num(x.schema)),
       cards: parseCards(x.cards),
       piggy: parsePiggy(x.piggy),
       probes: Array.isArray(x.probes) ? x.probes.map(parseProbe).filter((p): p is ProbeRecord => !!p) : [],

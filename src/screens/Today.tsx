@@ -1,33 +1,30 @@
 import { difficultyLabel } from '../lib/difficulty'
-import { dayMonth, longDate, weekdayName } from '../lib/dates'
+import { dayMonth, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks } from '../storage'
 import { Mascot } from '../Mascot'
-import { capsuleWaits, getOld, getProgress, getSave, getStreak, patch, setOld, TEST, today, yesterdayRecord } from '../state'
+import { capsuleWaits, dropOld, getFriends, getOld, getProgress, getSave, getStreak, patch, saveLost, TEST, today, yesterdayRecord } from '../state'
 import { setSoundEnabled } from '../sound'
 import { pendingInvite, skipInvite } from '../social'
-import { Glyph } from '../ui/Glyph'
+import { Row, Rows } from '../ui/Rows'
 import { WeekDots } from '../ui/WeekDots'
 import { CapsuleCard } from './CapsuleCard'
 import { FriendsCard } from './FriendsCard'
 import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
-import { TrainCard } from './TrainCard'
+import { ProbeRow, TrainRow } from './TrainCard'
 
 export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite'
 
-/** Миниатюры заданий на плитках: по ним сразу видно, что это за задание. */
-const TILES = [
-  { title: 'Найди на месте', mini: (
-    <div className="mini-grid" aria-hidden="true"><i /><i><Glyph id="circle-blue" size={22} /></i><i /><i /><i /><i><Glyph id="star-orange" size={22} /></i></div>
-  ) },
-  { title: 'Где мигнуло', mini: (
-    <svg width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><circle cx="32" cy="20" r="3" fill="var(--text)" /><circle cx="9" cy="20" r="7" fill="var(--accent)" /><circle cx="55" cy="20" r="7" fill="none" stroke="var(--hint)" strokeWidth="2" /></svg>
-  ) },
-  { title: 'Счёт на лету', mini: <div className="mini-sum" aria-hidden="true">7 + 5</div> },
-  { title: 'Капсула на завтра', mini: <div className="mini-sum small" aria-hidden="true">маяк <Glyph id="star-blue" size={26} /></div> },
-]
+function SoundIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+      <path d={on ? 'M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11' : 'M16 9.5l5 5M21 9.5l-5 5'} />
+    </svg>
+  )
+}
 
 export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: Miss) => void }) {
   const save = getSave()
@@ -46,51 +43,49 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
   const newbie = played.size === 0 && !progress && !old && !save.capsule
   const playLabel = progress ? 'Продолжить вызов' : 'Сразу к вызову'
   const storageOff = !TEST && !storageWorks()
+  const waitsCapsule = capsuleWaits()
+  const news = getFriends().notice
 
   return (
     <main className="screen today">
       <header className="top">
-        <Mascot pose="hero" size={56} className="top-hero" />
-        <div className="top-text">
-          <h1>Mindloop</h1>
-          <p className="hint">Три задания, около 4 минут</p>
-        </div>
+        <Mascot pose="hero" size={48} className="top-hero" />
+        <h1>Mindloop</h1>
         <button className="icon-btn" onClick={toggleSound} aria-pressed={save.soundOn} aria-label={save.soundOn ? 'Звук включён, выключить' : 'Звук выключен, включить'}>
-          {save.soundOn ? '🔊' : '🔇'}
+          <SoundIcon on={save.soundOn} />
         </button>
       </header>
 
-      <section className="hero">
+      {storageOff ? <p className="notice" role="alert">Прогресс не сохраняется в этом браузере: закроешь страницу, и серия пропадёт.</p>
+        : saveLost() && (
+          <div className="notice" role="alert" data-testid="save-lost">
+            <p>Телефон не сохранил последнее: закроешь игру, и оно пропадёт. Обычно не хватает места.</p>
+            <button className="link" onClick={() => patch({})}>Сохранить ещё раз</button>
+          </div>
+        )}
+
+      {done && <Summary day={done} onReview={onReview} quiet={waitsCapsule} />}
+      {waitsCapsule && <CapsuleCard go={go} playLabel={done ? null : playLabel} />}
+
+      <section className="hero" aria-labelledby="day-title">
+        <h2 id="day-title">{done ? 'Последние семь дней' : 'Вызов дня'}</h2>
+        {!done && <p className="hint">Три задания, около 4 минут</p>}
         <p className="level" data-testid="level">Сегодня: {weekdayName(date)}, {difficultyLabel(date)}</p>
-        <p className="hint">{longDate(date)}</p>
-        {newbie ? <p className="streak" data-testid="first-note">Три задания сегодня. Завтра проверим, что ты запомнишь.</p> : (
+        {newbie ? <p data-testid="first-note">Три задания сегодня. Завтра проверим, что ты запомнишь.</p> : (
           <>
             <WeekDots today={date} played={played} />
-            <p className={`streak ${streak.broken ? 'warn' : ''}`} data-testid="streak">{streakText(streak)}</p>
+            <p className="streak" data-testid="streak">{streakText(streak)}</p>
           </>
         )}
+        {!done && waits && <p className="hint" data-testid="yesterday-note">Вчерашние пять пар спрошу первыми, как раньше: выбор из вариантов.</p>}
+        {!done && !waitsCapsule && (
+          <button className="btn play-btn" onClick={() => go('challenge')}>
+            {progress ? 'Продолжить' : old ? 'Играть сегодня' : 'Играть'}
+          </button>
+        )}
+        {!done && progress && <p className="hint">Вызов уже начат: продолжишь с того же места.</p>}
+        {!waitsCapsule && <CapsuleCard go={go} playLabel={done ? null : playLabel} />}
       </section>
-
-      {storageOff && <p className="notice" role="alert">Прогресс не сохраняется в этом браузере: закроешь страницу, и серия пропадёт.</p>}
-
-      <CapsuleCard go={go} playLabel={done ? null : playLabel} />
-
-      {done ? (
-        <Summary day={done} onReview={onReview} />
-      ) : (
-        <>
-          <ul className="tiles" aria-label="Задания дня">
-            {TILES.map((t) => <li key={t.title} className="tile"><div className="tile-mini">{t.mini}</div><span>{t.title}</span></li>)}
-          </ul>
-          {waits && <p className="hint" data-testid="yesterday-note">Вчерашние пять пар спрошу первыми, как раньше: выбор из вариантов.</p>}
-          {!capsuleWaits() && (
-            <button className="btn play-btn" onClick={() => go('challenge')}>
-              {progress ? 'Продолжить' : old ? 'Играть сегодня' : 'Играть'}
-            </button>
-          )}
-          {progress && <p className="hint">Вызов уже начат: продолжишь с того же места.</p>}
-        </>
-      )}
 
       {invite && (
         <div className="notice invite-line" data-testid="invite-line">
@@ -107,19 +102,21 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
           <p>Вызов за {dayMonth(old.date)} остался недоигранным. Доиграть можно вне зачёта: в серию он не пойдёт.</p>
           <div className="link-row">
             <button className="link" onClick={() => go('old')}>Доиграть вне зачёта</button>
-            <button className="link" onClick={() => { setOld(null); patch({}) }}>Убрать</button>
+            <button className="link" onClick={() => { dropOld(old.date); patch({}) }}>Убрать</button>
           </div>
         </div>
       )}
 
-      <TrainCard go={go} rerender={() => patch({})} piggy={<PiggyCard go={go} />} />
+      {news && <p className="notice" data-testid="friends-notice">{news}</p>}
 
-      <FriendsCard go={go} />
-
-      <nav className="links">
-        <button className="btn secondary" onClick={() => go('path')}>Мой путь</button>
-        <button className="btn secondary" onClick={() => go('about')}>Как это работает</button>
-      </nav>
+      <Rows>
+        <TrainRow go={go} />
+        <PiggyCard go={go} />
+        <FriendsCard go={go} />
+        <ProbeRow go={go} />
+        <Row title="Мой путь" onClick={() => go('path')} />
+        <Row title="Как это работает" onClick={() => go('about')} />
+      </Rows>
     </main>
   )
 }

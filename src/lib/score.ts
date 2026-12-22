@@ -19,6 +19,8 @@ export interface DayRecord {
   memorized: boolean
   /** Проверка первой пары в тот же день (закрепление, в квадраты не входит). */
   recall?: TaskResult
+  /** Правила «Где мигнуло» (BLINK_GEN). Нет метки — прежние: такие дни с новыми не сравниваем. */
+  blinkGen?: 2
 }
 
 export type Square = 'green' | 'yellow' | 'red' | 'none'

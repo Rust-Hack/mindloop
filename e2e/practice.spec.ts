@@ -31,7 +31,7 @@ test('ошибся в счёте в вызове — на итоге один п
   await inject(page, { seenHowTo: { count: true }, progress: { v: 2, date: MON, hadYesterday: false, n: 3, done: 0, correct: 0, tasks: { find: { correct: 5, total: 6 }, blink: { correct: 7, total: 8 } }, yesterday: null } })
   await page.getByRole('button', { name: 'Продолжить' }).click()
   await answerSet(page, 'count', 6, [0, 3])
-  await expect(page.getByTestId('day-parts')).toHaveText('Места 5/6 · внимание 7/8 · счёт 4/6')
+  await expect(page.getByTestId('day-parts')).toHaveAttribute('aria-label', 'Места 5/6 · внимание 7/8 · счёт 4/6')
   await expect(page.getByTestId('day-tip')).toContainText(/проще решить как|сначала/i)
   const before = await saved(page)
   expect(before.misses).toHaveLength(2)
@@ -109,7 +109,6 @@ test('короткая тренировка: два задания, свой и�
   await expect(page.getByTestId('review-back')).toHaveText('К тренировке')
   await page.getByTestId('review-back').click()
   await expect(page.getByTestId('train-choose')).toBeVisible()
-  await page.getByRole('button', { name: 'Назад' }).click()
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   await expect(page.getByTestId('train-week')).toContainText('полных: 0, коротких: 1')
   expect(errors).toEqual([])
@@ -136,7 +135,7 @@ test('«Счёт» в тренировке: по последней цифре �
   expect(q.same).toHaveLength(2)
   const wrong = q.same.find((v) => v !== q.x) as number
   await page.locator('.opts2 button', { hasText: new RegExp(`^${wrong}$`) }).click()
-  await expect(page.locator('.opts2 button:disabled').first()).toBeVisible()
+  await expect.poll(async () => (await saved(page)).misses.length).toBeGreaterThan(0)
   const s = (await saved(page)).training.session!
   expect(s.gen).toBe(2)
   const miss = (await saved(page)).misses.at(-1)!
@@ -221,8 +220,10 @@ for (const scheme of ['light', 'dark'] as const) for (const [w, h] of [[360, 640
     // подсказка и разбор видны на итоге сразу, без прокрутки
     await expect(page.getByTestId('review-start')).toBeInViewport({ ratio: 1 })
     await fits('итог дня', false)
+    await page.getByTestId('train-start').click()
     await page.getByRole('button', { name: 'Дни и подробности' }).click()
     await fits('дни и подробности', false)
+    await page.getByRole('button', { name: 'Назад' }).click()
     await page.getByTestId('review-start').click()
     await fits('разбор: приём')
     await page.getByRole('button', { name: 'Попробовать похожий' }).click()

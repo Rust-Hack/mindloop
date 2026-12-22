@@ -84,7 +84,7 @@ function setTheme(): void {
   if (!a) return
   const p = a.themeParams ?? {}
   const root = document.documentElement
-  root.dataset.theme = a.colorScheme ?? ''
+  root.dataset.theme = a.colorScheme ?? '' // по нему index.css берёт цвет кнопок и ссылок
   const map: Record<string, string | undefined> = {
     '--bg': p.bg_color,
     '--text': p.text_color,

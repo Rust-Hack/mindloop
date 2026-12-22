@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { mixUp, promptOf, type Item } from '../../lib/deck'
+import { mixUp, pairOf, promptOf, type Item } from '../../lib/deck'
 import type { First, Open } from '../../lib/lesson'
 import type { ChoiceQuestion, Dir } from '../../lib/piggy'
 import { feedback } from '../../ui/feedback'
@@ -38,6 +38,7 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
     setPicked(k)
     onMark?.(ok ? 'pick' : 'miss')
   }
+  const wrong = picked !== null && choice ? mixUp(choice.options[picked] as string, dir, items) : ''
   const right = picked !== null && picked === choice?.correct
   return (
     <section className="pcard" data-testid="piggy-ask" data-id={item.id} data-how={how ?? 'closed'}>
@@ -74,7 +75,7 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
           </ul>
           {picked !== null && (
             <>
-              <p className="hint small" role="status">{right ? 'Верно. Ты узнал ответ из вариантов.' : `${mixUp(choice.options[picked] as string, dir, items)} Попробуем ещё раз в конце.`}</p>
+              <p className="hint small" role="status">{right ? 'Верно. Ты узнал ответ из вариантов.' : <><b>{pairOf(item)}</b> — верный ответ. {wrong && `А ${wrong} `}Попробуем ещё раз в конце.</>}</p>
               <Extra item={item} />
               {item.iso && dir === 'rev' && <Flag iso={item.iso} />}
               <div className={`pbuttons ${right ? 'two' : ''}`}>

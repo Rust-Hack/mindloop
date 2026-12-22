@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { clockText, makePairs, numWord, pairsWord, passedText, recentWords, statusOf } from '../lib/capsule'
+import { clockText, isOpened, makePairs, numWord, pairsWord, passedText, recentWords, statusOf } from '../lib/capsule'
 import { minskDateKey } from '../lib/daily'
 import { dayMonth } from '../lib/dates'
 import { glyphName } from '../lib/glyphs'
@@ -23,7 +23,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
   const pair = pairs[i]
 
   if (phase === 'ask' && waiting) {
-    const opened = waiting.answers.length > 0
+    const opened = isOpened(waiting)
     const st = statusOf(waiting, nowMs())
     const when = st.kind !== 'early' ? 'Можно открыть её после вызова.' : minskDateKey(new Date(st.from)) === today() ? `Откроется в ${clockText(st.from)}.` : 'Откроется завтра.'
     return (

@@ -22,10 +22,11 @@ import { NextTask } from './train/NextTask'
 import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
+import { Head } from '../ui/Head'
 
 const RULE: Record<string, string> = {
   count: 'Выбери ответ, пока идёт время.',
-  blink: 'Смотри в центр. После вспышки нажми там, где она была.',
+  blink: 'Поймай за один взгляд знак в центре и кольцо с прорезью сверху.',
   find: 'Запомни фигуры. Потом укажи, где стояла нужная.',
   next: 'Найди правило и выбери продолжение.',
   shift: 'Смотри на правило над карточкой. Выбери образец по цвету или по форме.',
@@ -45,24 +46,21 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
   const [series, setSeries] = useState<Series | null>(() => makeSeries(id, firstLevel(base), newSeed()))
   const [level, setLevel] = useState(() => firstLevel(base))
   const [runs, setRuns] = useState<FitRun[]>([])
-  const [count, setCount] = useState(0)
   const [warn, setWarn] = useState(false)
-  /** Время идёт с первого показа (у вспышек — когда загрузилась сцена) и до последнего принятого ответа. */
-  const [ready, setReady] = useState(id !== 'blink')
+  /** Время идёт с первого показа и до последнего принятого ответа. */
   const [last, setLast] = useState(false)
   const answers = useRef<boolean[]>([])
   const held = useRef(true)
   const used = useRef<string[]>(series?.keys ?? [])
   const n = runs.length + 1
 
-  const clock = ready && !last && series !== null
+  const clock = !last && series !== null
   useCountdown(clock, limit, `fit-${id}`, () => onEnd({ base, runs, q: null }))
   useCountdown(clock && limit > FIT_WARN_MS, Math.max(0, limit - FIT_WARN_MS), `warn-${id}`, () => setWarn(true))
 
   const onAnswer = useCallback((ok: boolean) => {
     if (id === 'palace') return // у «Дворца» ответы приходят в onSave по одному
     answers.current = [...answers.current, ok]
-    setCount(answers.current.length)
     if (series && answers.current.length >= series.n && n >= total) setLast(true)
   }, [id, series, n, total])
 
@@ -75,7 +73,6 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
     if (n >= total) { onEnd({ base, runs: all, q: suggest(base, miss[0] as number, miss[1], held.current) }); return }
     const next = secondLevel(base, miss[0] as number)
     answers.current = []
-    setCount(0)
     setRuns(all)
     setLevel(next)
     used.current = series.keys
@@ -95,7 +92,7 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
     const k = `${id}-${n}`
     const common = { seed: series.seed, level: series.level, rounds: series.n }
     if (id === 'find') body = <FindTask key={k} {...p} date={series.seed} level={series.level} rounds={series.n} />
-    else if (id === 'blink') body = <BlinkTask key={k} {...p} strict onReady={() => setReady(true)} date={series.seed} level={series.level} rounds={series.n} />
+    else if (id === 'blink') body = <BlinkTask key={k} {...p} date={series.seed} level={series.level} rounds={series.n} />
     else if (id === 'count') body = <CountTask key={k} {...p} gen={COUNT_GEN} date={series.seed} level={series.level} rounds={series.n} />
     else if (id === 'shift') body = <ShiftTask key={k} {...p} {...common} />
     else if (id === 'next') body = <NextTask key={k} {...p} {...common} />
@@ -105,7 +102,7 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
   return (
     <Play data-testid="fit-play" data-task={id}>
       <Bar label={label} steps={steps} current={step} onExit={onExit} title="Выйти без изменений?" note="Пробные ответы забудем, уровни останутся прежними." timed pause />
-      <p className="level-chip" data-testid="fit-chip">{total > 1 ? `Серия ${n} из ${total} · ` : ''}{id === 'find' && series ? `пример ${Math.min(count + 1, series.n)} из ${series.n} · ` : ''}пробуем уровень {level}</p>
+      <p className="level-chip" data-testid="fit-chip">{total > 1 ? `Серия ${n} из ${total} · ` : ''}пробуем уровень {level}</p>
       {body}
       {warn && <p className="hint" role="status" data-testid="fit-warn">Подбор скоро закончится</p>}
       <button className="link fit-skip" onClick={onSkip}>Пропустить задание</button>
@@ -185,7 +182,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
     const nothing = pre.length > 0 && pre.every((x) => atTop(fitBase(t, x)))
     return (
       <main className="screen block-intro" data-testid="fit-pick">
-        <header className="bar"><button className="link" onClick={back}>Назад</button><span className="bar-label">Подбор уровня</span></header>
+        <Head label="Подбор уровня" onBack={back} />
         <h2>{nothing ? 'Оставим твои уровни' : 'Что настроим?'}</h2>
         <p className="lead small">{nothing ? 'Ты уже играешь на самой сложной версии этих заданий.' : 'Выбери одно или два задания. У каждого свой уровень. Пробные ответы в зачёт не идут.'}</p>
         <ul className="fit-list">

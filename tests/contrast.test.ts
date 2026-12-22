@@ -17,7 +17,11 @@ const token = (block: string, name: string) => new RegExp(`${name}:\\s*(#[0-9a-f
 
 describe('контраст', () => {
   const light = /:root\s*\{([^}]*)\}/.exec(css)?.[1] as string
-  const dark = /prefers-color-scheme: dark\)\s*\{\s*:root\s*\{([^}]*)\}/.exec(css)?.[1] as string
+  const dark = /prefers-color-scheme: dark\)\s*\{\s*:root[^{]*\{([^}]*)\}/.exec(css)?.[1] as string
+  const forced = /:root\[data-theme='dark'\]\s*\{([^}]*)\}/.exec(css)?.[1] as string
+  it('тёмная тема Telegram и тёмная тема телефона — одни и те же цвета', () => {
+    for (const n of ['--bg', '--text', '--hint', '--accent', '--accent-text', '--coral', '--card']) expect(token(forced, n)).toBe(token(dark, n))
+  })
   it('обводка значков и текст читаются на карточке (≥ 3:1) в обеих темах', () => {
     for (const t of [light, dark]) {
       expect(ratio(token(t, '--text'), token(t, '--card'))).toBeGreaterThanOrEqual(3)

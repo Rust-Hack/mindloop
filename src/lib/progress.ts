@@ -31,6 +31,8 @@ export interface Progress {
   tasks: DayRecord['tasks']
   yesterday: TaskResult | null
   recall?: TaskResult
+  /** «Где мигнуло» сыграно по новым правилам. */
+  blinkGen?: 2
   /** Метка «Итогов теста»: 1 — первый вызов теста, 2 — следующие. */
   pt?: 1 | 2
 }
@@ -53,6 +55,7 @@ export function completeStep(p: Progress): { progress: Progress; finished: boole
   const result: TaskResult = { correct: p.correct, total }
   const next: Progress = { ...p, n: p.n + 1, done: 0, correct: 0 }
   if (step === 'find' || step === 'blink' || step === 'count') next.tasks = { ...p.tasks, [step]: result }
+  if (step === 'blink') next.blinkGen = 2
   if (step === 'yq') next.yesterday = result
   if (step === 'recall') next.recall = result
   return { progress: next, finished: next.n >= stepsFor(p.hadYesterday, p.v).length }
@@ -74,4 +77,5 @@ export const toDayRecord = (p: Progress): DayRecord => ({
   yesterday: p.yesterday,
   memorized: p.v !== COMPOSITION, // пары прошлой версии спрашиваем назавтра по-старому; капсула живёт отдельно
   ...(p.recall ? { recall: p.recall } : {}),
+  ...(p.blinkGen ? { blinkGen: p.blinkGen } : {}),
 })

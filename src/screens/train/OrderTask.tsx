@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { CELLS, genOrder } from '../../lib/order'
 import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
+import { TaskTop } from '../../ui/TaskTop'
 import { useCountdown } from '../../ui/pause'
 import type { TaskProps } from './props'
 
@@ -47,7 +48,7 @@ export function OrderTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
   const hint = phase === 'show' ? 'Смотри и запоминай порядок' : phase === 'input' ? (r.reverse ? 'Теперь нажми в обратном порядке: с последней' : 'Теперь нажми в том же порядке') : ok ? 'Верно' : 'Не тот порядок'
   return (
     <div className="task center" data-testid="order" data-answer={TEST && phase === 'input' ? r.expect.join(',') : undefined}>
-      <p className="prompt">{i + 1} из {set.rounds.length} · {r.reverse ? 'в обратном порядке' : 'в прямом порядке'}</p>
+      <TaskTop n={i + 1} of={set.rounds.length} note={r.reverse ? 'в обратном порядке' : 'в прямом порядке'} />
       <p className="hint" aria-live="polite">{hint}</p>
       <div className="order-grid">
         {Array.from({ length: CELLS }, (_, c) => {

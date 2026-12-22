@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, type Page, type Locator } from '@playwright/test'
 
 /** Для снимков: вызывается на ключевых экранах. */
 export type Step = (name: string) => Promise<void>
@@ -13,6 +13,32 @@ export function watchErrors(page: Page): string[] {
 export const open = async (page: Page, date: string, extra = '') => {
   await page.goto(`./?test=1&date=${date}${extra}`)
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
+}
+
+/** Нажать и дождаться, что ответ принят: у вопроса пропал `data-answer`. Следим за самим изменением: на занятом маке следующий вопрос появляется раньше, чем проверка успевает посмотреть. */
+export async function andTaken(el: Locator, act: () => Promise<unknown>) {
+  await el.evaluate((node) => {
+    const w = window as unknown as { taken: boolean }
+    w.taken = false
+    const look = () => { if (!node.isConnected || !node.hasAttribute('data-answer')) { w.taken = true; o.disconnect() } }
+    const o = new MutationObserver((list) => { if (list.some((m) => m.target === node && m.attributeName === 'data-answer')) { w.taken = true; o.disconnect() } else look() })
+    o.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-answer'] })
+  })
+  await act()
+  await el.page().waitForFunction(() => (window as unknown as { taken: boolean }).taken)
+}
+
+/** Ответ в «Счёте» принят: кнопки погасли или уже идёт следующий пример. Ловить сам погасший миг нельзя — на занятом маке он проскакивает. */
+export const countTaken = (page: Page, shown: string) => page.waitForFunction((x) => document.querySelector('[data-testid=expr]')?.textContent !== x || !document.querySelector('.opts2 button:enabled'), shown)
+
+/** «Где мигнуло»: ответить на открытую попытку. Верно — только если верны и знак, и место. */
+export async function answerBlink(page: Page, wrong: 'sign' | 'place' | false = false) {
+  const el = page.locator('[data-testid=blink][data-answer]')
+  await el.waitFor({ timeout: 15_000 })
+  const [sign, spot] = ((await el.getAttribute('data-answer')) as string).split(':') as [string, string]
+  const n = await el.locator('[data-spot]').count()
+  await el.locator(`[data-sign="${wrong === 'sign' ? (sign === 'plus' ? 'cross' : 'plus') : sign}"]`).click()
+  await andTaken(el, () => el.locator(`[data-spot="${wrong === 'place' ? (Number(spot) + 1) % n : spot}"]`).click())
 }
 
 /** «Как играть» показывается один раз на задание: в первый день ждём его и закрываем. */
@@ -85,14 +111,12 @@ export async function playDay(page: Page, _date: string, opts: { /** «Как и
   await step?.('capsule-forecast')
   if (opts.forecast === undefined || opts.forecast === null) await page.getByRole('button', { name: 'Без прогноза' }).click()
   else await page.locator(`[data-forecast="${opts.forecast}"]`).click()
-  // Где мигнуло (Phaser)
+  // Где мигнуло: знак и место
   await howto(page, first, step, 'blink')
   for (let k = 0; k < 8; k++) {
-    await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 8000 })
+    await page.locator('[data-testid=blink][data-answer]').waitFor({ timeout: 8000 })
     if (k === 0) await step?.('blink')
-    const t = await page.evaluate(() => window.mindloop!.blinkTarget!)
-    await page.mouse.click(t.x, t.y)
-    await page.waitForFunction(() => !window.mindloop?.blinkTarget)
+    await answerBlink(page)
   }
   // Счёт на лету
   await howto(page, first, step, 'count')
@@ -105,7 +129,7 @@ export async function playDay(page: Page, _date: string, opts: { /** «Как и
     let res = Number(tk[0])
     for (let i = 1; i < tk.length; i += 2) res = tk[i] === '+' ? res + Number(tk[i + 1]) : res - Number(tk[i + 1])
     await page.locator('.opts2 button', { hasText: new RegExp(`^${res}$`) }).click()
-    await expect(page.locator('.opts2 button:disabled').first()).toBeVisible()
+    await countTaken(page, `${shown} = ?`)
     if (k < 5) await expect(expr).not.toHaveText(`${shown} = ?`)
   }
   if (!opts.noSummary) await expect(page.getByTestId('summary')).toBeVisible() // после вызова всегда итог, а не вопрос про друзей

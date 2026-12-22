@@ -89,7 +89,7 @@ export function Lesson({ day, met: met0, news: news0, items, onDone, onExit }: {
   }
   return (
     <main className="screen piggy-play" data-testid="piggy-lesson">
-      <Bar back label="Урок" steps={total} current={asked} onExit={onExit} what="урока" note="Карточки и ответы сохранены: продолжишь с этого места сегодня в любое время." />
+      <Bar label="Урок" steps={total} current={asked} onExit={onExit} what="урока" note="Карточки и ответы сохранены: продолжишь с этого места сегодня в любое время." />
       {saveLost() && <p className="notice" role="alert">Сейчас прогресс сохранится только до закрытия игры.</p>}
       {body}
     </main>

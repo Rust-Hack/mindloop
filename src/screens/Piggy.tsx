@@ -18,6 +18,7 @@ import { cardsWord } from './cards-text'
 import { Context, Extra, Face, Flag } from './piggy/Face'
 import { Lesson } from './piggy/Lesson'
 import { Practice } from './piggy/Practice'
+import { Head } from '../ui/Head'
 
 /** Плановое повторение: вспоминание или выбор из 4. */
 interface Entry { item: Item; dir: Dir; again: boolean; choice: ChoiceQuestion | null }
@@ -112,7 +113,7 @@ function Play({ queue, day, before, onDone, onExit }: { queue: Entry[]; day: str
   const answered = picked !== null
   return (
     <main className="screen piggy-play">
-      <Bar back label={`Карточка ${before + i + 1} из ${before + queue.length}`} steps={before + queue.length} current={before + i} onExit={onExit} what="Копилки" note="Ответы сохраняются сразу: продолжишь с того места, где остановился." />
+      <Bar label={`Карточка ${before + i + 1} из ${before + queue.length}`} steps={before + queue.length} current={before + i} onExit={onExit} what="Копилки" note="Ответы сохраняются сразу: продолжишь с того места, где остановился." />
       {saveLost() && <p className="notice" role="alert">Сейчас прогресс сохранится только до закрытия игры.</p>}
       <section className="pcard" data-testid="piggy-card" data-kind={e.choice ? 'choice' : 'self'} data-new="0" data-dir={e.dir}>
         <div className="pcard-top">
@@ -274,7 +275,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
       : parts ? `${parts}.${t.hard > 0 ? ` Пока не вспомнил ${t.hard}.` : ''}` : 'Давай попробуем ещё раз.'
     return (
       <main className="screen piggy" data-testid="piggy-done">
-        <header className="bar"><button className="link" onClick={hub}>Назад</button><span className="bar-label">Копилка</span></header>
+        <Head label="Копилка" onBack={hub} />
         <section className="result-card">
           <Mascot pose={share >= GOOD_SHARE ? 'wink' : 'oops'} size={80} className="mascot-result" />
           <h2>{title}</h2>
@@ -371,7 +372,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   )
   return (
     <main className="screen piggy" data-testid="piggy-hub">
-      <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Копилка</span></header>
+      <Head label="Копилка" onBack={onExit} />
       {first ? <p className="lead small">Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p> : !pickFirst && daily}
 
       <h3 className="sub" ref={what}>Что учить</h3>

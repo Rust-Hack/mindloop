@@ -138,6 +138,7 @@ async function run(): Promise<void> {
     if (r.data.status !== 'ok' || !r.data.invite) return
     f = upd({ invite: r.data.invite, name: r.data.name ?? f.name }, false)
   }
+  if (getFriends().nameDue && await sendName(c, me)) saveCloud()
   const chat = chatNow()
   if (chat && f.chats.includes(chat)) await c.chatJoin(me, chat) // только чат, где человек сам разрешил
   const date = today()
@@ -213,19 +214,30 @@ export function clearNotice(): void {
   if (getFriends().notice) upd({ notice: '' })
 }
 
-/** Имя: чистим и отправляем на сервер. Возвращает итоговое имя (сервер мог заменить плохое). */
-export async function renameMe(name: string): Promise<string> {
-  const nm = cleanName(name).slice(0, NAME_MAX) || defaultName()
-  upd({ name: nm, invite: getFriends().invite }, false)
+/** Отправить имя на сервер (он может заменить плохое). Не дошло — остаётся в очереди, дошлёт `sync`. */
+async function sendName(c: Client, me: Me): Promise<boolean> {
+  const name = getFriends().name
+  const r = await c.register(me, name)
+  if (!r.ok || r.data.status !== 'ok') return false
+  if (getFriends().name !== name) return false // пока отправляли, имя сменили ещё раз
+  setNameDue(false, r.data.name)
+  return true
+}
+function setNameDue(due: boolean, name = getFriends().name): void {
+  const { nameDue: _d, ...f } = getFriends()
+  void _d
+  setFriends({ ...f, name, ...(due ? { nameDue: true as const } : {}) }, false)
+}
+
+/** Сменить имя. false — связи нет: у себя имя уже новое, друзья увидят его, когда она появится. */
+export async function renameMe(name: string): Promise<boolean> {
+  setNameDue(true, cleanName(name).slice(0, NAME_MAX) || defaultName())
   const c = await client()
   const me = meOf(getFriends())
-  if (c && me) {
-    const r = await c.register(me, nm)
-    if (r.ok && r.data.status === 'ok' && r.data.name) upd({ name: r.data.name })
-  }
+  const ok = !!c && !!me && (await sendName(c, me))
   upd({})
   saveCloud()
-  return getFriends().name
+  return ok
 }
 
 /** Показывать результат в чате, из которого открыта игра. Уходит на сервер сразу или при следующей связи. */

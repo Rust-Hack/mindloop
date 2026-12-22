@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { andTaken, answerBlink, countTaken } from './helpers.ts'
 
 /** Попыток в подходе на уровне 4 (старт). */
 export const ROUNDS: Record<string, number> = { find: 10, blink: 10, shift: 20, count: 10, next: 10, order: 5, palace: 6 }
@@ -32,15 +33,13 @@ export async function answerSet(page: Page, task: string, n: number, wrong: bool
       await expect(grid).toBeVisible({ timeout: 15_000 })
       const ans = Number(await grid.getAttribute('data-answer'))
       const cells = await grid.locator('button').count()
-      await grid.locator('button').nth(isWrong(k) ? (ans + 1) % cells : ans).click()
-      await expect(grid).toHaveCount(0)
+      await andTaken(grid, () => grid.locator('button').nth(isWrong(k) ? (ans + 1) % cells : ans).click())
     } else if (task === 'shift') {
       const el = page.locator('[data-testid=shift][data-answer]')
       await el.waitFor({ timeout: 15_000 })
       const a = await el.getAttribute('data-answer')
       const side = isWrong(k) ? (a === 'left' ? 'right' : 'left') : a
-      await page.locator(`[data-side=${side}]`).click()
-      await expect(el).toHaveCount(0)
+      await andTaken(el, () => page.locator(`[data-side=${side}]`).click())
     } else if (task === 'next') {
       const el = page.locator('[data-testid=next][data-answer]')
       await el.waitFor({ timeout: 15_000 })
@@ -48,26 +47,21 @@ export async function answerSet(page: Page, task: string, n: number, wrong: bool
       const opts = page.locator('[data-option]')
       const all = await opts.evaluateAll((els) => els.map((e) => e.getAttribute('data-option') as string))
       const pick = isWrong(k) ? (all.find((o) => o !== a) as string) : a
-      await page.locator(`[data-option="${pick}"]`).click()
-      await expect(el).toHaveCount(0)
+      await andTaken(el, () => page.locator(`[data-option="${pick}"]`).click())
       if (isWrong(k)) await page.getByRole('button', { name: 'Понятно, дальше' }).click() // после ошибки игра объясняет правило; следующий вопрос — сразу
     } else if (task === 'order') {
       const el = page.locator('[data-testid=order][data-answer]')
       await el.waitFor({ timeout: 20_000 })
       const seq = ((await el.getAttribute('data-answer')) as string).split(',').map(Number)
-      if (isWrong(k)) {
-        const bad = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((c) => c !== seq[0]) as number
-        await page.locator(`[data-cell="${bad}"]`).click()
-      } else for (const c of seq) await page.locator(`[data-cell="${c}"]`).click()
-      await expect(el).toHaveCount(0)
+      const bad = [0, 1, 2, 3, 4, 5, 6, 7, 8].find((c) => c !== seq[0]) as number
+      await andTaken(el, async () => { for (const c of isWrong(k) ? [bad] : seq) await page.locator(`[data-cell="${c}"]`).click() })
     } else if (task === 'palace') {
       const el = page.locator('[data-testid=palace-q][data-answer]')
       await el.waitFor({ timeout: 30_000 })
       const a = (await el.getAttribute('data-answer')) as string
       const opts = await el.locator('.opt').allTextContents()
       const pick = isWrong(k) ? (opts.find((o) => o !== a) as string) : a
-      await el.locator('.opt', { hasText: new RegExp(`^${pick}$`) }).click()
-      await expect(el).toHaveCount(0)
+      await andTaken(el, () => el.locator('.opt', { hasText: new RegExp(`^${pick}$`) }).click())
     } else if (task === 'count') {
       const expr = page.getByTestId('expr')
       await page.locator('.opts2 button:enabled').first().waitFor({ timeout: 15_000 }) // на стыке подходов ещё виден прошлый, уже отвеченный пример
@@ -78,14 +72,10 @@ export async function answerSet(page: Page, task: string, n: number, wrong: bool
       const opts = await page.locator('.opts2 button').allTextContents()
       const pick = isWrong(k) ? (opts.find((o) => Number(o) !== res) as string) : String(res)
       await page.locator('.opts2 button', { hasText: new RegExp(`^${pick}$`) }).click()
-      await expect(page.locator('.opts2 button:disabled').first()).toBeVisible()
+      await countTaken(page, `${shown} = ?`)
       if (k < n - 1) await expect(expr).not.toHaveText(`${shown} = ?`)
     } else if (task === 'blink') {
-      await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 15_000 })
-      const t = await page.evaluate(() => window.mindloop!.blinkTarget!)
-      if (isWrong(k)) await page.mouse.click(t.x + 400 > 1000 ? t.x - 160 : t.x + 160, t.y)
-      else await page.mouse.click(t.x, t.y)
-      await page.waitForFunction(() => !window.mindloop?.blinkTarget)
+      await answerBlink(page, isWrong(k) ? 'place' : false)
     }
   }
 }

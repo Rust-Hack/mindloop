@@ -3,6 +3,7 @@ import { dayMonth } from '../lib/dates'
 import { groups, headLines, keepUntil, lastDay, message, untilText, type Extra } from '../lib/pilot'
 import { deleteFailed, deletePilot, pilotView, refresh, startPilot } from '../state'
 import { copyText } from '../telegram'
+import { Head } from '../ui/Head'
 
 const WHAT = [
   'Дни, когда ты отвечал в игре: каждый из 14 отдельно.',
@@ -39,7 +40,7 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
   const calm = (e: MouseEvent) => { if (performance.now() - changedAt.current < DOUBLE_MS) e.stopPropagation() }
   useEffect(() => refresh(), []) // срок и дата — до показа чисел
   const v = pilotView()
-  const head = (back: () => void, label = 'Итоги теста') => <header className="bar"><button className="link" onClick={back}>Назад</button><span className="bar-label">{label}</span></header>
+  const head = (back: () => void, label = 'Итоги теста') => <Head label={label} onBack={back} />
 
   const remove = () => { deletePilot(); setX({}); setCopied(''); setPhase('main'); setDeleted(true); changedAt.current = performance.now() }
 

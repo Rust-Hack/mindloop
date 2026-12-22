@@ -37,8 +37,10 @@ export function resultLine(t: TrainingData, l: BlockLog, harder: boolean): { tex
   return { text: [a ? `${stepText(a)}.` : '', b ? `На уровне ${b.level} — ${b.correct} из ${b.total}.` : '', next].filter(Boolean).join(' '), more }
 }
 
-/** Можно ли сравнивать два подхода: в «Счёте» с 6-го уровня варианты ответа менялись, поэтому нужны известные и одинаковые правила. */
-export const sameRules = (a: SetRecord, b: SetRecord): boolean => a.task !== 'count' || (a.level <= SAME_OPTIONS && b.level <= SAME_OPTIONS) || (a.gen !== undefined && a.gen === b.gen)
+/** Можно ли сравнивать два подхода: в «Счёте» с 6-го уровня варианты ответа менялись, поэтому нужны известные и одинаковые правила; «Где мигнуло» сменило правила в 1.5. */
+export const sameRules = (a: SetRecord, b: SetRecord): boolean => 
+  a.task === 'blink' ? a.gen === b.gen
+    : a.task !== 'count' || (a.level <= SAME_OPTIONS && b.level <= SAME_OPTIONS) || (a.gen !== undefined && a.gen === b.gen)
 
 /** Одна настоящая перемена: что стало труднее и как справился, или последний подход рядом с прошлым разом. Без вывода «стал лучше». */
 export function factLine(t: TrainingData, log: BlockLog[]): string {

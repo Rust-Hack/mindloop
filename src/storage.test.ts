@@ -40,7 +40,7 @@ describe('хранилище', () => {
     expect(STORAGE_KEY).toBe('mindloop.v1')
     const raw = JSON.parse(s.getItem('mindloop.v1')!)
     expect(raw.v).toBe(1)
-    expect(raw.schema).toBe(7)
+    expect(raw.schema).toBe(8)
     expect(raw).toHaveProperty('training')
     expect(raw).toHaveProperty('cards')
     expect(raw).toHaveProperty('piggy')
@@ -81,20 +81,20 @@ describe('хранилище', () => {
     s.setItem(STORAGE_KEY, JSON.stringify(legacy))
     vi.stubGlobal('localStorage', s)
     const got = loadSave()
-    expect(got.schema).toBe(7)
+    expect(got.schema).toBe(8)
     expect(got.piggy).toEqual({ sets: [], day: '', newDone: 0, revDone: 0, revOk: 0 })
     expect(got.cards).toEqual([])
     expect(got.soundOn).toBe(false)
     expect(got.days['2026-12-01']).toEqual(legacy.days['2026-12-01'])
     expect(got.days['2026-12-02']?.recall).toEqual({ correct: 1, total: 1 })
     expect(got.progress).toMatchObject({ date: '2026-12-03', n: 2, done: 3, correct: 2 })
-    expect(got.seenHowTo).toEqual({ find: true, blink: true })
+    expect(got.seenHowTo).toEqual({ find: true })
     expect(got.training).toMatchObject({ levels: {}, blocks: [], days: [1, 3, 6], session: null, done: [], lastPlan: [], acc: {} })
     expect(got.probes).toEqual([])
     // запись после миграции сохраняет всё прежнее и ставит схему 3
     expect(updateSave({ soundOn: true })).toBe(true)
     const raw = JSON.parse(s.getItem(STORAGE_KEY)!)
-    expect(raw.schema).toBe(7)
+    expect(raw.schema).toBe(8)
     expect(Object.keys(raw.days)).toEqual(['2026-12-01', '2026-12-02'])
     expect(raw.progress.done).toBe(3)
     expect(raw.training.days).toEqual([1, 3, 6])
@@ -138,10 +138,10 @@ describe('хранилище', () => {
     s.setItem(STORAGE_KEY, JSON.stringify(old))
     vi.stubGlobal('localStorage', s)
     const got = loadSave()
-    expect(got.schema).toBe(7)
+    expect(got.schema).toBe(8)
     expect(got.soundOn).toBe(false)
     expect(got.days).toEqual(old.days)
-    expect(got.progress).toMatchObject({ date: '2026-12-06', done: 4, n: 3, correct: 4 })
+    expect(got.progress).toMatchObject({ date: '2026-12-06', done: 0, n: 3, correct: 0 }) // шаг 3 прежнего состава — «Где мигнуло»: с версии 1.5 оно начинается заново
     expect(got.training.levels).toEqual({ find: 9, shift: 4 })
     expect(got.training.days).toEqual([1, 4])
     expect(got.training.done).toEqual(['2026-12-03'])
@@ -152,7 +152,7 @@ describe('хранилище', () => {
     // после записи на диске схема 3, а всё прежнее на месте
     expect(updateSave({ soundOn: true })).toBe(true)
     const raw = JSON.parse(s.getItem(STORAGE_KEY)!)
-    expect(raw.schema).toBe(7)
+    expect(raw.schema).toBe(8)
     expect(raw.days).toEqual(old.days)
     expect(raw.training.session.block).toBe(2)
     expect(raw.probes).toEqual(old.probes)
@@ -224,7 +224,7 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 4, soundOn: false, days: { '2026-12-20': day }, progress, cards: [card], training: { levels: { find: 7 } }, friends, seenHowTo: { find: true } }))
     resetMemoryForTests()
     const got = loadSave()
-    expect(got).toMatchObject({ schema: 7, soundOn: false, pilot: null, capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false })
+    expect(got).toMatchObject({ schema: 8, soundOn: false, pilot: null, capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false })
     expect(got.days['2026-12-20']).toEqual(day)
     expect(got.progress).toEqual(progress) // без `v`: доиграется старым составом
     expect(got.cards).toEqual([card])
@@ -278,7 +278,7 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify(old))
     resetMemoryForTests()
     const got = loadSave()
-    expect(got).toMatchObject({ ...old, schema: 7, pilot: null, training: { ...old.training, trials: {}, fitNo: {} } })
+    expect(got).toMatchObject({ ...old, schema: 8, pilot: null, training: { ...old.training, trials: {}, fitNo: {} } })
     // повторное чтение после записи ничего не меняет
     updateSave({ soundOn: false })
     resetMemoryForTests()
@@ -292,10 +292,31 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 6, training }))
     resetMemoryForTests()
     const t = loadSave().training
-    expect(t.trials).toEqual({ count: { q: 15, s: 6, gen: 1, on: true, pt: 1 }, blink: { q: 8, s: 6 } })
+    expect(t.trials).toEqual({ count: { q: 15, s: 6, gen: 1, on: true, pt: 1 } }) // «Где мигнуло» до схемы 8 — по прежним правилам, начинаем заново
     expect(t.fitNo).toEqual({ find: '2026-12-21' })
-    expect(t.levels).toEqual({ count: 6, blink: 6 })
+    expect(t.levels).toEqual({ count: 6 })
     expect(t.blocks[0]).toHaveProperty('fit', true)
+  })
+
+  it('схема 7 → 8: начатый подход «Где мигнуло» — сначала и с обычного уровня; подход другого задания не тронут', () => {
+    const st = fakeStorage()
+    vi.stubGlobal('localStorage', st)
+    const session = { kind: 'train', id: 'i', startedOn: '2026-12-21', seed: 'x', plan: ['blink', 'find'], format: 'short', set: 2, done: 5, correct: 4, blockFrom: 12, blockCorrect: 18, blockTotal: 20, log: [], partial: {} }
+    const read = (schema: number, block: number) => { st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema, training: { levels: { blink: 12 }, session: { ...session, block } } })); resetMemoryForTests(); return loadSave().training }
+    expect(read(7, 0)).toMatchObject({ levels: {}, session: { set: 0, done: 0, correct: 0, blockFrom: 4, blockCorrect: 0, blockTotal: 0 } })
+    expect(read(7, 1)).toMatchObject({ levels: {}, session: { done: 5, correct: 4, blockFrom: 12 } })
+    expect(read(8, 0)).toMatchObject({ levels: { blink: 12 }, session: { done: 5, correct: 4, blockFrom: 12 } })
+  })
+
+  it('схема 7 → 8: вызов посреди «Где мигнуло» — это задание сначала; остальные шаги и ответы целы', () => {
+    const st = fakeStorage()
+    vi.stubGlobal('localStorage', st)
+    const p = (n: number) => ({ v: 2, date: '2026-12-22', hadYesterday: false, n, done: 5, correct: 4, tasks: { find: { correct: 6, total: 6 } }, yesterday: null })
+    const read = (schema: number, n: number) => { st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema, progress: p(n), old: { ...p(n), date: '2026-12-21' } })); resetMemoryForTests(); return loadSave() }
+    const zero = { n: 2, done: 0, correct: 0, tasks: p(2).tasks }
+    expect(read(7, 2)).toMatchObject({ progress: zero, old: zero })
+    expect(read(7, 3)).toMatchObject({ progress: { done: 5, correct: 4 }, old: { done: 5 } })
+    expect(read(8, 2)).toMatchObject({ progress: { done: 5, correct: 4 } })
   })
 
   it('«Итоги теста»: переживают запись; испорченный раздел отбрасывается один, лишнего внутрь не берём', () => {
@@ -332,7 +353,7 @@ describe('хранилище', () => {
     const b = { date: '2026-12-21', task: 'count', level: 15, correct: 7, total: 10 }
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 6, training: { levels: { count: 6 }, blocks: [b, { ...b, back: true, called: true }, { ...b, back: 'да', called: 1 }] } }))
     const got = loadSave()
-    expect(got.schema).toBe(7)
+    expect(got.schema).toBe(8)
     expect(got.training.levels).toEqual({ count: 6 })
     expect(got.training.blocks).toEqual([b, { ...b, back: true, called: true }, b])
   })

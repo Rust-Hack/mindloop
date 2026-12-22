@@ -1,4 +1,4 @@
-import { clockText, numWord, pairsWord, passedText, statusOf } from '../lib/capsule'
+import { clockText, isOpened, numWord, pairsWord, passedText, statusOf } from '../lib/capsule'
 import { minskDateKey } from '../lib/daily'
 import { getSave, nowMs, today } from '../state'
 import type { Route } from './Today'
@@ -14,7 +14,7 @@ export function CapsuleCard({ go, playLabel }: { go: (r: Route) => void; playLab
     return <p className="notice" data-testid="capsule-card">Капсула откроется в {clockText(s.from)}.{playLabel ? ' Вызов можно сыграть сейчас.' : ''}</p>
   }
   if (s.kind === 'old') return playLabel ? <p className="hint" data-testid="capsule-card">Прошлая капсула ждала больше недели. В вызове соберём новую.</p> : null
-  const begun = c.answers.length > 0 || c.hintNow
+  const begun = isOpened(c)
   const left = c.pairs.length - c.answers.length
   return (
     <section className="capsule-card" data-testid="capsule-card" aria-labelledby="capsule-title">

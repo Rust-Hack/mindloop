@@ -1,4 +1,5 @@
 // «Стал лучше в игре» для тренировки: уровень и результат по заданиям из истории подходов. Без React.
+import { BLINK_GEN } from './daily'
 import { plural } from './dates'
 import type { ProbeId, ProbeRecord, SetRecord } from './trainTypes'
 
@@ -18,7 +19,8 @@ export interface TrainStat {
 
 export function trainStats(blocks: SetRecord[], levels: Record<string, number>, order: string[]): TrainStat[] {
   return order.flatMap((task) => {
-    const rows = blocks.filter((b) => b.task === task)
+    // «Где мигнуло» по прежним правилам с новым не складываем
+    const rows = blocks.filter((b) => b.task === task && (task !== 'blink' || b.gen === BLINK_GEN))
     const fit = rows.findLast((b) => b.fit)
     const first = fit ?? rows[0]
     if (!first) return []

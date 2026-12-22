@@ -179,7 +179,7 @@ test('обновление с прошлой версии: показанные 
   }
   await expect(page.getByTestId('find-grid')).toBeVisible()
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-  expect(raw.schema).toBe(7)
+  expect(raw.schema).toBe(8)
   expect(raw.progress).toMatchObject({ v: 2, n: 1, yesterday: { correct: 5, total: 5 } })
   expect(raw.days[D1].tasks.find).toEqual({ correct: 5, total: 6 })
   expect(raw.soundOn).toBe(false)

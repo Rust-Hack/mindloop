@@ -2,10 +2,11 @@ import { longDate, plural } from '../lib/dates'
 import { metToday, unasked } from '../lib/lesson'
 import { dayCounts, nextDueDate, recalledCount, unseenOf } from '../lib/piggy'
 import { getLesson, getSave, today } from '../state'
+import { Row } from '../ui/Rows'
 import { cardsWord } from './cards-text'
 import type { Route } from './Today'
 
-/** Карточка «Копилка» на главном экране: сколько карточек ждёт сегодня или сколько вопросов осталось в уроке. Данные наборов не грузит. */
+/** Строка «Копилка» на главном экране: сколько карточек ждёт сегодня или сколько вопросов осталось в уроке. Данные наборов не грузит. */
 export function PiggyCard({ go }: { go: (r: Route) => void }) {
   const save = getSave()
   const date = today()
@@ -24,11 +25,7 @@ export function PiggyCard({ go }: { go: (r: Route) => void }) {
     : total > 0 ? `Ждёт ${total} ${cardsWord(total)}`
     : next ? `На сегодня всё. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'На сегодня всё'
   return (
-    <section className="train-card tile piggy-card" data-testid="piggy-card-home" aria-labelledby="piggy-title">
-      <h2 id="piggy-title">Копилка</h2>
-      <p className="when" data-testid="piggy-home-line">{line}</p>
-      {recalled > 0 && <p className="hint small" data-testid="piggy-home-recalled">Вспомнил сам: {recalled}</p>}
-      <button className="btn" data-testid="piggy-open" onClick={() => go('piggy')}>{sets.length === 0 ? 'Выбрать, что учить' : begun ? 'Продолжить' : total > 0 ? 'Учить' : 'Открыть'}</button>
-    </section>
+    <Row id="piggy-card-home" testId="piggy-open" title="Копилка" onClick={() => go('piggy')}
+      sub={<><span data-testid="piggy-home-line">{line}</span>{recalled > 0 && <span data-testid="piggy-home-recalled">Вспомнил сам: {recalled}</span>}</>} />
   )
 }

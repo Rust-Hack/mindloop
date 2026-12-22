@@ -5,6 +5,7 @@ import { speed, TEST } from '../../state'
 import { feedback } from '../../ui/feedback'
 import { Glyph } from '../../ui/Glyph'
 import { useCountdown } from '../../ui/pause'
+import { TaskTop } from '../../ui/TaskTop'
 import type { TaskProps } from './props'
 
 /** «Смена правил»: правило «по цвету» или «по форме» меняется; нажми образец, который подходит карточке по этому правилу. */
@@ -33,11 +34,12 @@ export function ShiftTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
   const cls = (side: 'left' | 'right') => (picked === null ? '' : side === c.answer ? 'good' : side === picked ? 'bad' : '')
   return (
     <div className="task center" data-testid="shift" data-answer={TEST && picked === null ? c.answer : undefined}>
-      <p className="prompt">{i + 1} из {set.cards.length}</p>
+      <TaskTop n={i + 1} of={set.cards.length} timer={{ on: picked === null, ms: set.seconds * 1000, key: `${i}-${picked === null}` }} />
       <p className={`rule-pill ${changed ? 'changed' : ''}`} data-testid="shift-rule" aria-live="polite">
         Сейчас по {c.rule === 'color' ? 'цвету' : 'форме'}{changed ? ' — правило сменилось' : ''}
       </p>
       <div className="shift-card"><Glyph id={c.card} size={96} /></div>
+      <p className="hint late" role="status">{picked === 'time' ? 'Время вышло' : ''}</p>
       <div className="opts2 shift-opts">
         {(['left', 'right'] as const).map((side) => (
           <button key={side} className={`opt glyph-opt ${cls(side)}`} data-side={side} disabled={picked !== null} onClick={() => choose(side)} aria-label={glyphName(side === 'left' ? c.left : c.right)}>
@@ -45,8 +47,6 @@ export function ShiftTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
           </button>
         ))}
       </div>
-      {picked === 'time' && <p className="hint">Время вышло</p>}
-      <div className={`timer ${picked === null ? 'run' : ''}`} style={{ animationDuration: `${set.seconds}s` }} key={`${i}-${picked === null}`} />
     </div>
   )
 }

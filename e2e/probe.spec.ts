@@ -54,8 +54,8 @@ test('первая тренировка начинается с контроль
   test.setTimeout(120_000)
   const errors = watchErrors(page)
   await open(page, D0, '&short=1')
-  await expect(page.getByTestId('probe-line')).toContainText('Контрольный замер, около 6 минут. Сделай в первую неделю, чтобы было с чем сравнивать')
-  await expect(page.getByTestId('train-start')).toHaveText('Начать тренировку')
+  await expect(page.getByTestId('probe-line')).toContainText('Около 6 минут. Сделай в первую неделю, чтобы было с чем сравнивать')
+  await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   await page.getByTestId('probe-start').click()
   await playProbe(page)
   await expect(page.getByTestId('probe-summary')).toBeVisible()
@@ -68,10 +68,12 @@ test('первая тренировка начинается с контроль
   expect(saved.training.done).toEqual([]) // замер не считается тренировкой
   await page.getByRole('button', { name: 'Готово' }).click()
   await expect(page.getByTestId('train-when')).toHaveText('Сегодня день тренировки')
-  await expect(page.getByTestId('train-start')).toHaveText('Начать тренировку')
+  await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   // следующий — не раньше чем через 4 недели
-  await expect(page.getByTestId('probe-line')).toContainText('следующий — с 4 января')
   await expect(page.getByTestId('probe-start')).toHaveCount(0)
+  await page.getByTestId('train-start').click()
+  await page.getByRole('button', { name: 'Дни и подробности' }).click()
+  await expect(page.getByTestId('probe-wait')).toContainText('следующий — с 4 января')
   expect(errors).toEqual([])
 })
 
@@ -82,7 +84,7 @@ test('через 4 недели замер снова предлагается; 
   await page.evaluate((h) => window.mindloop!.inject({ probes: [{ date: '2026-12-07', index: 0, ...h }] }), high)
   await expect(page.getByTestId('probe-start')).toHaveCount(0) // 27 дней
   await page.evaluate(() => window.mindloop!.setDate('2027-01-04')) // 28 дней
-  await expect(page.getByTestId('probe-line')).toContainText('Пора на контрольный замер')
+  await expect(page.getByTestId('probe-line')).toContainText('Пора: прошло 4 недели')
   await page.getByTestId('probe-start').click()
   await playProbe(page)
   await expect(page.getByTestId('probe-headline')).toContainText('ниже')
@@ -156,10 +158,12 @@ test('миграция: данные версии 0.2 в браузере отк
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
   await expect(page.getByTestId('train-card')).toBeVisible()
+  await page.getByTestId('train-start').click()
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   await page.getByTestId('days').getByRole('button', { name: 'пт' }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-  expect(raw.schema).toBe(7)
+  expect(raw.schema).toBe(8)
   expect(raw.days['2026-11-30'].tasks.find).toEqual({ correct: 5, total: 6 })
   expect(raw.seenHowTo).toEqual({ find: true })
   expect(raw.training.days).toEqual([1, 3, 5, 6])

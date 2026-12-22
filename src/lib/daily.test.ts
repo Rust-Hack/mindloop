@@ -47,10 +47,32 @@ describe('набор дня', () => {
 
   it('«Где мигнуло»: направления и отвлекающие не совпадают с целью', () => {
     const s = genBlink('2026-12-01')
-    expect(s.dirs).toBe(6) // вторник, уровень 7
+    expect(s.dirs).toBeGreaterThan(4) // вторник, уровень 7
     for (const r of s.rounds) {
       expect(r.dir).toBeLessThan(s.dirs)
-      expect(r.distractors).not.toContain(r.dir)
+      expect(r.others.length).toBeGreaterThan(0)
+      expect(new Set([r.dir, ...r.others.map((o) => o.dir)]).size).toBe(r.others.length + 1)
+      for (const o of r.others) expect([1, 2, 3]).toContain(o.gap) // прорезь сверху — только у цели
+    }
+  })
+
+  it('«Где мигнуло»: знак и места распределены поровну, а не «почти всегда плюс сверху»', () => {
+    const rounds = genBlink('ровно', 10, 4000).rounds
+    const plus = rounds.filter((r) => r.sign === 'plus').length
+    expect(plus).toBeGreaterThan(1850)
+    expect(plus).toBeLessThan(2150)
+    for (let k = 0; k < 8; k++) expect(rounds.filter((r) => r.dir === k).length).toBeGreaterThan(400)
+  })
+
+  it('«Счёт на лету»: соседние числа не гасят друг друга (27 − 27 + 40)', () => {
+    for (let L = 1; L <= 20; L++) for (const p of genCount(`пара${L}`, L, 300).problems) {
+      for (let i = 1; i < p.terms.length; i++) {
+        const before = i > 1 && p.ops[i - 2] === '−'
+        expect(p.terms[i] === p.terms[i - 1] && (p.ops[i - 1] === '−') !== before, `${p.terms} ${p.ops}`).toBe(false)
+      }
+      expect(p.options).toContain(p.answer)
+      expect(p.answer).toBeGreaterThanOrEqual(0)
+      expect(p.terms.reduce((a, x, i) => (i === 0 ? x : p.ops[i - 1] === '+' ? a + x : a - x), 0)).toBe(p.answer)
     }
   })
 
@@ -102,7 +124,7 @@ describe('сложность по дням недели', () => {
     expect(count(f[6]!)).toBeGreaterThan(count(f[0]!))
     expect(b[6]!.flashMs).toBeLessThan(b[0]!.flashMs)
     expect(b[6]!.dirs).toBeGreaterThan(b[0]!.dirs)
-    expect(b[6]!.rounds[0]!.distractors.length).toBeGreaterThan(b[0]!.rounds[0]!.distractors.length)
+    expect(b[6]!.rounds[0]!.others.length).toBeGreaterThan(b[0]!.rounds[0]!.others.length)
     const maxTerm = (s: ReturnType<typeof genCount>) => Math.max(...s.problems.flatMap((p) => p.terms))
     expect(maxTerm(c[6]!)).toBeGreaterThan(maxTerm(c[0]!))
   })

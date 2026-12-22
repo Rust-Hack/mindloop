@@ -55,7 +55,7 @@ describe('ход вызова: выход и продолжение, без пе
     p = completeStep(answers(p, Array(8).fill(true))).progress
     const last = completeStep(answers(p, Array(6).fill(true)))
     expect(last.finished).toBe(true)
-    expect(toDayRecord(last.progress)).toEqual({ date: '2026-12-21', memorized: false, yesterday: null, tasks: { find: { correct: 6, total: 6 }, blink: { correct: 8, total: 8 }, count: { correct: 6, total: 6 } } })
+    expect(toDayRecord(last.progress)).toEqual({ date: '2026-12-21', memorized: false, yesterday: null, blinkGen: 2, tasks: { find: { correct: 6, total: 6 }, blink: { correct: 8, total: 8 }, count: { correct: 6, total: 6 } } })
   })
 
   it('старая попытка вне зачёта капсулу не собирает', () => {
@@ -76,6 +76,7 @@ describe('ход вызова: выход и продолжение, без пе
     expect(toDayRecord(last.progress)).toEqual({
       date: '2026-12-01', memorized: true,
       yesterday: { correct: 4, total: 5 },
+      blinkGen: 2,
       tasks: { find: { correct: 6, total: 6 }, blink: { correct: 8, total: 8 }, count: { correct: 4, total: 6 } },
       recall: { correct: 1, total: 1 },
     })

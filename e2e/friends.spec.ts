@@ -131,7 +131,7 @@ test('нет связи: друзья пишут «нет связи», игра
   expect((await page.evaluate(() => window.mindloop!.save())).friends.sent).toEqual([]) // результат ждёт
   await page.getByRole('button', { name: 'Назад' }).click()
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible() // главный экран живой
-  await expect(page.getByRole('button', { name: 'Начать тренировку' })).toBeVisible()
+  await expect(page.getByTestId('train-start')).toBeVisible()
   await page.evaluate(() => window.mindloop!.net!.offline(false))
   await page.getByTestId('friends-open').click()
   await expect(page.getByTestId('friend-row')).toHaveCount(1)

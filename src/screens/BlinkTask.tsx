@@ -1,58 +1,103 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { RunningGame } from '../game/blink'
-import { genBlink } from '../lib/daily'
-import { TEST, speed } from '../state'
-import { LoadFailed } from '../ui/LoadFailed'
+import { useEffect, useMemo, useState } from 'react'
+import { BLINK_MASK_MS, genBlink, type BlinkSign } from '../lib/daily'
+import { speed, TEST } from '../state'
 import { feedback } from '../ui/feedback'
-import { isPaused, usePaused } from '../ui/pause'
+import { useCountdown, usePaused } from '../ui/pause'
+import { TaskTop } from '../ui/TaskTop'
 
-/** Касание засчитываем не дальше 32 точек от кружка — только там, где задан `strict` (подбор уровня). */
-const TAP_RADIUS = 32
+/** Показ (от «смотри» до штриховки) → знак → место → разбор. */
+type Phase = 'intro' | 'ready' | 'flash' | 'mask' | 'sign' | 'place' | 'result'
+const SHOW: Phase[] = ['intro', 'ready', 'flash', 'mask']
+const SIGNS: BlinkSign[] = ['plus', 'cross']
+const SIGN_NAME: Record<BlinkSign, string> = { plus: 'плюс', cross: 'крест' }
+/** Куда смотрит прорезь: 0 — вверх (это цель), дальше по часовой. */
+const GAP_UP = 0
 
-export function BlinkTask({ date, level, rounds, startAt, onAnswer, onDone, strict = false, onReady }: { strict?: boolean; /** Сцена загрузилась, пошёл первый показ. */ onReady?: () => void; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
-  const [tries, setTries] = useState(0)
-  const set = useMemo(() => genBlink(date, level, rounds), [date, level, rounds])
-  const game = useRef<RunningGame | null>(null)
-  const start = useRef(startAt) // только с какой попытки начали; дальше ход ведёт сама сцена
-  const done = useRef(onDone)
-  const answer = useRef(onAnswer)
-  const ready = useRef(onReady)
-  useEffect(() => { done.current = onDone; answer.current = onAnswer; ready.current = onReady })
-  const paused = usePaused()
-
-  useEffect(() => {
-    let cancelled = false
-    // Phaser грузится только здесь, когда дошли до «Где мигнуло», а не на главном экране.
-    import('../game/blink').then((m) => {
-      if (cancelled || !box.current) return
-      game.current = m.startBlink(box.current, set, {
-        startRound: start.current,
-        onAnswer: (ok) => { feedback(ok); answer.current(ok) },
-        pace: Math.max(speed, 0.2),
-        onDone: () => done.current(),
-        ...(strict ? { tapRadius: TAP_RADIUS } : {}),
-        ...(TEST ? { testTarget: (p: { x: number; y: number } | null) => { if (window.mindloop) window.mindloop.blinkTarget = p } } : {}),
-      })
-      game.current.hold(isPaused())
-      setState('ready')
-      ready.current?.()
-    }, () => { if (!cancelled) setState('failed') })
-    return () => {
-      cancelled = true
-      game.current?.destroy()
-      game.current = null
-      if (window.mindloop) window.mindloop.blinkTarget = null
-    }
-  }, [set, tries, strict])
-
-  useEffect(() => { game.current?.hold(paused) }, [paused])
-
-  if (state === 'failed') return <LoadFailed tries={tries} onRetry={() => { setState('loading'); setTries(tries + 1) }} />
+/** Кольцо с прорезью. Все кольца одного размера и цвета: отличается только прорезь. */
+export function Ring({ gap, size = 40 }: { gap: number; size?: number }) {
   return (
-    <div className="stage" ref={box} data-testid="stage">
-      {state === 'loading' && <p className="hint">Загружаю…</p>}
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" strokeWidth="6" pathLength="100" strokeDasharray="82 18" transform={`rotate(${gap * 90 - 90 + 32.4} 20 20)`} />
+    </svg>
+  )
+}
+export function Sign({ id, size = 40 }: { id: BlinkSign; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+      <path d="M20 6V34M6 20H34" stroke="currentColor" strokeWidth="6" strokeLinecap="round" transform={id === 'cross' ? 'rotate(45 20 20)' : undefined} />
+    </svg>
+  )
+}
+
+/** «Где мигнуло»: за один взгляд поймать знак в центре и кольцо с прорезью сверху у края. Верно — только если совпало и то и другое.
+ *  Пауза посреди показа — попытка показывается заново: недосмотренная вспышка не ошибка. */
+export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDone }: { date: string; level?: number; rounds?: number; /** Проба: своя длина вспышки. */ slowMs?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
+  const set = useMemo(() => genBlink(date, level, rounds), [date, level, rounds])
+  const [round, setRound] = useState(startAt)
+  const [phase, setPhase] = useState<Phase>('intro')
+  const [sign, setSign] = useState<BlinkSign | null>(null)
+  const [place, setPlace] = useState(-1)
+  const paused = usePaused()
+  const pace = Math.max(speed, 0.2)
+  const r = set.rounds[round]
+  const ok = !!r && sign === r.sign && place === r.dir
+
+  useEffect(() => { if (paused) setPhase((p) => (SHOW.includes(p) ? 'intro' : p)) }, [paused])
+  useCountdown(phase === 'intro', 600 * pace, round, () => setPhase('ready'))
+  useCountdown(phase === 'ready', 450 * pace, round, () => setPhase('flash'))
+  useCountdown(phase === 'flash', slowMs ?? set.flashMs, round, () => setPhase('mask'))
+  useCountdown(phase === 'mask', BLINK_MASK_MS, round, () => setPhase('sign'))
+  useCountdown(phase === 'result', (ok ? 700 : 1600) * pace, round, () => {
+    if (round + 1 >= set.rounds.length) onDone()
+    else { setRound(round + 1); setSign(null); setPlace(-1); setPhase('intro') }
+  })
+  if (!r) return null
+
+  const pickSign = (id: BlinkSign) => { if (phase === 'sign') { setSign(id); setPhase('place') } }
+  const pickPlace = (k: number) => {
+    if (phase !== 'place') return
+    const right = sign === r.sign && k === r.dir
+    feedback(right)
+    onAnswer(right)
+    setPlace(k)
+    setPhase('result')
+  }
+  const at = (k: number) => {
+    const a = -Math.PI / 2 + (2 * Math.PI * k) / set.dirs
+    return { left: `${50 + Math.cos(a) * 41}%`, top: `${50 + Math.sin(a) * 41}%` }
+  }
+  const gapAt = (k: number): number | undefined => (k === r.dir ? GAP_UP : r.others.find((o) => o.dir === k)?.gap)
+  const line = phase === 'sign' ? 'Какой знак был в центре?'
+    : phase === 'place' ? 'Где было кольцо с прорезью сверху?'
+    : phase !== 'result' ? 'Смотри в центр'
+    : ok ? 'Поймал оба!'
+    : `Знак — ${sign === r.sign ? 'верно' : 'нет'}, место — ${place === r.dir ? 'верно' : 'нет'}`
+
+  return (
+    <div className="task blink" data-testid="blink" data-phase={phase} data-answer={TEST && (phase === 'sign' || phase === 'place') ? `${r.sign}:${r.dir}` : undefined}>
+      <TaskTop n={round + 1} of={set.rounds.length} />
+      <p className="prompt" role="status">{line}</p>
+      <div className="blink-field">
+        <div className="blink-center">
+          {phase === 'intro' && <span className="blink-dot" />}
+          {phase === 'ready' && <span className="blink-dot on" />}
+          {(phase === 'flash' || phase === 'result') && <Sign id={r.sign} />}
+          {phase === 'mask' && <span className="blink-mask" />}
+        </div>
+        {Array.from({ length: set.dirs }, (_, k) => {
+          const gap = gapAt(k)
+          const res = phase === 'result' ? (k === r.dir ? 'good' : k === place ? 'bad' : '') : ''
+          return (
+            <button key={k} className={`blink-spot ${phase === 'place' ? 'ask' : ''} ${res}`} style={at(k)} data-spot={k} disabled={phase !== 'place'} aria-label={`Место ${k + 1} из ${set.dirs}`} onClick={() => pickPlace(k)}>
+              {(phase === 'flash' || res === 'good') && gap !== undefined && <Ring gap={gap} />}
+              {phase === 'mask' && <span className="blink-mask" />}
+            </button>
+          )
+        })}
+      </div>
+      <div className="opts2 blink-signs" data-off={phase === 'sign' ? undefined : '1'}>
+        {SIGNS.map((id) => <button key={id} className="opt" data-sign={id} disabled={phase !== 'sign'} aria-label={SIGN_NAME[id]} onClick={() => pickSign(id)}><Sign id={id} /></button>)}
+      </div>
     </div>
   )
 }

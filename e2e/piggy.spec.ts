@@ -48,7 +48,7 @@ const met4 = (d: string) => ['w:apple', 'c:ru', 'w:bread', 'c:fr'].map((id) => (
 const next = (d: string) => new Date(Date.parse(d) + 86_400_000).toISOString().slice(0, 10)
 
 test.describe('Копилка', () => {
-  test('главный экран: плитка «Копилка» рядом с «Тренировкой», без выбранного набора; данные наборов не грузятся', async ({ page }) => {
+  test('главный экран: строка «Копилка» под «Тренировкой», без выбранного набора; данные наборов не грузятся', async ({ page }) => {
     const errors = watchErrors(page)
     const urls: string[] = []
     page.on('request', (r) => urls.push(r.url()))
@@ -57,13 +57,12 @@ test.describe('Копилка', () => {
     await expect(page.getByTestId('piggy-home-line')).toHaveText('Английские слова и столицы')
     await expect(page.getByTestId('piggy-home-recalled')).toHaveCount(0)
     const btn = page.getByTestId('piggy-open')
-    await expect(btn).toHaveText('Выбрать, что учить')
     expect((await btn.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    // «Тренировка» и «Копилка» — две плитки в одном ряду
+    // строка целиком — кнопка, под «Тренировкой»
     const a = (await page.getByTestId('train-card').boundingBox())!
     const b = (await page.getByTestId('piggy-card-home').boundingBox())!
-    expect(Math.abs(a.y - b.y)).toBeLessThan(2)
-    expect(b.x).toBeGreaterThan(a.x + a.width - 2)
+    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
+    expect(b.width).toBeGreaterThan(300)
     expect(urls.some((u) => /words-en|countries|Piggy/i.test(u))).toBe(false)
     await openPiggy(page)
     expect(urls.some((u) => /Piggy/i.test(u))).toBe(true)
@@ -593,7 +592,7 @@ test.describe('Копилка', () => {
     await page.getByTestId('set-words').click()
     await page.getByRole('button', { name: 'Назад' }).click()
     const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-    expect(raw.schema).toBe(7)
+    expect(raw.schema).toBe(8)
     expect(raw.piggy.sets).toEqual(['words'])
     expect(Object.keys(raw.days)).toEqual(['2026-12-05'])
     expect(raw.training.levels).toEqual({ find: 9 })

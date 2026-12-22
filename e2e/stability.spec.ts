@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { open, watchErrors } from './helpers.ts'
+import { answerBlink, open, watchErrors } from './helpers.ts'
 import { answerSet, beginTraining, session, startBlock, withProbe } from './trainhelpers.ts'
 
 const SUN = '2026-12-13' // воскресенье: на пример 5 секунд, это самый короткий срок
@@ -109,18 +109,17 @@ test('свернули игру: время стоит, после возвра�
 test('«Где мигнуло»: пауза посреди показа — попытка показывается заново, ошибки нет', async ({ page }) => {
   const errors = watchErrors(page)
   await atStep(page, SUN, 2)
-  await expect(page.locator('.stage canvas')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('blink')).toBeVisible()
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.waitForTimeout(1500)
-  expect(await page.evaluate(() => window.mindloop!.blinkTarget)).toBeNull() // без паузы место уже спросили бы
+  await expect(page.getByTestId('blink')).toHaveAttribute('data-phase', 'intro') // без паузы место уже спросили бы
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Остаться' }).click()
-  await page.waitForFunction(() => !!window.mindloop?.blinkTarget, null, { timeout: 8000 })
+  await page.locator('[data-testid=blink][data-answer]').waitFor({ timeout: 8000 })
   expect((await progress(page))?.done).toBe(0)
   // пауза, когда место уже спросили: вопрос ждёт, ответ принимается один раз
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Остаться' }).click()
-  const t = await page.evaluate(() => window.mindloop!.blinkTarget!)
-  await page.mouse.click(t.x, t.y)
+  await answerBlink(page)
   await expect.poll(async () => (await progress(page))?.done).toBe(1)
   expect((await progress(page))?.correct).toBe(1)
   expect(errors).toEqual([])
@@ -159,7 +158,7 @@ test('тренировку открыли и закрыли без ответа:
   await expect(page.getByRole('button', { name: 'Завершить занятие' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Выйти' }).click()
   expect(await session(page)).toBeNull()
-  await expect(page.getByTestId('train-start')).toHaveText('Начать тренировку')
+  await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   await expect(page.getByTestId('probe-start')).toBeVisible()
   // и из самого задания, если ответа ещё не было
   await beginTraining(page)
@@ -173,7 +172,7 @@ test('тренировку открыли и закрыли без ответа:
   await answerSet(page, 'find', 1)
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти', exact: true }).click()
-  await expect(page.getByTestId('train-start')).toContainText('Продолжить тренировку')
+  await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок')
   await page.getByTestId('probe-start').click()
   await expect(page.getByTestId('probe-intro')).toBeVisible()
 })
@@ -192,14 +191,13 @@ test('«Завершить занятие совсем» из задания: ч
   expect(t.done).toEqual([])
 })
 
-test('обрыв сети на «Где мигнуло»: «Повторить» или «Выйти», ответы целы, штрафа нет', async ({ page }) => {
-  await page.route(/assets\/blink-.*\.js/, (r) => r.abort())
-  await atStep(page, SUN, 2)
-  await expect(page.getByTestId('load-failed')).toContainText('Не загрузилось')
-  expect(await progress(page)).toMatchObject({ n: 2, done: 0 })
-  await page.unroute(/assets\/blink-.*\.js/)
-  await page.getByRole('button', { name: 'Повторить' }).click()
-  await expect(page.locator('.stage canvas')).toBeVisible({ timeout: 15_000 })
+test('обрыв сети посреди вызова: «Где мигнуло» уже в игре и ничего не догружает', async ({ page, context }) => {
+  await open(page, SUN)
+  await context.setOffline(true)
+  await page.evaluate((p) => window.mindloop!.inject(p as never), { seenHowTo: { blink: true }, progress: { v: 2, date: SUN, hadYesterday: false, n: 2, done: 0, correct: 0, tasks: {}, yesterday: null } })
+  await page.getByRole('button', { name: 'Продолжить' }).click()
+  await answerBlink(page)
+  expect(await progress(page)).toMatchObject({ n: 2, done: 1, correct: 1 })
 })
 
 test('обрыв сети на «Копилке»: не пустой экран, можно повторить и уйти назад', async ({ page }) => {

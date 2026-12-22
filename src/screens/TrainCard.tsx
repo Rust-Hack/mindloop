@@ -1,57 +1,53 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { probeStatus, weekCount, whenText } from '../lib/schedule'
 import { dayMonth, daysBetween } from '../lib/dates'
 import { activeProbe, activeTrain } from '../lib/training'
 import { getSave, today } from '../state'
 import { Days } from '../ui/Days'
+import { Row } from '../ui/Rows'
 import type { Route } from './Today'
 
 export const HONEST = 'Для разминки хватит вызова дня. Полная тренировка — 2–3 раза в неделю по 20–30 минут: так устроены занятия в исследованиях. Пользу не обещаем.'
-export const PROBE_FIRST = 'Контрольный замер, около 6 минут. Сделай в первую неделю, чтобы было с чем сравнивать.'
+export const PROBE_FIRST = 'Около 6 минут. Сделай в первую неделю, чтобы было с чем сравнивать.'
 
-/** Карточка «Тренировка» на главном экране: заголовок, когда следующая и кнопка — сразу; дни и пояснения ниже.
- *  Контрольный замер — отдельная карточка: он не тренировка и не ставит «Сегодня уже занимался». */
-export function TrainCard({ go, rerender, piggy }: { go: (r: Route) => void; rerender: () => void; piggy?: ReactNode }) {
+/** Строка «Тренировка» на главном экране: когда следующая или что осталось доиграть. */
+export function TrainRow({ go }: { go: (r: Route) => void }) {
+  const t = getSave().training
+  const date = today()
+  const train = activeTrain(t)
+  return <Row id="train-card" testId="train-start" title="Тренировка" subId="train-when" sub={train ? `Продолжить · блок ${train.block + 1} из ${train.plan.length}` : whenText(t.days, date, t.done.includes(date))} onClick={() => go('training')} />
+}
+
+/** Строка «Контрольный замер»: видна, только когда его пора сделать или закончить. Он не тренировка и не ставит «Сегодня уже занимался». */
+export function ProbeRow({ go }: { go: (r: Route) => void }) {
+  const save = getSave()
+  const probe = activeProbe(save.training)
+  const status = probeStatus(save.probes, today())
+  if (!probe && status.kind === 'wait') return null
+  const line = probe ? `Продолжить · задание ${probe.block + 1} из ${probe.plan.length}` : status.kind === 'first' ? PROBE_FIRST : 'Пора: прошло 4 недели. Около 6 минут.'
+  return <Row id="probe-card" testId="probe-start" title="Контрольный замер" subId="probe-line" sub={line} onClick={() => go('probe')} />
+}
+
+/** «Дни и подробности» на экране выбора тренировки: дни занятий, счёт недели и когда следующий замер. */
+export function TrainDetails({ rerender }: { rerender: () => void }) {
   const [open, setOpen] = useState(false)
   const save = getSave()
   const t = save.training
   const date = today()
-  const train = activeTrain(t)
-  const probe = activeProbe(t)
   const status = probeStatus(save.probes, date)
-  const doneToday = t.done.includes(date)
   const nWeek = weekCount(t.done, date)
   const nShort = weekCount(t.short, date)
-
-  const probeLine = probe ? `Замер начат: задание ${probe.block + 1} из ${probe.plan.length}.`
-    : status.kind === 'first' ? PROBE_FIRST
-    : status.kind === 'due' ? 'Пора на контрольный замер: прошло 4 недели. Около 6 минут.'
-    : `Контрольный замер раз в 4 недели. Последний: ${dayMonth(status.last)}, следующий — с ${dayMonth(status.from)} (через ${daysBetween(date, status.from)} дн.).`
-  const canProbe = probe !== null || status.kind !== 'wait'
-
   return (
-    <>
-      <div className="duo">
-        <section className="train-card tile" data-testid="train-card" aria-labelledby="train-title">
-          <h2 id="train-title">Тренировка</h2>
-          <p className="when" data-testid="train-when">{whenText(t.days, date, doneToday)}</p>
-          <button className="btn" data-testid="train-start" onClick={() => go('training')}>{train ? `Продолжить тренировку · блок ${train.block + 1} из ${train.plan.length}` : 'Начать тренировку'}</button>
-        </section>
-        {piggy}
-      </div>
-      <section className="train-card train-more">
-        <div className={`extra ${open ? 'open' : ''}`}>
-          <p className="hint small" data-testid="train-week">Полная: около 25 минут, 4 блока. Короткая: около 5 минут, 2 задания.{nWeek + nShort > 0 ? ` На этой неделе полных: ${nWeek}, коротких: ${nShort}.` : ''}</p>
+    <section className="train-more">
+      <button className="link more" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Свернуть' : 'Дни и подробности'}</button>
+      {open && (
+        <div className="chart-card extra">
+          <p className="hint small" data-testid="train-week">{nWeek + nShort > 0 ? `На этой неделе полных: ${nWeek}, коротких: ${nShort}.` : 'На этой неделе занятий ещё не было.'}</p>
           <Days days={t.days} onChange={rerender} />
           <p className="hint small" data-testid="honest">{HONEST}</p>
+          {status.kind === 'wait' && <p className="hint small" data-testid="probe-wait">Контрольный замер раз в 4 недели. Последний: {dayMonth(status.last)}, следующий — с {dayMonth(status.from)} (через {daysBetween(date, status.from)} дн.).</p>}
         </div>
-        <button className="link more" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Свернуть' : 'Дни и подробности'}</button>
-      </section>
-      <section className="train-card probe-card" data-testid="probe-card" aria-labelledby="probe-card-title">
-        <h2 id="probe-card-title">Контрольный замер</h2>
-        <p className="hint small" data-testid="probe-line">{probeLine}</p>
-        {canProbe && <button className="btn secondary" data-testid="probe-start" onClick={() => go('probe')}>{probe ? 'Продолжить замер' : 'Сделать замер'}</button>}
-      </section>
-    </>
+      )}
+    </section>
   )
 }

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { addDays, dayMonth } from '../lib/dates'
 import { levelForDate } from '../lib/difficulty'
 import { STEP_TOTAL, completeStep, currentStep, recordAnswer, skipForOld, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
-import { TASKS, type DayRecord } from '../lib/score'
-import { addMiss, beginCall, commitDay, getOld, getProgress, getSave, patch, setOld, setProgress, yesterdayRecord } from '../state'
+import type { DayRecord } from '../lib/score'
+import { addMiss, beginCall, commitDay, dropOld, getOld, getProgress, getSave, patch, setOld, setProgress, yesterdayRecord } from '../state'
 import { Bar } from '../ui/Bar'
+import { DayResult } from '../ui/DayResult'
 import { Play } from '../ui/Play'
 import { BlinkTask } from './BlinkTask'
 import { CapsuleMake } from './CapsuleMake'
@@ -35,7 +36,8 @@ function initial(date: string, counted: boolean): Progress {
   }
   const p = getProgress()
   if (p && p.date === date) return p
-  if (p) setOld(getOld(date), date)
+  const before = getOld(date)
+  if (before) setOld(before)
   return beginCall(date, yesterdayRecord(date)?.memorized === true)
 }
 
@@ -70,7 +72,7 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
     const finished = last || !currentStep(progress)
     if (finished) over.current = true
     if (finished && !counted) {
-      setOld(null)
+      dropOld(date)
       setResult(toDayRecord(progress))
     } else if (finished) {
       const day = toDayRecord(progress)
@@ -81,7 +83,7 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
       update(progress, false, noCapsule)
       setIntro(true)
     }
-  }, [update, onFinish, counted])
+  }, [update, onFinish, counted, date])
 
   // Вышли в момент, когда последний ответ шага уже дан, — шаг закрываем сразу при возврате.
   useEffect(() => {
@@ -96,12 +98,11 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   const onSkip = useCallback(() => complete(n, true), [complete, n])
 
   if (result) {
-    const parts = TASKS.map((t) => result.tasks[t.id]).filter((r) => !!r)
     return (
       <main className="screen" data-testid="old-result">
         <p className="eyebrow">Вне зачёта</p>
         <h2>Вызов за {dayMonth(date)} доигран</h2>
-        <p className="lead">{parts.reduce((a, r) => a + r.correct, 0)} из {parts.reduce((a, r) => a + r.total, 0)}</p>
+        <DayResult day={result} />
         <p className="hint">Серия, «Мой путь» и результат для друзей от этого не меняются.</p>
         <button className="btn" onClick={onExit}>На главный экран</button>
       </main>
@@ -111,7 +112,7 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   if (!step) return null
   const key = HOWTO_KEY[step]
   if (intro && key && !getSave().seenHowTo[key]) {
-    return <HowTo keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setIntro(false) }} />
+    return <HowTo onBack={onExit} keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setIntro(false) }} />
   }
 
   const start = p.done

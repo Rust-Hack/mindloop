@@ -21,6 +21,7 @@ for (const run of RUNS) {
     await open(page, '2026-12-07', '&plan=shift,next,order,palace&short=1&speed=0.2')
     await withProbe(page)
     await shot('today-card')
+    await page.getByTestId('train-start').click()
     await page.getByRole('button', { name: 'Дни и подробности' }).click()
     await shot('today-card-open')
     await page.evaluate(() => { window.mindloop!.loadDemo(true) })

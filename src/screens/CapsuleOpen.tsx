@@ -6,6 +6,7 @@ import { Mascot } from '../Mascot'
 import { closeCapsule, getSave, nowMs, openCapsule, patch, setCapsule } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph, ShapeMark } from '../ui/Glyph'
+import { Head } from '../ui/Head'
 
 const VERDICT: Record<Outcome, string> = { built: 'Точно!', hinted: 'Узнал верно!', missed: 'Вот эта пара' }
 const STATUS: Record<Outcome, string> = { built: 'собрал сам', hinted: 'узнал с подсказкой', missed: 'пока не получилось' }
@@ -17,13 +18,15 @@ function Build({ onCheck, onHint }: { onCheck: (g: string) => void; onHint: () =
   return (
     <>
       <div className="build-preview" data-testid="build-preview" aria-live="polite">
-        {shape && color ? <Glyph id={`${shape}-${color}`} size={96} /> : <span className="hint">{shape ? 'Теперь цвет' : color ? 'Теперь форма' : 'Выбери форму и цвет'}</span>}
+        {shape && color ? <Glyph id={`${shape}-${color}`} size={96} /> : <span className="build-empty hint">{shape ? 'Теперь цвет' : color ? 'Теперь форма' : 'Здесь появится значок'}</span>}
       </div>
+      <p className="build-name" aria-hidden="true">Форма</p>
       <div className="build-row shapes" role="group" aria-label="Форма">
         {SHAPES.map((s) => <button key={s} className="opt" data-shape={s} aria-pressed={shape === s} aria-label={shapeName(s)} onClick={() => setShape(s)}><ShapeMark shape={s} size={32} /></button>)}
       </div>
+      <p className="build-name" aria-hidden="true">Цвет</p>
       <div className="build-row colors" role="group" aria-label="Цвет">
-        {COLORS.map((c) => <button key={c} className="opt" data-color={c} aria-pressed={color === c} aria-label={colorName(c)} onClick={() => setColor(c)}><Glyph id={`circle-${c}`} size={32} /></button>)}
+        {COLORS.map((c) => <button key={c} className="opt" data-color={c} aria-pressed={color === c} aria-label={colorName(c)} onClick={() => setColor(c)}><Glyph id={`${shape ?? 'circle'}-${c}`} size={32} /></button>)}
       </div>
       <button className="btn" disabled={!shape || !color} onClick={() => onCheck(`${shape}-${color}`)}>Проверить</button>
       <button className="link" onClick={onHint}>Показать варианты</button>
@@ -81,7 +84,7 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
   if (!c) {
     return (
       <main className="screen">
-        <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Капсула</span></header>
+        <Head label="Капсула" onBack={onExit} />
         <p className="notice">Капсулы пока нет. Она появится в вызове дня.</p>
       </main>
     )
@@ -103,7 +106,7 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
 
   return (
     <main className="screen play" data-testid="capsule-open" data-word={pair.word}>
-      <header className="bar"><button className="link" onClick={onExit}>Выйти</button><span className="bar-label">Капсула · пара {i + 1} из {c.pairs.length}</span></header>
+      <Head label={`Капсула · пара ${i + 1} из ${c.pairs.length}`} onBack={onExit} text="Выйти" />
       <ol className="steps" aria-label={`Пара ${i + 1} из ${c.pairs.length}`}>{c.pairs.map((p, k) => <li key={p.word} className={k < i ? 'done' : k === i ? 'now' : ''} />)}</ol>
       <div className="task center">
         <p className="pair-word big" data-testid="capsule-word">{pair.word}</p>
