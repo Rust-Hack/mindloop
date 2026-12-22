@@ -110,8 +110,22 @@ export interface CountProblem {
 }
 export interface CountSet { seconds: number; problems: CountProblem[] }
 
-export function genCount(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.count): CountSet {
+/** Какие неверные варианты: 1 — рядом с верным (вызов дня), 2 — на уровнях от 6 ещё и с той же последней цифрой (тренировка). */
+export type CountGen = 1 | 2
+export const COUNT_GEN: CountGen = 2
+
+/** Два соседних десятка и две цифры: у каждой последней цифры по два ответа, поэтому одной её мало. */
+export function tensOptions(answer: number, r: Rng): number[] {
+  const t = Math.floor(answer / 10), u = answer % 10
+  const t2 = t === 0 ? 1 : r() < 0.5 ? t - 1 : t + 1
+  const near = Array.from({ length: 10 }, (_, d) => d).filter((d) => d !== u && Math.abs(d - u) <= 3)
+  const u2 = near[int(r, near.length)] as number
+  return shuffle([t, t2].flatMap((x) => [x * 10 + u, x * 10 + u2]), r)
+}
+
+export function genCount(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.count, gen: CountGen = 1): CountSet {
   const r = rngFor(date, 'count')
+  const ro = rngFor(date, 'count-options') // своя последовательность: сами примеры от вида вариантов не меняются
   const n = Math.round(atLevel(2, 3, 4, L))
   const max = Math.round(atLevel(20, 50, 100, L))
   const seconds = Math.round(atLevel(8, 5, 4, L))
@@ -131,7 +145,8 @@ export function genCount(date: string, L: number = levelForDate(date), rn: numbe
     }
     const opts = new Set<number>([acc])
     for (const d of shuffle(nearSteps, r)) if (opts.size < 4 && acc + d >= 0) opts.add(acc + d)
-    problems.push({ terms, ops, answer: acc, options: shuffle([...opts], r) })
+    const options = shuffle([...opts], r)
+    problems.push({ terms, ops, answer: acc, options: gen === 2 && L >= 6 ? tensOptions(acc, ro) : options })
   }
   return { seconds, problems }
 }

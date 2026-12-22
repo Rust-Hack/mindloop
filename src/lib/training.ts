@@ -124,7 +124,7 @@ export function swapTask(t: TrainingData, i: number, rng: () => number): Trainin
 
 export function newSession(kind: TrainSession['kind'], date: string, seed: string, plan: string[], t: TrainingData, format?: 'short'): TrainSession {
   return {
-    ...(format ? { format } : {}),
+    ...(format ? { format } : {}), ...(kind === 'train' ? { gen: 2 as const } : {}),
     kind, id: `${date}:${seed}`, startedOn: date, seed, plan, block: 0, set: 0, done: 0, correct: 0,
     blockFrom: kind === 'train' ? playLevel(t, plan[0] as string) : 0, blockCorrect: 0, blockTotal: 0, log: [], partial: {},
   }

@@ -336,4 +336,12 @@ describe('хранилище', () => {
     expect(got.training.levels).toEqual({ count: 6 })
     expect(got.training.blocks).toEqual([b, { ...b, back: true, called: true }, b])
   })
+  it('вид вариантов в начатом занятии: метка 2 читается, старое занятие остаётся без неё', () => {
+    const st = fakeStorage()
+    vi.stubGlobal('localStorage', st)
+    const session = { kind: 'train', id: 'a', startedOn: '2026-12-22', seed: 's', plan: ['count'], block: 0, set: 0, done: 3, correct: 3 }
+    const read = (gen?: unknown) => { st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 7, training: { session: { ...session, gen } } })); return loadSave().training.session }
+    expect(read(2)).toMatchObject({ done: 3, gen: 2 })
+    for (const bad of [undefined, 1, '2', 7]) expect(read(bad)).not.toHaveProperty('gen')
+  })
 })

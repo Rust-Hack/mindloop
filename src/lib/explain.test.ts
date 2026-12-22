@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { genCount, type CountProblem } from './daily'
-import { exprOf, nextKind, similarCount, similarNext, solveCount, type Sum } from './explain'
+import { exprOf, nextKind, similarCount, similarNext, onlyTens, solveCount, type Sum } from './explain'
 import { addTo, missToReview, MISSES_KEPT, type Miss } from './misses'
 import { genNext } from './next'
 
@@ -42,6 +42,14 @@ describe('разбор примера на счёт', () => {
       for (const q of list) { expect(q.options).toContain(q.answer); expect(calc(exprOf(q))).toBe(q.answer) }
       expect(list.filter((q) => solveCount(q).trick === solveCount(p).trick).length, `${exprOf(p)} уровень ${L}`).toBeGreaterThanOrEqual(2)
     }
+  })
+
+  it('ошибка только в десятках', () => {
+    expect(onlyTens(28, 38)).toBe(true)
+    expect(onlyTens(28, 8)).toBe(true)
+    expect(onlyTens(28, 28)).toBe(false)
+    expect(onlyTens(28, 29)).toBe(false)
+    expect(solveCount({ terms: [42, 21, 68, 61], ops: ['−', '+', '−'], answer: 28 }).lines).toEqual(['+68 и −61 вместе — это +7.', '42 − 21 + 7 = 28'])
   })
 
   it('похожие ряды — того же вида и другие', () => {

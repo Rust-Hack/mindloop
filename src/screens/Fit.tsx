@@ -14,6 +14,7 @@ import { Bar } from '../ui/Bar'
 import { useCountdown } from '../ui/pause'
 import { Play } from '../ui/Play'
 import { BlinkTask } from './BlinkTask'
+import { COUNT_GEN } from '../lib/daily'
 import { CountTask } from './CountTask'
 import { FindTask } from './FindTask'
 import { NextTask } from './train/NextTask'
@@ -94,7 +95,7 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
     const common = { seed: series.seed, level: series.level, rounds: series.n }
     if (id === 'find') body = <FindTask key={k} {...p} date={series.seed} level={series.level} rounds={series.n} />
     else if (id === 'blink') body = <BlinkTask key={k} {...p} strict onReady={() => setReady(true)} date={series.seed} level={series.level} rounds={series.n} />
-    else if (id === 'count') body = <CountTask key={k} {...p} date={series.seed} level={series.level} rounds={series.n} />
+    else if (id === 'count') body = <CountTask key={k} {...p} gen={COUNT_GEN} date={series.seed} level={series.level} rounds={series.n} />
     else if (id === 'shift') body = <ShiftTask key={k} {...p} {...common} />
     else if (id === 'next') body = <NextTask key={k} {...p} {...common} />
     else if (id === 'order') body = <OrderTask key={k} {...p} {...common} />

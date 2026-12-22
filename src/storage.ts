@@ -171,7 +171,7 @@ function parseSession(x: unknown): TrainSession | null {
   const plan = strs(x.plan)
   if (plan.length === 0) return null
   return {
-    ...(x.format === 'short' ? { format: 'short' as const } : {}),
+    ...(x.format === 'short' ? { format: 'short' as const } : {}), ...(x.gen === 2 ? { gen: 2 as const } : {}),
     kind: x.kind, id: str(x.id), startedOn: str(x.startedOn), seed: str(x.seed), plan, block: num(x.block), set: num(x.set),
     done: num(x.done), correct: num(x.correct), blockFrom: num(x.blockFrom), blockCorrect: num(x.blockCorrect), blockTotal: num(x.blockTotal),
     log: Array.isArray(x.log) ? x.log.map(parseLog).filter((l): l is BlockLog => !!l) : [],

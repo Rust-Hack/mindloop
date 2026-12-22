@@ -1,5 +1,5 @@
 // «Разобрать ошибку»: один приём для примера на счёт и похожие новые примеры. Чистые функции: проверяются Vitest.
-import { genCount, type CountProblem } from './daily'
+import { genCount, type CountGen, type CountProblem } from './daily'
 import { genNext, type NextItem } from './next'
 
 export type Trick = 'net' | 'tens' | 'near' | 'cross' | 'split' | 'steps'
@@ -36,7 +36,7 @@ export function solveCount(p: Sum): Solved {
   const ds = deltasOf(p)
   // круглое число сразу: 19 + 21 − 30 — сначала 19 + 21 = 40 (а не 19 − 9)
   const zero = ds.some((a, i) => ds.some((b, j) => j > i && a + b === 0))
-  const round = zero ? -1 : ds.findIndex((d) => d % 10 !== 0 && (first + d) % 10 === 0 && first + d > 0)
+  const round = zero ? -1 : ds.findIndex((d) => d % 10 !== 0 && (first + d) % 10 === 0 && first + d > 0 && first + d <= 100) // за сотню уходить незачем: 42 − 21 + 68 − 61 проще как 42 − 21 + 7
   if (ds.length > 1 && round >= 0) {
     const order = [ds[round] as number, ...ds.filter((_, k) => k !== round)]
     const lines: string[] = []
@@ -72,14 +72,17 @@ export function solveCount(p: Sum): Solved {
   return { trick, lines, short: short || `${exprOf(p)}: сначала ${lines[0]}` }
 }
 
+/** Ошибка ровно в десятках: последняя цифра та же. */
+export const onlyTens = (answer: number, picked: number): boolean => picked !== answer && (picked - answer) % 10 === 0
+
 /** Новые примеры на тот же приём: столько же чисел и та же сложность. */
-export function similarCount(p: Sum, level: number, seed: string, n = 3): CountProblem[] {
+export function similarCount(p: Sum, level: number, seed: string, n = 3, gen: CountGen = 1): CountProblem[] {
   const { trick } = solveCount(p)
   const same: CountProblem[] = []
   const spare: CountProblem[] = []
   const used = new Set([exprOf(p)])
   for (let k = 0; k < 60 && same.length < n; k++) {
-    for (const q of genCount(`${seed}:${k}`, level, 10).problems) {
+    for (const q of genCount(`${seed}:${k}`, level, 10, gen).problems) {
       const e = exprOf(q)
       if (used.has(e)) continue
       if (solveCount(q).trick === trick) { if (same.length < n) { same.push(q); used.add(e) } } else if (spare.length < n) spare.push(q)

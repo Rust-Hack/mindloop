@@ -327,7 +327,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
   let body
   if (task === 'find') body = <FindTask key={k} {...p} date={common.seed} level={level} rounds={rounds} />
   else if (task === 'blink') body = <BlinkTask key={k} {...p} date={common.seed} level={level} rounds={rounds} />
-  else if (task === 'count') body = <CountTask key={k} {...p} date={common.seed} level={level} rounds={rounds} onMiss={(q, x) => onMiss({ late: x === null, picked: x === null ? null : String(x), count: q })} />
+  else if (task === 'count') body = <CountTask key={k} {...p} gen={s.gen} date={common.seed} level={level} rounds={rounds} onMiss={(q, x) => onMiss({ late: x === null, picked: x === null ? null : String(x), count: q })} />
   else if (task === 'shift') body = <ShiftTask key={k} {...p} {...common} />
   else if (task === 'next') body = <NextTask key={k} {...p} {...common} onMiss={(q, x) => onMiss({ late: false, picked: x, next: q })} />
   else if (task === 'order') body = <OrderTask key={k} {...p} {...common} />

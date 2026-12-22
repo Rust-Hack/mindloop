@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { TRICK_TITLE, exprOf, similarCount, similarNext, solveCount } from '../lib/explain'
+import { COUNT_GEN } from '../lib/daily'
+import { TRICK_TITLE, exprOf, onlyTens, similarCount, similarNext, solveCount } from '../lib/explain'
 import { glyphName } from '../lib/glyphs'
 import type { Miss } from '../lib/misses'
 import { explainNext, type NextItem } from '../lib/next'
@@ -26,8 +27,9 @@ function Question({ t, solved }: { t: Task; solved: boolean }) {
     </ol>
   )
 }
-const Why = ({ t }: { t: Task }) => (
+const Why = ({ t, tens }: { t: Task; tens: boolean }) => (
   <div className="explain" data-testid="review-why" role="status">
+    {tens && <p data-testid="review-tens">Последняя цифра совпала. Проверим десятки.</p>}
     <b>{t.title}</b>
     {t.lines.map((l) => <p key={l}>{l}</p>)}
   </div>
@@ -36,7 +38,7 @@ const Why = ({ t }: { t: Task }) => (
 /** «Разобрать ошибку»: приём на своей ошибке и три новых похожих примера. Без времени, без зачёта и без уровня. */
 export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
   const [own] = useState<Task>(() => (miss.count ? fromCount(miss.count) : fromNext(miss.next as NextItem)))
-  const [list] = useState<Task[]>(() => (miss.count ? similarCount(miss.count, miss.level, miss.id).map(fromCount) : similarNext(miss.next as NextItem, miss.level, miss.id).map(fromNext)))
+  const [list] = useState<Task[]>(() => (miss.count ? similarCount(miss.count, miss.level, miss.id, 3, miss.from === 'train' ? COUNT_GEN : 1).map(fromCount) : similarNext(miss.next as NextItem, miss.level, miss.id).map(fromNext)))
   const [i, setI] = useState(-1) // −1 — своя ошибка, дальше новые примеры
   const [picked, setPicked] = useState<string | null>(null)
   const [right, setRight] = useState(0)
@@ -64,6 +66,7 @@ export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
     setPicked(o)
     track(act)
   }
+  const tens = (x: string | null): boolean => miss.from === 'train' && t.expr !== null && x !== null && onlyTens(Number(t.answer), Number(x))
   const next = () => { if (i + 1 >= list.length) reviewed(miss.id); setI(i + 1); setPicked(null) }
   const yours = miss.late ? 'Сейчас таймера нет, можно не спешить.' : miss.picked ? `Ты выбрал: ${glyphs ? glyphName(miss.picked) : miss.picked}.` : ''
 
@@ -76,7 +79,7 @@ export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
         {i < 0 ? (
           <>
             {yours && <p className="hint">{yours}</p>}
-            <Why t={t} />
+            <Why t={t} tens={!miss.late && tens(miss.picked)} />
             <button className="btn" onClick={next}>Попробовать похожий</button>
           </>
         ) : (
@@ -88,7 +91,7 @@ export function Review({ miss, onExit }: { miss: Miss; onExit: () => void }) {
                 </button>
               ))}
             </div>
-            {picked !== null && <>{picked !== t.answer && <Why t={t} />}<button className="btn" onClick={next}>{i + 1 >= list.length ? 'Итог' : 'Дальше'}</button></>}
+            {picked !== null && <>{picked !== t.answer && <Why t={t} tens={tens(picked)} />}<button className="btn" onClick={next}>{i + 1 >= list.length ? 'Итог' : 'Дальше'}</button></>}
           </>
         )}
       </div>

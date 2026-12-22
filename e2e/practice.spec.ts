@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { open, watchErrors } from './helpers.ts'
+import { checkScreen, open, watchErrors } from './helpers.ts'
 import { GLYPH_ROW, ROUNDS, answerSet, beginTraining, startBlock } from './trainhelpers.ts'
 
 const MON = '2026-12-21'
@@ -86,6 +86,62 @@ test('короткая тренировка: два задания, свой и�
   await page.getByRole('button', { name: 'Готово' }).click()
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   await expect(page.getByTestId('train-week')).toContainText('полных: 0, коротких: 1')
+  expect(errors).toEqual([])
+})
+
+test('«Счёт» в тренировке: по последней цифре подходят два ответа; ошибка в десятках разбирается; начатое раньше занятие — со старыми вариантами', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.setViewportSize({ width: 360, height: 640 })
+  await open(page, MON, '&plan=count,find&short=1')
+  const t = (await saved(page)).training
+  const seenHowTo = { find: true, count: true }
+  await inject(page, { training: { ...t, levels: { count: 15, find: 6 } }, seenHowTo })
+  await beginTraining(page, 'short')
+  await startBlock(page)
+  const twins = () => page.evaluate(() => {
+    const o = [...document.querySelectorAll('.opts2 button')].map((b) => Number(b.textContent))
+    const a = (document.querySelector('[data-testid=expr]') as HTMLElement).innerText.replace(' = ?', '').replaceAll('−', '-').split(' ')
+    let x = Number(a[0])
+    for (let i = 1; i < a.length; i += 2) x += (a[i] === '-' ? -1 : 1) * Number(a[i + 1])
+    return { x, same: o.filter((v) => v % 10 === x % 10), n: new Set(o).size }
+  })
+  const q = await twins()
+  expect(q.n).toBe(4)
+  expect(q.same).toHaveLength(2)
+  const wrong = q.same.find((v) => v !== q.x) as number
+  await page.locator('.opts2 button', { hasText: new RegExp(`^${wrong}$`) }).click()
+  await expect(page.locator('.opts2 button:disabled').first()).toBeVisible()
+  const s = (await saved(page)).training.session!
+  expect(s.gen).toBe(2)
+  const miss = (await saved(page)).misses.at(-1)!
+  expect(miss).toMatchObject({ from: 'train', level: 15, picked: String(wrong) })
+
+  // то же занятие, начатое до обновления: метки нет — варианты старые
+  const old: Record<string, unknown> = { ...s, done: 0, correct: 0 }
+  delete old.gen
+  await open(page, MON, '&plan=count,find&short=1')
+  await inject(page, { training: { ...t, levels: { count: 15, find: 6 }, session: { ...old, done: 1, correct: 1 } }, seenHowTo })
+  await page.getByTestId('train-start').click()
+  await expect(page.getByTestId('expr')).toBeVisible()
+  expect((await twins()).same).toHaveLength(1)
+
+  // разбор на маленьком экране
+  await open(page, MON)
+  await inject(page, { days: DAY, misses: [{ ...miss, from: 'train', picked: '38', count: { terms: [42, 21, 68, 61], ops: ['−', '+', '−'], answer: 28, options: [38, 29, 28, 39] } }] })
+  await page.getByTestId('train-start').click()
+  await page.getByTestId('review-start').click()
+  await expect(page.getByTestId('review-why')).toContainText('Последняя цифра совпала. Проверим десятки.')
+  await expect(page.getByTestId('review-why')).toContainText('42 − 21 + 7 = 28')
+  await checkScreen(page)
+  await page.screenshot({ path: test.info().outputPath('tens.png') })
+  await page.getByRole('button', { name: 'Попробовать похожий' }).click()
+  const ans = Number(await page.getByTestId('review-q').getAttribute('data-answer'))
+  const opts = (await page.locator('[data-option]').allTextContents()).map(Number)
+  const twin = opts.find((v) => v !== ans && v % 10 === ans % 10) as number
+  await page.locator(`[data-option="${twin}"]`).click()
+  await expect(page.getByTestId('review-tens')).toBeVisible()
+  await checkScreen(page)
+  await page.screenshot({ path: test.info().outputPath('twin.png') })
   expect(errors).toEqual([])
 })
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { genBlink, genCount, genFind, hashString, minskDateKey, mulberry32, pairQuestion, pairsFor } from './daily'
+import { COUNT_GEN, genBlink, genCount, genFind, tensOptions, hashString, minskDateKey, mulberry32, pairQuestion, pairsFor } from './daily'
 import { CONFIG } from '../config'
 import { levelForDate } from './difficulty'
 
@@ -119,5 +119,49 @@ describe('сложность по дням недели', () => {
   it('день недели считается по дате (Минск), одинаково у всех', () => {
     expect(genFind('2026-12-02')).toEqual(genFind('2026-12-02'))
     expect(levelForDate('2026-12-02')).toBe(levelForDate('2026-12-09'))
+  })
+})
+
+describe('«Счёт»: варианты для тренировки', () => {
+  const same = (o: number[], a: number) => o.filter((x) => x % 10 === a % 10).length
+
+  it('150 000 примеров: примеры прежние, четыре разных ответа, по последней цифре подходят ровно два, место верного — любое', () => {
+    const place = [0, 0, 0, 0]
+    let bad = 0, old = 0, all = 0
+    for (let L = 6; L <= 20; L++) for (let k = 0; k < 1000; k++) {
+      const a = genCount(`ml12-${k}`, L, 10), b = genCount(`ml12-${k}`, L, 10, COUNT_GEN)
+      b.problems.forEach((p, i) => {
+        const q = a.problems[i] as typeof p
+        all++
+        if (same(q.options, q.answer) === 1) old++
+        if (p.answer !== q.answer || p.terms.join() !== q.terms.join() || p.ops.join() !== q.ops.join()) bad++
+        if (new Set(p.options).size !== 4 || !p.options.every((o) => Number.isInteger(o) && o >= 0) || same(p.options, p.answer) !== 2) bad++
+        const at = p.options.indexOf(p.answer)
+        if (at < 0) bad++; else place[at] = (place[at] as number) + 1
+      })
+      if (a.seconds !== b.seconds) bad++
+    }
+    expect({ all, old, bad }).toEqual({ all: 150_000, old: 150_000, bad: 0 }) // раньше последняя цифра выдавала ответ всегда
+    for (const n of place) expect(n / all).toBeCloseTo(0.25, 1)
+  }, 20_000)
+
+  it('края: 0, 9, 10, 99, 100 — два соседних десятка, вторая цифра не дальше трёх', () => {
+    for (const a of [0, 1, 8, 9, 10, 11, 90, 99, 100, 128]) for (let s = 0; s < 300; s++) {
+      const o = tensOptions(a, mulberry32(s))
+      expect(o).toContain(a)
+      expect(new Set(o).size).toBe(4)
+      expect(Math.min(...o)).toBeGreaterThanOrEqual(0)
+      const tens = [...new Set(o.map((x) => Math.floor(x / 10)))], units = [...new Set(o.map((x) => x % 10))]
+      expect(tens).toHaveLength(2)
+      expect(units).toHaveLength(2)
+      expect(Math.abs((tens[0] as number) - (tens[1] as number))).toBe(1)
+      const d = Math.abs((units[0] as number) - (units[1] as number))
+      expect(d >= 1 && d <= 3).toBe(true)
+    }
+  })
+
+  it('ниже шестого уровня и в вызове дня всё по-старому', () => {
+    for (let L = 1; L <= 5; L++) expect(genCount('x', L, 50, COUNT_GEN)).toEqual(genCount('x', L, 50))
+    expect(genCount('2026-12-25')).toEqual(genCount('2026-12-25', levelForDate('2026-12-25'), CONFIG.rounds.count, 1))
   })
 })
