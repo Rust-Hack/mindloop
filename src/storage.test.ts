@@ -40,7 +40,7 @@ describe('хранилище', () => {
     expect(STORAGE_KEY).toBe('mindloop.v1')
     const raw = JSON.parse(s.getItem('mindloop.v1')!)
     expect(raw.v).toBe(1)
-    expect(raw.schema).toBe(6)
+    expect(raw.schema).toBe(7)
     expect(raw).toHaveProperty('training')
     expect(raw).toHaveProperty('cards')
     expect(raw).toHaveProperty('piggy')
@@ -81,7 +81,7 @@ describe('хранилище', () => {
     s.setItem(STORAGE_KEY, JSON.stringify(legacy))
     vi.stubGlobal('localStorage', s)
     const got = loadSave()
-    expect(got.schema).toBe(6)
+    expect(got.schema).toBe(7)
     expect(got.piggy).toEqual({ sets: [], day: '', newDone: 0, revDone: 0, revOk: 0 })
     expect(got.cards).toEqual([])
     expect(got.soundOn).toBe(false)
@@ -94,7 +94,7 @@ describe('хранилище', () => {
     // запись после миграции сохраняет всё прежнее и ставит схему 3
     expect(updateSave({ soundOn: true })).toBe(true)
     const raw = JSON.parse(s.getItem(STORAGE_KEY)!)
-    expect(raw.schema).toBe(6)
+    expect(raw.schema).toBe(7)
     expect(Object.keys(raw.days)).toEqual(['2026-12-01', '2026-12-02'])
     expect(raw.progress.done).toBe(3)
     expect(raw.training.days).toEqual([1, 3, 6])
@@ -138,7 +138,7 @@ describe('хранилище', () => {
     s.setItem(STORAGE_KEY, JSON.stringify(old))
     vi.stubGlobal('localStorage', s)
     const got = loadSave()
-    expect(got.schema).toBe(6)
+    expect(got.schema).toBe(7)
     expect(got.soundOn).toBe(false)
     expect(got.days).toEqual(old.days)
     expect(got.progress).toMatchObject({ date: '2026-12-06', done: 4, n: 3, correct: 4 })
@@ -152,7 +152,7 @@ describe('хранилище', () => {
     // после записи на диске схема 3, а всё прежнее на месте
     expect(updateSave({ soundOn: true })).toBe(true)
     const raw = JSON.parse(s.getItem(STORAGE_KEY)!)
-    expect(raw.schema).toBe(6)
+    expect(raw.schema).toBe(7)
     expect(raw.days).toEqual(old.days)
     expect(raw.training.session.block).toBe(2)
     expect(raw.probes).toEqual(old.probes)
@@ -224,7 +224,7 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 4, soundOn: false, days: { '2026-12-20': day }, progress, cards: [card], training: { levels: { find: 7 } }, friends, seenHowTo: { find: true } }))
     resetMemoryForTests()
     const got = loadSave()
-    expect(got).toMatchObject({ schema: 6, soundOn: false, pilot: null, capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false })
+    expect(got).toMatchObject({ schema: 7, soundOn: false, pilot: null, capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false })
     expect(got.days['2026-12-20']).toEqual(day)
     expect(got.progress).toEqual(progress) // без `v`: доиграется старым составом
     expect(got.cards).toEqual([card])
@@ -263,7 +263,7 @@ describe('хранилище', () => {
     expect(loadSave().misses).toEqual([a])
   })
 
-  it('схема 5 → 6: законченный и начатый день, капсула, карточки, занятие «Дворца», замер, друзья — без потерь; новые поля пустые', () => {
+  it('схема 5 → 7: законченный и начатый день, капсула, карточки, занятие «Дворца», замер, друзья — без потерь; новые поля пустые', () => {
     const st = fakeStorage()
     vi.stubGlobal('localStorage', st)
     const session = { kind: 'train', id: 'i', startedOn: '2026-12-21', seed: 'x', plan: ['palace', 'find'], format: 'short', block: 0, set: 0, done: 0, correct: 0, blockFrom: 6, blockCorrect: 0, blockTotal: 0, log: [], partial: {}, palace: { phase: 'recall', i: 2, waitEnd: 0, results: [true, false] } }
@@ -278,7 +278,7 @@ describe('хранилище', () => {
     st.setItem(STORAGE_KEY, JSON.stringify(old))
     resetMemoryForTests()
     const got = loadSave()
-    expect(got).toMatchObject({ ...old, schema: 6, pilot: null, training: { ...old.training, trials: {}, fitNo: {} } })
+    expect(got).toMatchObject({ ...old, schema: 7, pilot: null, training: { ...old.training, trials: {}, fitNo: {} } })
     // повторное чтение после записи ничего не меняет
     updateSave({ soundOn: false })
     resetMemoryForTests()
@@ -325,5 +325,15 @@ describe('хранилище', () => {
     expect(changedOutside()).toBe(false)
     st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 6, soundOn: true }))
     expect(changedOutside()).toBe(true)
+  })
+  it('схема 7: метки подходов читаются, старые подходы без них и мусор в метке игру не ломают', () => {
+    const st = fakeStorage()
+    vi.stubGlobal('localStorage', st)
+    const b = { date: '2026-12-21', task: 'count', level: 15, correct: 7, total: 10 }
+    st.setItem(STORAGE_KEY, JSON.stringify({ v: 1, schema: 6, training: { levels: { count: 6 }, blocks: [b, { ...b, back: true, called: true }, { ...b, back: 'да', called: 1 }] } }))
+    const got = loadSave()
+    expect(got.schema).toBe(7)
+    expect(got.training.levels).toEqual({ count: 6 })
+    expect(got.training.blocks).toEqual([b, { ...b, back: true, called: true }, b])
   })
 })

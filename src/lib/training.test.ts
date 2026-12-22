@@ -166,6 +166,62 @@ describe('короткая тренировка', () => {
     expect(t).toMatchObject({ short: ['2026-12-21'], done: [], lastPlan: ['count', 'find'] })
     expect(t.levels.count).toBeGreaterThan(L_START) // лесенка та же
   })
+  it('две старые ошибки не управляют неделей: 10 верных подряд их снимают, две новые возвращают', () => {
+    const set = (date: string, correct: number, total = 10, over = {}) => ({ date, task: 'count', level: 6, correct, total, ...over })
+    const weak = (blocks: ReturnType<typeof set>[], days = {}, on = '2026-12-22') => weakTask({ ...emptyTraining(), blocks }, days, on)
+    expect(weak([set('2026-12-21', 8)])).toBe('count')
+    expect(weak([set('2026-12-21', 8), set('2026-12-22', 10)])).toBeNull()
+    expect(weak([set('2026-12-21', 8), set('2026-12-22', 5, 5)])).toBe('count') // пять верных — ещё мало
+    expect(weak([set('2026-12-21', 8), set('2026-12-22', 5, 5), set('2026-12-22', 5, 5)])).toBeNull()
+    expect(weak([set('2026-12-21', 8), set('2026-12-22', 10), set('2026-12-22', 9)])).toBeNull() // одна новая — случайность
+    expect(weak([set('2026-12-21', 8), set('2026-12-22', 10), set('2026-12-22', 9), set('2026-12-22', 9)])).toBe('count')
+    // вызов: раньше чистого подхода — отработан, позже — нет; в один день судим, только если порядок известен
+    const call = (d: string) => day(d, 6, 4)
+    expect(weak([set('2026-12-22', 10)], call('2026-12-21'))).toBeNull()
+    expect(weak([set('2026-12-21', 10)], call('2026-12-22'))).toBe('count')
+    expect(weak([set('2026-12-22', 10)], call('2026-12-22'))).toBe('count')
+    expect(weak([set('2026-12-22', 10, 10, { called: true })], call('2026-12-22'))).toBeNull()
+    // другое задание чистый подход не оправдывает
+    expect(weakTask({ ...emptyTraining(), blocks: [{ ...set('2026-12-22', 10), task: 'find' }] }, day('2026-12-21', 6, 4), '2026-12-22')).toBe('count')
+  })
+  it('неудачная проба из подбора — не «недавно ошибался»; старые подходы без метки не трогаем', () => {
+    const e = emptyTraining()
+    const run = (task: string, q: number, results: number[], rounds: number) => {
+      let t = { ...e, levels: { [task]: 6 }, trials: { [task]: { q, s: 6, on: true as const } } }
+      let s = { ...t, session: newSession('train', '2026-12-21', 'k', [task, 'find'], t) }
+      for (const ok of results) {
+        let x = s.session!
+        for (let i = 0; i < rounds; i++) x = recordAnswer(x, i < ok, rounds)
+        s = completeSet({ ...s, session: x }, '2026-12-21', false, true).training as typeof s
+      }
+      t = s
+      return t
+    }
+    const one = run('count', 15, [7], 10)
+    expect(one.blocks).toEqual([{ date: '2026-12-21', task: 'count', level: 15, correct: 7, total: 10, back: true, called: true }])
+    expect(weakTask(one, {}, '2026-12-21')).toBeNull()
+    expect(weakTask({ ...one, blocks: one.blocks.map(({ back: _b, ...b }) => { void _b; return b }) }, {}, '2026-12-21')).toBe('count')
+    // решение набралось за два коротких подхода — помечены оба, прежний подход на своём уровне цел
+    const two = run('order', 12, [3, 3], 5)
+    expect(two.blocks.map((b) => [b.level, b.back])).toEqual([[12, true], [12, true]])
+    // проба удалась — это обычные ответы
+    expect(run('count', 15, [8], 10).blocks[0]).toMatchObject({ fit: true })
+    expect(run('count', 15, [8], 10).blocks[0]).not.toHaveProperty('back')
+  })
+  it('замена в короткой: в любой паре и на любом месте два задания остаются из разных групп, второе не меняется', () => {
+    const e = emptyTraining()
+    for (const a of POOL) for (const b of POOL) {
+      if (FAMILY[a] === FAMILY[b]) continue
+      const t = { ...e, session: newSession('train', '2026-12-21', 'k', [a, b], e, 'short') }
+      for (const i of [0, 1]) for (let k = 1; k <= 1000; k++) {
+        const p = swapTask(t, i, mulberry32(k)).session!.plan
+        if (p[1 - i] !== [a, b][1 - i] || p[i] === [a, b][i] || FAMILY[p[0] as string] === FAMILY[p[1] as string]) throw new Error(`${a}+${b}, место ${i}, строка ${k}: ${p.join('+')}`)
+      }
+    }
+    // полная тренировка: правило прежнее — любое задание, которого в плане нет
+    const full = { ...e, session: newSession('train', '2026-12-21', 'k', ['count', 'blink', 'find', 'shift'], e) }
+    expect(new Set(Array.from({ length: 200 }, (_, k) => swapTask(full, 0, mulberry32(k + 1)).session!.plan[0]))).toEqual(new Set(['next', 'order', 'palace']))
+  })
   it('заменить можно только до начала; вместо задания — другое, которого в плане нет', () => {
     const e = emptyTraining()
     const t = { ...e, levels: { palace: 9 }, session: newSession('train', '2026-12-21', 'k', ['count', 'find'], e, 'short') }

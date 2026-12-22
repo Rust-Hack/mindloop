@@ -45,4 +45,93 @@ describe('запись состояния', () => {
     expect(st.acceptTraining({ ...t, trials: { count: { q: 15, s: 6 } } }, ['count'])).toBe(true)
     expect(JSON.parse(ls.getItem(key) as string).training.trials.count).toMatchObject({ q: 15, s: 6 })
   })
+
+  /** Телефон с идущим тестом, метками и обычным прогрессом. */
+  const withPilot = async () => {
+    const a = await load()
+    a.st.patch({ cards: [card], training: { ...a.st.getTraining(), levels: { count: 6 } } })
+    expect(a.st.startPilot()).toBe(true)
+    a.st.beginCall(a.st.today(), false)
+    expect(ls.getItem(a.key)).toContain('"pt":')
+    const { pilot: _p, progress, ...rest } = JSON.parse(ls.getItem(a.key) as string) as Record<string, unknown> & { progress: Record<string, unknown> }
+    void _p
+    const { pt: _pt, ...clean } = progress
+    void _pt
+    return { ...a, control: { ...rest, progress: clean, pilot: null } }
+  }
+
+  it('удалить итог теста: в сохранении нет ни его, ни меток, остальное то же', async () => {
+    const { st, key, control } = await withPilot()
+    st.deletePilot()
+    expect(st.deleteFailed()).toBe(false)
+    expect(JSON.parse(ls.getItem(key) as string)).toEqual(control)
+    vi.resetModules()
+    expect((await load()).st.getSave().pilot).toBeNull()
+  })
+
+  it('телефон не записал удаление: не говорим «удалено», новый тест не начинаем, счёт стоит; повтор удаляет', async () => {
+    const { st, key, control } = await withPilot()
+    const before = ls.getItem(key)
+    ls.full = true
+    st.deletePilot()
+    expect(st.deleteFailed()).toBe(true)
+    expect(st.pilotView()).toBeNull()
+    expect(st.startPilot()).toBe(false)
+    st.deletePilot()
+    expect(st.deleteFailed()).toBe(true)
+    expect(ls.getItem(key)).toBe(before)
+    ls.full = false
+    st.deletePilot()
+    expect(st.deleteFailed()).toBe(false)
+    expect(JSON.parse(ls.getItem(key) as string)).toEqual(control)
+    expect(st.startPilot()).toBe(true)
+  })
+
+  it('сохранения в телефоне уже нет и записать нельзя: «Игра сохранена» не обещаем', async () => {
+    const { st, key } = await withPilot()
+    ls.removeItem(key)
+    ls.full = true
+    st.deletePilot()
+    expect(st.deleteFailed()).toBe(true)
+  })
+
+  it('запись снова заработала в том же окне: удаление уходит раньше всего, без нового нажатия', async () => {
+    const { st, key } = await withPilot()
+    ls.full = true
+    st.deletePilot()
+    ls.full = false
+    st.refresh()
+    expect(st.deleteFailed()).toBe(false)
+    expect(JSON.parse(ls.getItem(key) as string).pilot).toBeNull()
+    expect(ls.getItem(key)).not.toContain('"pt":')
+  })
+
+  it('удаление не записалось, а другое окно записало своё: поверх него не пишем', async () => {
+    const { st, key } = await withPilot()
+    ls.full = true
+    st.deletePilot()
+    ls.full = false
+    const other = JSON.stringify({ ...JSON.parse(ls.getItem(key) as string), soundOn: false })
+    ls.setItem(key, other)
+    st.refresh()
+    st.deletePilot()
+    expect(st.hasConflict()).toBe(true)
+    expect(ls.getItem(key)).toBe(other)
+  })
+
+  it('срок хранения вышел, а телефон не записал: при следующей записи итог всё равно уходит', async () => {
+    const { key } = await withPilot()
+    const s = JSON.parse(ls.getItem(key) as string) as { pilot: { start: string; last: string } }
+    s.pilot = { ...s.pilot, start: '2026-01-01', last: '2026-01-02' }
+    ls.setItem(key, JSON.stringify(s))
+    ls.full = true
+    vi.resetModules()
+    const { st } = await load()
+    expect(st.pilotView()).toBeNull()
+    expect(st.deleteFailed()).toBe(true)
+    ls.full = false
+    st.refresh()
+    expect(st.deleteFailed()).toBe(false)
+    expect(JSON.parse(ls.getItem(key) as string).pilot).toBeNull()
+  })
 })

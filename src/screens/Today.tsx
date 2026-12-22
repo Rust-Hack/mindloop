@@ -4,9 +4,9 @@ import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks } from '../storage'
 import { Mascot } from '../Mascot'
-import { capsuleWaits, getFriends, getOld, getProgress, getSave, getStreak, patch, setOld, TEST, today, yesterdayRecord } from '../state'
+import { capsuleWaits, getOld, getProgress, getSave, getStreak, patch, setOld, TEST, today, yesterdayRecord } from '../state'
 import { setSoundEnabled } from '../sound'
-import { hasPendingInvite } from '../social'
+import { pendingInvite, skipInvite } from '../social'
 import { Glyph } from '../ui/Glyph'
 import { WeekDots } from '../ui/WeekDots'
 import { CapsuleCard } from './CapsuleCard'
@@ -15,7 +15,7 @@ import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
 import { TrainCard } from './TrainCard'
 
-export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent'
+export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite'
 
 /** Миниатюры заданий на плитках: по ним сразу видно, что это за задание. */
 const TILES = [
@@ -41,7 +41,7 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
   const waits = yesterdayRecord(date)?.memorized === true && !done && (!progress || (progress.hadYesterday && progress.n === 0))
   const played = new Set(Object.keys(save.days))
   const toggleSound = () => { setSoundEnabled(!save.soundOn); patch({ soundOn: !save.soundOn }) }
-  const invited = hasPendingInvite() && getFriends().on !== true
+  const invite = pendingInvite()
   /** Ещё ничего не играл: пустая неделя и «серия 0» ему ни к чему. */
   const newbie = played.size === 0 && !progress && !old && !save.capsule
   const playLabel = progress ? 'Продолжить вызов' : 'Сразу к вызову'
@@ -92,7 +92,15 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
         </>
       )}
 
-      {invited && <FriendsCard go={go} />}
+      {invite && (
+        <div className="notice invite-line" data-testid="invite-line">
+          <p>Тебя пригласили в друзья</p>
+          <div className="link-row">
+            <button className="link" onClick={() => go('invite')}>Посмотреть</button>
+            <button className="link" onClick={() => skipInvite(invite)}>Не сейчас</button>
+          </div>
+        </div>
+      )}
 
       {old && (
         <div className="notice old-attempt" data-testid="old-attempt">
@@ -106,7 +114,7 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
 
       <TrainCard go={go} rerender={() => patch({})} piggy={<PiggyCard go={go} />} />
 
-      {!invited && <FriendsCard go={go} />}
+      <FriendsCard go={go} />
 
       <nav className="links">
         <button className="btn secondary" onClick={() => go('path')}>Мой путь</button>

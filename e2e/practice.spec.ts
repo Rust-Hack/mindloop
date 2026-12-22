@@ -74,7 +74,7 @@ test('короткая тренировка: два задания, свой и�
   await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 2')
   await startBlock(page)
   await answerSet(page, 'find', ROUNDS.find as number)
-  await expect(page.getByTestId('train-summary')).toContainText('Короткая тренировка готова')
+  await expect(page.getByTestId('train-summary')).toContainText('Короткая тренировка · 19 из 20')
   const t = (await saved(page)).training
   expect(t).toMatchObject({ short: [MON], done: [] })
   // ошибка в ряду — можно разобрать сразу
@@ -93,13 +93,15 @@ test('короткая начинается с того, где недавно �
   await open(page, MON)
   await inject(page, { days: DAY })
   await page.getByTestId('train-start').click()
-  await expect(page.getByTestId('format-short')).toContainText('Первое — «Счёт на лету»: там недавно ошибался')
+  await expect(page.getByTestId('format-short')).toContainText('Повторим счёт?')
   await page.getByTestId('format-short').click()
   const rows = page.getByTestId('plan').locator('li')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('Счёт на лету') // 4 из 6 — самое слабое
   await page.getByRole('button', { name: 'Заменить «Счёт на лету»' }).click()
   await expect(rows.first()).not.toContainText('Счёт на лету')
+  const group = (x: string) => (/Найди|Повтори|Дворец/.test(x) ? 'память' : /мигнуло|Смена/.test(x) ? 'внимание' : 'мышление')
+  expect(group(await rows.nth(0).innerText())).not.toBe(group(await rows.nth(1).innerText()))
   await expect(page.getByRole('button', { name: /^Заменить/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Выйти' }).click()
   expect((await saved(page)).training.session).toBeNull() // ни одного ответа — ничего не начато

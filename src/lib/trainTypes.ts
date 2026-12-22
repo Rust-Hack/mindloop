@@ -3,7 +3,7 @@ export type TrainId = 'find' | 'blink' | 'shift' | 'count' | 'next' | 'order' | 
 export type ProbeId = 'stop' | 'rulefind' | 'back'
 
 /** Итог одного подхода (10 попыток; у «Дворца» и «Повтори порядок» подход меньше). */
-export interface SetRecord { date: string; task: string; level: number; correct: number; total: number; /** На этом подходе принят уровень из подбора: скачок до него — выбор игрока, а не рост. */ fit?: true }
+export interface SetRecord { date: string; task: string; level: number; correct: number; total: number; /** На этом подходе принят уровень из подбора: скачок до него — выбор игрока, а не рост. */ fit?: true; /** Проба уровня из подбора не удалась, вернулись на свой: «недавно ошибался» по ней не считаем. */ back?: true; /** Вызов этого дня к концу подхода был уже сыгран. Нет метки — порядок неизвестен. */ called?: true }
 /** Итог блока тренировки: что играл и как сдвинулся уровень. */
 export interface BlockLog { task: string; correct: number; total: number; from: number; to: number; /** Пробовали этот уровень из подбора и вернулись на свой. */ back?: number }
 

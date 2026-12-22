@@ -38,7 +38,7 @@ describe('уровень из подбора', () => {
     const back = play(t, 7)
     expect(back.training.levels.count).toBe(6)
     expect(back.training.trials).toEqual({})
-    expect(back.training.blocks).toEqual([{ date: D, task: 'count', level: 15, correct: 7, total: 10 }]) // сыгранное остаётся в истории
+    expect(back.training.blocks).toEqual([{ date: D, task: 'count', level: 15, correct: 7, total: 10, back: true }]) // сыгранное остаётся в истории, но помечено
     expect(back).toMatchObject({ moved: 0, tried: { q: 15, s: 6, back: true } })
     // дальше — обычная лесенка от 6
     expect(play(back.training, 10).training.levels.count).toBe(7)

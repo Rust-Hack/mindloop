@@ -4,10 +4,10 @@ import { solveCount } from '../lib/explain'
 import { missToReview, type Miss } from '../lib/misses'
 import { TASKS, poseFor, chatText, dayShare, emojiFor, dayTotal, partsLine, streakInfo, type DayRecord } from '../lib/score'
 import { shortDate } from '../lib/dates'
+import { gameLink } from '../lib/friends'
 import { sameLevel } from '../lib/series'
 import { Mascot } from '../Mascot'
 import { getSave, TEST, today } from '../state'
-import { shareLink } from '../social'
 import { share } from '../telegram'
 
 function warmLine(s: number | null): string {
@@ -27,7 +27,7 @@ function tipFor(day: DayRecord): string {
 export function Summary({ day, onReview }: { day: DayRecord; onReview: (m: Miss) => void }) {
   const [status, setStatus] = useState<'' | 'copy' | 'none'>('')
   const info = streakInfo(Object.keys(getSave().days), day.date)
-  const link = shareLink()
+  const link = gameLink() // результат — без приглашения в друзья: оно отдельно, в «Друзьях»
   const text = `${chatText(day, info.current)}\nСыграть тоже:`
   const mine = dayShare(day)
   // сравниваем только с прошлым днём такой же сложности, а не с любым вчерашним
@@ -61,7 +61,7 @@ export function Summary({ day, onReview }: { day: DayRecord; onReview: (m: Miss)
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}
         {tomorrow && <p className="tomorrow" data-testid="capsule-tomorrow">{tomorrow}</p>}
       </div>
-      <button className="btn" onClick={() => void send()}>Отправить в чат</button>
+      <button className="btn" onClick={() => void send()}>Поделиться результатом</button>
       <p className="hint status" role="status">{status === 'copy' ? 'Скопировал, вставь в чат' : ''}</p>
       {(status === 'none') && <pre className="chat" data-testid="chat-text">{text} {link}</pre>}
     </section>

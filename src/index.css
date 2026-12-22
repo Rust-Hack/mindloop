@@ -241,6 +241,7 @@ p { margin: 0; }
 .block-intro .btn, .rows + .btn, .screen > .btn { max-width: none; }
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .rows li { display: flex; flex-direction: column; gap: 2px; background: var(--card); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
+.rows li .link { align-self: flex-start; }
 .chart-card .rows li { background: var(--bg); }
 .path-block { display: flex; flex-direction: column; gap: 8px; }
 .path-block + .path-block { margin-top: 12px; border-top: 2px solid var(--card); padding-top: 12px; }
@@ -394,6 +395,8 @@ p { margin: 0; }
 .load-failed p { margin: 0; }
 .explain { width: 100%; max-width: 360px; background: var(--card); border-left: 4px solid var(--coral); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .explain p { margin: 0; font-size: 16px; }
+.invite-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 2px 12px; }
+.invite-line .link-row { gap: 0 12px; }
 .old-attempt { display: flex; flex-direction: column; gap: 4px; }
 .old-attempt p { margin: 0; }
 .link-row { display: flex; flex-wrap: wrap; gap: 4px 16px; }

@@ -214,6 +214,35 @@ test('обрыв сети на «Копилке»: не пустой экран,
   await expect(page.getByTestId('load-failed')).toHaveCount(0)
 })
 
+test('набор «Копилки» не скачался: «Начать» ещё раз срабатывает без перезапуска; второй отказ подряд — понятный выход', async ({ page }) => {
+  const asked: string[] = []
+  page.on('request', (r) => { if (/assets\/words-en-.*\.js/.test(r.url())) asked.push(r.url()) })
+  await open(page, SUN)
+  await page.getByTestId('piggy-open').click()
+  await page.getByTestId('set-words').click()
+  await page.route(/assets\/words-en-.*\.js/, (r) => r.abort())
+  await page.getByTestId('piggy-start').click()
+  await expect(page.getByRole('alert')).toContainText('нажми «Начать» ещё раз')
+  await page.unroute(/assets\/words-en-.*\.js/)
+  await page.getByTestId('piggy-start').dblclick()
+  await expect(page.getByTestId('piggy-card')).toBeVisible()
+  expect(asked).toHaveLength(2) // сорвавшийся и один новый, хотя нажали дважды
+
+  await open(page, SUN)
+  await page.getByTestId('piggy-open').click()
+  await page.getByTestId('set-words').click()
+  await page.route(/assets\/words-en-.*\.js/, (r) => r.abort())
+  await page.getByTestId('piggy-start').click()
+  await expect(page.getByRole('alert')).toContainText('ещё раз')
+  await page.getByTestId('piggy-start').click()
+  await expect(page.getByTestId('piggy-failed')).toContainText('Не удалось загрузить набор. Проверь связь и открой игру заново.')
+  await expect(page.getByRole('button', { name: 'Открыть игру заново' })).toBeVisible()
+  await page.getByRole('button', { name: 'К игре' }).click()
+  await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
+  const s = await page.evaluate(() => window.mindloop!.save())
+  expect([s.cards.length, s.piggy.newDone]).toEqual([0, 0]) // карточки и дневной лимит не тронуты
+})
+
 test('«Что дальше»: после ошибки — правило словами и кнопка, после верного — сразу дальше', async ({ page }) => {
   await open(page, '2026-12-07', '&plan=next,find,shift,order&short=1')
   await beginTraining(page)

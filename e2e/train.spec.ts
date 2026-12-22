@@ -144,9 +144,9 @@ test('тренировка: четыре блока, «блок N из 4», па
   }
   await expect(page.getByTestId('train-summary')).toBeVisible()
   await expect(page.getByTestId('train-summary').getByTestId('mascot-oops')).toBeVisible() // блок «Смена правил» целиком неверный: общая доля верных ниже порога 60%
-  await expect(page.getByTestId('train-summary')).toContainText('Найди на месте')
-  await expect(page.getByTestId('train-summary')).toContainText('уровень 4 → 5')
-  await expect(page.getByTestId('train-summary')).toContainText('уровень 4 → 3')
+  await expect(page.getByTestId('result-find')).toContainText('Найди на месте · 10 из 10')
+  await expect(page.getByTestId('result-find')).toContainText('Все ответы верны. Дальше уровень 5.')
+  await expect(page.getByTestId('result-shift')).toContainText('Уровень 4 — 0 из 20. Дальше уровень 3.')
   const saved = await page.evaluate(() => window.mindloop!.save())
   expect(saved.training.levels.find).toBe(5)
   expect(saved.training.levels.shift).toBe(3)

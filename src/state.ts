@@ -10,7 +10,7 @@ import { isEmptyStart } from './lib/training'
 import type { ProbeRecord, TrainingData, Trial } from './lib/trainTypes'
 import { dayShare, streakInfo, type DayRecord, type StreakInfo, type TaskResult } from './lib/score'
 import type { FriendsData } from './lib/friends'
-import { changedOutside, emptySave, isPersistent, loadSave, setPersistence, storageWorks, writeSave, type SaveData } from './storage'
+import { changedOutside, emptySave, isPersistent, loadSave, pilotStored, setPersistence, storageWorks, writeSave, type SaveData } from './storage'
 
 const q = new URLSearchParams(globalThis.location?.search ?? '')
 /** Тестовый режим: без сохранения и без Telegram, дату можно подставить. */
@@ -39,6 +39,10 @@ const emit = () => { tick++; subs.forEach((f) => f()) }
 let conflict = false
 export const hasConflict = (): boolean => conflict
 
+/** Итог теста удалили, а телефон это не записал: в этом окне счёта уже нет, но в сохранении отчёт ещё лежит и вернётся при новом запуске. */
+let undeleted = false
+export const deleteFailed = (): boolean => undeleted
+
 /** Записать новое состояние вместе со счётчиками «Итогов теста» — одним сохранением. true — дошло до хранилища. */
 function commit(next: SaveData, ev?: pilot.Event): boolean {
   if (conflict || changedOutside()) { conflict = true; emit(); return false }
@@ -50,6 +54,7 @@ function commit(next: SaveData, ev?: pilot.Event): boolean {
 function store(next: SaveData): boolean {
   save = next
   const ok = writeSave(save)
+  if (ok && !save.pilot) undeleted = false
   if (!ok && isPersistent() && save.pilot && !save.pilot.over && !save.pilot.gap) save = { ...save, pilot: { ...save.pilot, gap: true } }
   return ok
 }
@@ -105,10 +110,17 @@ function unmark(s: SaveData): SaveData {
     training: { ...t, session: t.session && clean(t.session), trials: Object.fromEntries(Object.entries(t.trials).map(([k, x]) => [k, clean(x)])) },
   }
 }
+/** Убрать отчёт и метки и проверить, что в сохранении его правда нет. */
+function dropPilot(): void {
+  const ok = store({ ...unmark(save), pilot: null })
+  undeleted = (isPersistent() && !ok) || pilotStored()
+}
 function tickPilot(): void {
+  if (conflict) return
+  if (undeleted) { if (!changedOutside()) dropPilot(); return } // не удалённое в прошлый раз — раньше всего остального
   const p = save.pilot
-  if (!p || conflict) return
-  if (pilot.isExpired(p, today())) { if (!changedOutside()) store({ ...unmark(save), pilot: null }) }
+  if (!p) return
+  if (pilot.isExpired(p, today())) { if (!changedOutside()) dropPilot() }
   else if (pilot.settle(p, save.capsule, today()) !== p) commit(save)
 }
 /** Идёт ли счёт прямо сейчас. */
@@ -117,7 +129,8 @@ const counts = (): boolean => { const p = save.pilot; return !!p && pilot.counti
 export function startPilot(): boolean {
   if (save.pilot) return true
   if (conflict || changedOutside()) { conflict = true; emit(); return false }
-  if (isPersistent() && !storageWorks()) return false
+  if (undeleted) dropPilot()
+  if (undeleted || (isPersistent() && !storageWorks())) return false
   const before = save
   const clean = unmark(save)
   const s = clean.training.session
@@ -126,9 +139,10 @@ export function startPilot(): boolean {
   emit()
   return true
 }
+/** «Удалить итог». Получилось ли — `deleteFailed()`. Второе окно записало своё — ничего не трогаем, игра попросит обновить. */
 export function deletePilot(): void {
   if (conflict || changedOutside()) conflict = true
-  else store({ ...unmark(save), pilot: null })
+  else dropPilot()
   emit()
 }
 /** Числа на сейчас и номер дня (после конца — 14). */

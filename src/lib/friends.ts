@@ -18,7 +18,7 @@ export interface FriendsData {
   chats: string[]
   /** За какие дни результат уже ушёл на сервер (последние 14). */
   sent: string[]
-  /** Код приглашения из ссылки, который ещё не принят (нет согласия или связи). */
+  /** Код приглашения из ссылки, на которое ещё не ответили. Само не принимается никогда: только «Добавить» на экране приглашения. */
   pending: string
   /** Последние известные «сыграли N из M» — чтобы главный экран не ждал сеть. */
   cache: FriendsCache | null
@@ -45,6 +45,9 @@ export function sharePercent(d: DayRecord): number | null {
   const s = dayShare(d)
   return s === null ? null : Math.round(s * 100)
 }
+
+/** Обычная ссылка на игру, без приглашения: её несёт результат дня. */
+export const gameLink = (): string => CONFIG.tgAppLink || CONFIG.link
 
 /** Ссылка-приглашение: `…?startapp=f<код>`. Нет ссылки на бота — ссылка на сайт без кода. */
 export function inviteLink(code: string): string {

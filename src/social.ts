@@ -1,8 +1,7 @@
-// Друзья: что делает игра, когда человек согласился. Личность, регистрация, отправка результата, чат, приглашение.
+// Друзья: что делает игра, когда человек согласился. Личность, регистрация, отправка результата, чат. Приглашение принимает только кнопка «Добавить».
 // Всё, что идёт в сеть, не мешает игре: ошибка сети — просто «нет связи», повторим при следующем входе.
-import { CONFIG } from './config'
 import { addDays } from './lib/dates'
-import { NAME_MAX, cleanName, emptyFriends, inviteLink, sharePercent, squaresCode, unsentDays, type FriendsData } from './lib/friends'
+import { NAME_MAX, cleanName, emptyFriends, sharePercent, squaresCode, unsentDays, type FriendsData } from './lib/friends'
 import { createClient, DB, type Client, type FriendsToday, type Me, type NetResult } from './net'
 import { streakInfo } from './lib/score'
 import { NET_MODE, TEST, TEST_CHAT, TEST_FRIENDS, TEST_OFFLINE, TEST_TGNAME, getFriends, getSave, setFriends, today } from './state'
@@ -44,26 +43,79 @@ const upd = (p: Partial<FriendsData>, notify = true): FriendsData => {
   return f
 }
 
-/** Ссылка на игру для чата: с моим кодом приглашения, если друзья включены. */
-export function shareLink(): string {
-  const f = getFriends()
-  return f.on === true && f.invite ? inviteLink(f.invite) : CONFIG.tgAppLink || CONFIG.link
+/** На какое приглашение уже ответили в этом запуске. Та же ссылка приходит ещё раз, когда догрузился Telegram или страницу перезагрузили:
+ *  второй раз о ней не спрашиваем. Открыли ссылку заново — спросим снова. */
+const ANSWERED = 'mindloop.invite'
+let answered = ''
+function answeredBefore(code: string): boolean {
+  if (answered === code) return true
+  try {
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+    return nav?.type === 'reload' && globalThis.sessionStorage.getItem(ANSWERED) === code
+  } catch {
+    return false
+  }
+}
+/** Ответ дан: приглашение больше не ждёт. Друзей и чаты это не трогает. Пока отвечали, могла прийти другая ссылка — её оставляем. */
+function closeInvite(code: string): void {
+  answered = code
+  try { globalThis.sessionStorage.setItem(ANSWERED, code) } catch { /* без памяти вкладки просто спросим ещё раз */ }
+  if (getFriends().pending === code) upd({ pending: '' })
 }
 
-/** Код приглашения из ссылки, по которой открыли игру. Ждёт согласия, если оно ещё не дано. */
+/** Код приглашения из ссылки, по которой открыли игру. Только запоминаем: принимает его человек кнопкой «Добавить». */
 export function captureInvite(): void {
   const code = inviteFromParam(startParam())
   const f = getFriends()
-  if (!code || code === f.invite || code === f.pending) return
+  if (!code || code === f.invite || code === f.pending || answeredBefore(code)) return
   upd({ pending: code })
 }
 
-export function hasPendingInvite(): boolean {
-  return getFriends().pending !== ''
+/** Приглашение, которое ждёт ответа. Своя же ссылка — не приглашение. */
+export function pendingInvite(): string {
+  const f = getFriends()
+  return f.pending === f.invite ? '' : f.pending
+}
+
+/** «Не сейчас» и «Пропустить»: ничего не уходит в сеть, уже включённые друзья и чаты остаются как были. */
+export const skipInvite = (code: string): void => closeInvite(code)
+
+/** ok — теперь друзья (или уже были); gone — ссылка не действует; self — своя; full — список полон; fail — не получилось, можно повторить. */
+export type InviteAnswer = 'ok' | 'gone' | 'self' | 'full' | 'fail'
+let accepting: { code: string; p: Promise<InviteAnswer> } | null = null
+/** «Добавить» — единственное место, где приглашение принимается, и только показанное. Второе нажатие ждёт тот же ответ. */
+export function acceptInvite(code: string, showInChat = false): Promise<InviteAnswer> {
+  if (accepting?.code === code) return accepting.p
+  const mine = { code, p: accept(code, showInChat).finally(() => { if (accepting === mine) accepting = null }) }
+  accepting = mine
+  return mine.p
+}
+async function accept(code: string, showInChat: boolean): Promise<InviteAnswer> {
+  if (getFriends().on !== true) await enableFriends(showInChat)
+  const c = await client()
+  for (let i = 0; i < 2; i++) {
+    if (!getFriends().invite) await sync() // ещё не зарегистрированы на сервере
+    const me = meOf(getFriends())
+    if (!c || !me || !getFriends().invite) return 'fail'
+    if (code === getFriends().invite) { closeInvite(code); return 'self' }
+    const r = await c.accept(me, code)
+    const st = r.ok ? r.data?.status : ''
+    if (r.ok && (st === 'ok' || st === 'already')) {
+      last = null
+      upd({ notice: `${st === 'ok' ? 'Новый друг' : 'Вы уже друзья'}: ${r.data.name ?? 'друг'}` }, false)
+      closeInvite(code)
+      return 'ok'
+    }
+    if (st === 'too_many') return 'full' // приглашение ждёт: место может освободиться
+    if (st === 'no_code' || st === 'self') { closeInvite(code); return st === 'self' ? 'self' : 'gone' }
+    if (st !== 'forbidden') return 'fail'
+    upd({ invite: '' }, false) // сервер нас не знает: регистрируемся заново и пробуем ещё раз
+  }
+  return 'fail'
 }
 
 let syncing: Promise<void> | null = null
-/** Привести сервер в порядок: регистрация, чат, приглашение, неотправленные результаты. Безопасно вызывать часто. */
+/** Привести сервер в порядок: регистрация, чат, неотправленные результаты. Безопасно вызывать часто. Приглашений не принимает. */
 export function sync(): Promise<void> {
   syncing ??= run().finally(() => { syncing = null })
   return syncing
@@ -88,14 +140,6 @@ async function run(): Promise<void> {
   }
   const chat = chatNow()
   if (chat && f.chats.includes(chat)) await c.chatJoin(me, chat) // только чат, где человек сам разрешил
-  if (f.pending) {
-    const r = await c.accept(me, f.pending)
-    if (r.ok) {
-      const st = r.data.status
-      if (st === 'ok' || st === 'already') upd({ pending: '', notice: `Новый друг: ${r.data.name ?? "друг"}` }, false)
-      else if (st !== 'too_fast') upd({ pending: '' }, false)
-    }
-  }
   const date = today()
   const save = getSave()
   for (const d of unsentDays(save.days, getFriends().sent, date, addDays(date, -1), getFriends().since)) {
@@ -134,7 +178,7 @@ export async function enableFriends(showInChat = false): Promise<void> {
 }
 
 export function declineFriends(): void {
-  upd({ on: false, pending: '' }) // отказ снимает и приглашение; по ссылке его можно открыть снова
+  upd({ on: false })
 }
 
 /** В Telegram: если друзья уже включены на другом устройстве (личность лежит в облаке), включаем и здесь без вопросов. */

@@ -6,7 +6,8 @@ import { atTop, fitBase } from '../lib/fit'
 import { changeText } from '../lib/levels'
 import { both, fitCheck, fitDropped, run, type Event } from '../lib/pilot'
 import { addDays } from '../lib/dates'
-import { TITLE, BLOCK_MINUTES, FAMILY, HOWTO_OF, POOL, setRounds } from '../lib/tasks'
+import { TITLE, BLOCK_MINUTES, FAMILY, HOWTO_OF, LEVEL_OF, POOL, REPEAT, setRounds } from '../lib/tasks'
+import { resultLine, setsOf, stepText } from '../lib/trainResult'
 import { accept, activeTrain, arm, cancelTrial, completeSet, endEarly, isEmptyStart, isFinished, levelOf, newSession, pickPlan, pickShort, playLevel, recordAnswer, renewTrial, seedOf, swapTask, taskOf, trialBegun, weakTask } from '../lib/training'
 import type { BlockLog, PalaceSave, SetRecord, TrainingData, TrainSession } from '../lib/trainTypes'
 import { missToReview, type Miss } from '../lib/misses'
@@ -45,14 +46,8 @@ function afterFit(t: TrainingData, tasks: string[]): TrainingData {
   return sessionOf(t, b && FAMILY[a] !== FAMILY[b] ? [a, b] : pickShort(t, a, Math.random), 'short')
 }
 
-/** Подходы этого занятия по заданию и последний подход перед ними. */
-function setsOf(t: TrainingData, l: BlockLog): { mine: SetRecord[]; prev: SetRecord | undefined } {
-  const all = t.blocks.filter((b) => b.task === l.task)
-  let n = 0
-  let i = all.length
-  while (i > 0 && n < l.total) n += (all[--i] as SetRecord).total
-  return { mine: all.slice(i), prev: all[i - 1] }
-}
+/** «37 из 40» и «уровень 7» не разрываем на две строки. */
+const glue = (x: string): string => x.replace(/(\d+) из (\d+)/g, '$1\u00a0из\u00a0$2').replace(/(уровень|уровне) (\d+)/gi, '$1\u00a0$2')
 /** Одна настоящая перемена: что стало труднее и как справился, или тот же уровень рядом с прошлым разом. Без вывода «стал лучше». */
 function factLine(t: TrainingData, log: BlockLog[]): string {
   const rows = log.map((l) => ({ l, ...setsOf(t, l) })).filter((x) => x.mine.length > 0)
@@ -88,6 +83,8 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
   const [note, setNote] = useState<{ task: string; text: string } | null>(null)
   /** Занятие, которое завершили раньше: в сохранении его уже нет, показываем только итог. */
   const [ended, setEnded] = useState<TrainSession | null>(null)
+  /** В итоге развёрнуто «Как менялся уровень» этого задания. */
+  const [opened, setOpened] = useState('')
 
   /** Одно задание можно заменить до начала занятия; второй раз — уже нет. */
   const [swapped, setSwapped] = useState(false)
@@ -120,7 +117,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
 
   const onSetDone = useCallback(() => {
     const cur = ref.current
-    const out = completeSet(cur, today(), SHORT)
+    const out = completeSet(cur, today(), SHORT, !!getSave().days[today()])
     const trial = cur.trials[out.task]
     const evs: Event[] = []
     if (trial?.pt && out.tried && out.decided) evs.push(fitCheck(out.decided.correct, out.decided.total))
@@ -191,13 +188,13 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
   if (fin) {
     const close = () => { if (!ended) update({ ...ref.current, session: null }); onExit() }
     const total = fin.log.reduce((a, l) => a + l.total, 0)
-    const pose = poseFor(total ? fin.log.reduce((a, l) => a + l.correct, 0) / total : null)
+    const correct = fin.log.reduce((a, l) => a + l.correct, 0)
+    const pose = poseFor(total ? correct / total : null)
     const n = fin.log.length
     const short = fin.format === 'short'
     const miss = missToReview(getSave().misses, today(), 1, 'train')
     const now = ended ? getTraining() : t
     const easy = tooEasy(now, fin.log)
-    const sum = easy.reduce((a, l) => a + l.total, 0)
     const fact = factLine(now, fin.log)
     // «Готово» при предложении подобрать сложнее — отказ: неделю по этим заданиям не напоминаем.
     const done = () => {
@@ -213,29 +210,29 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     return (
       <main className="screen" data-testid="train-summary">
         {pose && <Mascot pose={pose} size={80} className="mascot-result" />}
-        <p className="eyebrow">{ended ? 'Тренировка' : short ? 'Короткая тренировка готова' : 'Тренировка готова'}</p>
-        <h2 data-testid="train-verdict">{ended ? `Готово ${n} из ${fin.plan.length}` : 'Занятие закончено'}</h2>
+        {ended && <p className="eyebrow">Тренировка</p>}
+        <h2 data-testid="train-verdict">{ended ? `Готово ${n} из ${fin.plan.length}` : `${short ? 'Короткая тренировка' : 'Тренировка'} · ${glue(`${correct} из ${total}`)}`}</h2>
         {ended && <p>{n > 0 ? 'Пройденные блоки сохранены, уровни тоже. Полной тренировкой это не считаем.' : 'Ни один блок не закончен. Уровни за законченные подходы сохранены.'}</p>}
         {!ended && short && <p>Короткие занятия считаю отдельно от полных.</p>}
         <ul className="rows">
-          {fin.log.map((l) => (
-            <li key={l.task}>
-              <b>{TITLE[l.task]}</b>
-              <span>верных {pct(l.correct, l.total)} · {l.back ? `пробовали уровень ${l.back}, дальше ${l.to}` : `уровень ${l.to === l.from ? l.to : `${l.from} → ${l.to}`}`}</span>
-            </li>
-          ))}
+          {fin.log.map((l) => {
+            const { text, more } = resultLine(now, l, easy.includes(l))
+            const on = opened === l.task
+            return (
+              <li key={l.task} data-testid={`result-${l.task}`}>
+                <b>{TITLE[l.task]} · {l.correct} из {l.total}</b>
+                <span>{glue(text)}</span>
+                {more.length > 0 && <button className="link" aria-expanded={on} onClick={() => setOpened(on ? '' : l.task)}>Как менялся уровень {on ? '▴' : '▾'}</button>}
+                {on && more.map((x, i) => <span key={i}>{stepText(x)}</span>)}
+              </li>
+            )
+          })}
         </ul>
-        {note && <p className="ladder-note" data-testid="ladder-note">{TITLE[note.task]}: {note.text}</p>}
         {fact && <p data-testid="train-fact">{fact}</p>}
-        {easy.length > 0 && (
-          <div className="notice" data-testid="fit-offer">
-            <p>{sum} из {sum}. Хочешь попробовать сложнее?</p>
-            <button className="link" onClick={harder}>Подобрать уровни</button>
-          </div>
-        )}
         {easy.length === 0 && <p className="hint">Уровень здесь — про сами задания игры. Как идёт дело, видно в «Моём пути».</p>}
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => { close(); onReview(miss) }}>Разобрать ошибку, около минуты</button>}
-        <button className="btn" onClick={done}>Готово</button>
+        {easy.length > 0 && <button className="btn" data-testid="fit-offer" onClick={harder}>{easy.length === 1 ? `Подобрать уровень ${LEVEL_OF[(easy[0] as BlockLog).task]}` : 'Подобрать уровни'}</button>}
+        <button className={easy.length > 0 ? 'btn secondary' : 'btn'} onClick={done}>Готово</button>
       </main>
     )
   }
@@ -249,7 +246,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         <header className="bar"><button className="link" onClick={onExit}>Назад</button><span className="bar-label">Тренировка</span></header>
         <h2>Сколько есть времени?</h2>
         <ul className="sets">
-          <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Первое — «${TITLE[weak]}»: там недавно ошибался.` : ''}</span></button></li>
+          <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
           <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>
           <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–2 минуты</b></button></li>
           {miss && <li><button className="set-btn" data-testid="review-start" onClick={() => onReview(miss)}><b>Разобрать ошибку</b><span className="hint small">Около минуты: один приём и три похожих примера, без зачёта.</span></button></li>}

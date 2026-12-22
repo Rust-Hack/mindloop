@@ -26,10 +26,14 @@ export function Friends({ onBack }: { onBack: () => void }) {
     const r = await loadFriends(true)
     setLoad(r.ok ? { k: 'ok', rows: sortRows(r.data.rows) } : { k: 'fail', why: r.error })
   }, [])
+  /** Новость, с которой пришли: «Новый друг: Аня». На главном экране её после этого уже нет. */
+  const [news] = useState(f.notice)
   useEffect(() => { clearNotice(); void refresh() }, [refresh])
 
   const invite = async () => {
-    const link = inviteLink(getFriends().invite)
+    const code = getFriends().invite
+    if (!code) { setMsg('Нет связи: личная ссылка появится, когда сеть вернётся.'); void refresh(); return }
+    const link = inviteLink(code)
     if (TEST && window.mindloop) window.mindloop.share.last = `${INVITE_TEXT} ${link}`
     const how = await share(link, INVITE_TEXT)
     setMsg(how === 'copy' ? 'Скопировал, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
@@ -70,6 +74,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
     <main className="screen friends" data-testid="friends">
       <header className="bar"><button className="link" onClick={onBack}>Назад</button><span className="bar-label">Друзья</span></header>
 
+      {news && <p className="notice" role="status" data-testid="friends-news">{news}</p>}
       {load.k === 'load' && <p className="hint" role="status">Загружаю…</p>}
       {load.k === 'fail' && (
         <div className="notice" role="alert" data-testid="friends-offline">
@@ -99,7 +104,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
           </ul>
           {target && (
             <div className="notice" data-testid="drop-confirm">
-              <p>Убрать из друзей: {target.name}? Вы перестанете видеть результаты друг друга.</p>
+              <p>Убрать из друзей: {target.name}? Вы перестанете видеть результаты друг друга.{f.chats.length > 0 ? ' Если вы оба показываете результат в одном чате, там он останется виден.' : ''}</p>
               <div className="duo2"><button className="btn" onClick={() => void drop(target)}>Убрать</button><button className="btn secondary" onClick={() => setTarget(null)}>Отмена</button></div>
             </div>
           )}
@@ -107,7 +112,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
         </>
       )}
 
-      <button className="btn" onClick={() => void invite()}>Позвать друга</button>
+      <button className="btn" onClick={() => void invite()}>Пригласить в друзья</button>
       <p className="hint status" role="status">{msg}</p>
 
       {(chat || otherChats.length > 0) && (

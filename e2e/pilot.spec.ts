@@ -289,7 +289,7 @@ test('удалить итог: метки и числа стёрты, уровн
   expect((await saved(page)).pilot).not.toBeNull()
   await page.getByRole('button', { name: 'Остановить и удалить' }).click()
   await page.getByRole('button', { name: 'Удалить данные теста' }).click()
-  await expect(page.getByTestId('pilot-off')).toBeVisible()
+  await expect(page.getByTestId('pilot-off')).toContainText('Итог удалён. Игра сохранена.')
   await human(page)
   const s = await saved(page)
   expect(s.pilot).toBeNull()
@@ -337,6 +337,37 @@ test('два окна: старое не затирает новое и прос
   await a.evaluate(() => localStorage.clear())
 })
 
+test('двойное касание «Сегодня без капсулы» считается один раз и не съедает следующее задание', async ({ page }) => {
+  await open(page, D1)
+  await agree(page)
+  await inject(page, { seenHowTo, progress: { v: 2, date: D1, hadYesterday: false, n: 1, done: 0, correct: 0, tasks: { find: { correct: 6, total: 6 } }, yesterday: null, pt: 1 } })
+  await home(page)
+  await page.getByRole('button', { name: 'Продолжить' }).click()
+  await page.getByRole('button', { name: 'Сегодня без капсулы' }).dblclick()
+  await expect.poll(async () => (await saved(page)).progress).toMatchObject({ n: 2, done: 0 })
+  expect((await pilot(page)).caps).toMatchObject({ made: 0, none: 1 })
+  expect((await saved(page)).capsule).toBeNull()
+})
+
+test('подбор открыли в старом окне, а другое уже записало своё: просим обновить, чужая запись цела', async ({ context }) => {
+  const url = `./?test=1&persist=1&date=${D1}`
+  const a = await context.newPage()
+  await a.goto(url)
+  await agree(a)
+  await home(a)
+  const b = await context.newPage()
+  await b.goto(url)
+  await b.getByRole('button', { name: 'Звук включён, выключить' }).click()
+  const raw = await b.evaluate(() => localStorage.getItem('mindloop.v1'))
+  await a.getByTestId('train-start').click()
+  await a.getByTestId('fit-open').click()
+  await a.getByTestId('fit-pick').locator('[data-task="count"]').click()
+  await a.getByRole('button', { name: 'Начать подбор' }).click()
+  await expect(a.getByTestId('conflict')).toContainText('Игра открыта ещё в одном окне')
+  expect(await b.evaluate(() => localStorage.getItem('mindloop.v1'))).toBe(raw)
+  await a.evaluate(() => localStorage.clear())
+})
+
 test('телефон не сохраняет: тест не начинается, игра без него доступна', async ({ page }) => {
   await page.addInitScript(() => { Storage.prototype.setItem = () => { throw new Error('места нет') } })
   await page.goto(`./?test=1&persist=1&date=${D1}`)
@@ -345,6 +376,46 @@ test('телефон не сохраняет: тест не начинается
   await expect(page.getByTestId('pilot-off')).toContainText('Сейчас телефон не сохраняет итог. Можно играть без теста.')
   await page.getByRole('button', { name: 'Играть без теста' }).click()
   expect((await saved(page)).pilot).toBeNull()
+})
+
+test('телефон не записал удаление: говорим прямо, новый тест не предлагаем; повтор удаляет, перезагрузка это подтверждает', async ({ page }) => {
+  await page.goto(`./?test=1&persist=1&date=${D1}`)
+  await agree(page)
+  const stored = () => page.evaluate(() => (JSON.parse(localStorage.getItem('mindloop.v1') as string) as { pilot: unknown }).pilot)
+  const broken = (on: boolean) => page.evaluate((x) => {
+    const w = window as unknown as { keep?: Storage['setItem'] }
+    w.keep ??= Storage.prototype.setItem
+    Storage.prototype.setItem = x ? () => { throw new Error('места нет') } : w.keep
+  }, on)
+  await broken(true)
+  await page.getByRole('button', { name: 'Остановить и удалить' }).click()
+  await page.getByRole('button', { name: 'Удалить данные теста' }).click()
+  await expect(page.getByTestId('pilot-stuck')).toContainText('До удаления он может вернуться при следующем запуске')
+  await expect(page.getByRole('button', { name: 'Начать 14 дней' })).toHaveCount(0)
+  await human(page)
+  await page.getByRole('button', { name: 'Повторить удаление' }).click()
+  await human(page)
+  await expect(page.getByTestId('pilot-stuck')).toBeVisible()
+  await checkScreen(page)
+  await page.getByRole('button', { name: 'К игре' }).click()
+  await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
+  expect(await stored()).not.toBeNull()
+  // перезагрузка до удаления: отчёт честно вернулся, его можно удалить снова
+  await page.reload()
+  await toPilot(page)
+  await expect(page.getByTestId('pilot-on')).toBeVisible()
+  await broken(true)
+  await page.getByRole('button', { name: 'Остановить и удалить' }).click()
+  await page.getByRole('button', { name: 'Удалить данные теста' }).click()
+  await human(page)
+  await broken(false)
+  await page.getByRole('button', { name: 'Повторить удаление' }).click()
+  await expect(page.getByTestId('pilot-off')).toContainText('Итог удалён. Игра сохранена.')
+  expect(await stored()).toBeNull()
+  await page.reload()
+  await toPilot(page)
+  await expect(page.getByTestId('pilot-off')).toBeVisible()
+  await page.evaluate(() => localStorage.clear())
 })
 
 for (const [w, h] of [[360, 640], [390, 844]] as const) for (const scheme of ['light', 'dark'] as const) {

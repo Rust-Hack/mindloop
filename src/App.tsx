@@ -10,6 +10,7 @@ import { Review } from './screens/Review'
 import { Training } from './screens/Training'
 import { Consent } from './screens/Consent'
 import { Friends } from './screens/Friends'
+import { Invite } from './screens/Invite'
 import { Today, type Route } from './screens/Today'
 import { getFriends, getOld, getSave, getTick, hasConflict, refresh, subscribe, today } from './state'
 import { setSoundEnabled } from './sound'
@@ -52,7 +53,7 @@ export default function App() {
   }, [])
 
   const home = () => setRoute('today')
-  // Каждый вход: если друзья включены — довести до сервера неотправленное (результат, чат, приглашение).
+  // Каждый вход: если друзья включены — довести до сервера неотправленное (результат, чат). Приглашение само не принимается.
   useEffect(() => { if (getFriends().on === true) void sync() }, [])
   // После вызова всегда итог. Про друзей игра сама не спрашивает: их включают кнопкой, приглашение ждёт на главном экране.
   const afterChallenge = () => { if (getFriends().on === true) void sync(); home() }
@@ -75,6 +76,7 @@ export default function App() {
   else if (route === 'path') screen = <Path onBack={home} onReview={review} onPilot={() => setRoute('pilot')} />
   else if (route === 'pilot') screen = <Pilot onBack={() => setRoute('path')} onPlay={home} />
   else if (route === 'consent' || (route === 'friends' && getFriends().on !== true)) screen = <Consent onDone={(on) => setRoute(on ? 'friends' : 'today')} />
+  else if (route === 'invite') screen = <Invite onDone={setRoute} />
   else if (route === 'friends') screen = <Friends onBack={home} />
   else if (route === 'about') screen = <About onBack={home} />
   else screen = <Today go={go} onReview={review} />

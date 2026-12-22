@@ -145,7 +145,7 @@ test('«Мой путь»: два разных блока с разными по
   expect(errors).toEqual([])
 })
 
-test('миграция: данные версии 0.2 в браузере открываются, вызов дня цел, после записи схема 6', async ({ page }) => {
+test('миграция: данные версии 0.2 в браузере открываются, вызов дня цел, после записи схема 7', async ({ page }) => {
   const errors = watchErrors(page)
   const legacy = {
     v: 1, schema: 1, soundOn: true, seenHowTo: { find: true },
@@ -159,7 +159,7 @@ test('миграция: данные версии 0.2 в браузере отк
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
   await page.getByTestId('days').getByRole('button', { name: 'пт' }).click()
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-  expect(raw.schema).toBe(6)
+  expect(raw.schema).toBe(7)
   expect(raw.days['2026-11-30'].tasks.find).toEqual({ correct: 5, total: 6 })
   expect(raw.seenHowTo).toEqual({ find: true })
   expect(raw.training.days).toEqual([1, 3, 5, 6])

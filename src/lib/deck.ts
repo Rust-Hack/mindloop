@@ -31,13 +31,15 @@ function build(set: SetId, items: Item[]): Deck {
   return { items, byId: new Map(items.map((i) => [i.id, i])), order }
 }
 
+/** Набор скачивается один раз. Помним загруженное и то, что качается сейчас; сорвавшуюся попытку забываем — следующая начнётся заново. */
 export function loadDeck(set: SetId): Promise<Deck> {
   let p = cache.get(set)
   if (!p) {
-    p = set === 'words'
+    const mine = p = set === 'words'
       ? import('../data/words-en').then((m) => build(set, m.WORDS_EN.map(([en, ru, pos, ex]) => ({ id: cardId(set, en), set, a: en, b: ru, pos, group: pos === 'other' ? 'adv' : pos, example: ex }))))
       : import('../data/countries').then((m) => build(set, m.COUNTRIES.map(([iso, name, capital, note]) => ({ id: cardId(set, iso), set, a: name, b: capital, iso, group: m.REGION_OF[iso] ?? 'eu', ...(note ? { note } : {}) }))))
-    cache.set(set, p)
+    cache.set(set, mine)
+    mine.catch(() => { if (cache.get(set) === mine) cache.delete(set) })
   }
   return p
 }

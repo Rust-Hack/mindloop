@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { dayMonth } from '../lib/dates'
 import { groups, headLines, keepUntil, lastDay, message, untilText, type Extra } from '../lib/pilot'
-import { deletePilot, pilotView, refresh, startPilot } from '../state'
+import { deleteFailed, deletePilot, pilotView, refresh, startPilot } from '../state'
 import { copyText } from '../telegram'
 
 const WHAT = [
@@ -30,6 +30,7 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
   const [phase, setPhase] = useState<Phase>('main')
   const [what, setWhat] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [deleted, setDeleted] = useState(false)
   // Ответы живут только в этом черновике: вышел с экрана — их нет.
   const [x, setX] = useState<Extra>({})
   const [copied, setCopied] = useState<'' | 'ok' | 'fail'>('')
@@ -40,16 +41,31 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
   const v = pilotView()
   const head = (back: () => void, label = 'Итоги теста') => <header className="bar"><button className="link" onClick={back}>Назад</button><span className="bar-label">{label}</span></header>
 
+  const remove = () => { deletePilot(); setX({}); setCopied(''); setPhase('main'); setDeleted(true); changedAt.current = performance.now() }
+
+  if (deleteFailed()) {
+    return (
+      <main className="screen block-intro" data-testid="pilot-stuck" onClickCapture={calm}>
+        {head(onBack)}
+        <h2>Не удалось удалить итог с телефона</h2>
+        <p role="alert">До удаления он может вернуться при следующем запуске. Подсчёт остановлен.</p>
+        <button className="btn" onClick={remove}>Повторить удаление</button>
+        <button className="btn secondary" onClick={onPlay}>К игре</button>
+      </main>
+    )
+  }
+
   if (!v) {
     return (
       <main className="screen block-intro" data-testid="pilot-off" onClickCapture={calm}>
         {head(onBack)}
+        {deleted && <p className="notice" role="status">Итог удалён. Игра сохранена.</p>}
         <h2>Проверить игру за 14 дней</h2>
         <p>На этом устройстве посчитаем игровые дни, вызовы, капсулы, подбор уровня, тренировки, разборы и время в Копилке. Без имён, переписки и текста карточек. Считаем только с момента старта.</p>
         <p>Итог увидишь сначала ты. Ничего не отправим автоматически. Можно остановиться и удалить итог, игра сохранится.</p>
         <p>Выбери один способ входа на этом телефоне и пользуйся им все 14 дней — Telegram или один браузер. При очистке данных итог может пропасть.</p>
         {failed && <p className="notice" role="alert">Сейчас телефон не сохраняет итог. Можно играть без теста.</p>}
-        <button className="btn" onClick={() => { const ok = startPilot(); setFailed(!ok); if (ok) changedAt.current = performance.now() }}>{failed ? 'Повторить' : 'Начать 14 дней'}</button>
+        <button className="btn" onClick={() => { const ok = startPilot(); setFailed(!ok); setDeleted(false); if (ok) changedAt.current = performance.now() }}>{failed ? 'Повторить' : 'Начать 14 дней'}</button>
         <button className="btn secondary" onClick={onBack}>{failed ? 'Играть без теста' : 'Не сейчас'}</button>
         <button className="link" aria-expanded={what} onClick={() => setWhat(!what)}>Что именно считаем</button>
         {what && (
@@ -69,7 +85,7 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
         {head(() => setPhase('main'))}
         <h2>Удалить данные теста?</h2>
         <p>Уровни, капсулы и карточки останутся. Уже отправленные сообщения останутся в выбранных чатах.</p>
-        <button className="btn" onClick={() => { deletePilot(); setX({}); setPhase('main'); changedAt.current = performance.now() }}>Удалить данные теста</button>
+        <button className="btn" onClick={remove}>Удалить данные теста</button>
         <button className="btn secondary" onClick={() => setPhase('main')}>Отмена</button>
       </main>
     )

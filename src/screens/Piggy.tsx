@@ -207,7 +207,9 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const [before, setBefore] = useState(0)
   /** Сколько карточек не поместилось в дневной лимит, когда начали. */
   const [later, setLater] = useState(0)
-  const [failed, setFailed] = useState(false)
+  /** Сколько раз подряд набор не загрузился. */
+  const [fails, setFails] = useState(0)
+  const loading = useRef(false)
   const [hard, setHard] = useState<Item[]>([])
   const what = useRef<HTMLHeadingElement>(null)
   const save = getSave()
@@ -220,13 +222,16 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const next = nextDueDate(save.cards, sets, date)
   const d = doneToday(save.piggy, date)
 
-  const toggle = (s: SetId) => setPiggySets(SET_IDS.filter((x) => (x === s ? !sets.includes(s) : sets.includes(x))))
+  const toggle = (s: SetId) => { setFails(0); setPiggySets(SET_IDS.filter((x) => (x === s ? !sets.includes(s) : sets.includes(x)))) }
   const start = async (onlyRepeat = false) => {
-    setPhase('loading'); setFailed(false)
+    if (loading.current) return
+    loading.current = true
+    setPhase('loading')
     try {
       const loaded = await Promise.all(sets.map(loadDeck))
       const decks: Record<SetId, Deck | undefined> = { words: undefined, countries: undefined }
       sets.forEach((s, k) => { decks[s] = loaded[k] })
+      setFails(0)
       const q = buildQueue(decks, onlyRepeat)
       if (q.length === 0) { setPhase('hub'); return }
       const dd = doneToday(getSave().piggy, today())
@@ -235,8 +240,10 @@ export function Piggy({ onExit }: { onExit: () => void }) {
       setQueue(q)
       setPhase('play')
     } catch {
-      setFailed(true)
+      setFails((n) => n + 1)
       setPhase('hub')
+    } finally {
+      loading.current = false
     }
   }
 
@@ -295,11 +302,19 @@ export function Piggy({ onExit }: { onExit: () => void }) {
       )}
       {first && sets.length > 0 && <p className="notice" data-testid="piggy-first">Сначала вспомни сам, потом посмотри ответ. Новую карточку покажу сразу целиком, а вспоминать её спрошу в следующий раз.</p>}
       {!first && sets.length > 0 && <p className="sets-now" data-testid="piggy-sets-now"><span>Сегодня · {SET_IDS.filter((x) => sets.includes(x)).map((x) => SET_TITLE[x]).join(' и ')}</span><button className="link" onClick={() => what.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Изменить</button></p>}
-      {failed && <p className="notice" role="alert">Не получилось загрузить карточки. Проверь связь и нажми «Начать» ещё раз.</p>}
-      <button className="btn" data-testid="piggy-start" disabled={sets.length === 0 || total === 0 || phase === 'loading'} onClick={() => void start()}>
-        {phase === 'loading' ? 'Загружаю карточки…' : sets.length === 0 ? 'Сначала выбери набор' : total === 0 ? 'На сегодня всё' : 'Начать'}
-      </button>
-      {counts.reviews > 0 && counts.news > 0 && phase !== 'loading' && <button className="btn secondary" data-testid="piggy-repeat" onClick={() => void start(true)}>Только повторение</button>}
+      {fails === 1 && phase !== 'loading' && <p className="notice" role="alert">Не получилось загрузить карточки. Проверь связь и нажми «Начать» ещё раз.</p>}
+      {fails > 1 && phase !== 'loading' ? (
+        <div className="load-failed" role="alert" data-testid="piggy-failed">
+          <p>Не удалось загрузить набор. Проверь связь и открой игру заново.</p>
+          <button className="btn" onClick={() => globalThis.location.reload()}>Открыть игру заново</button>
+          <button className="btn secondary" onClick={onExit}>К игре</button>
+        </div>
+      ) : (
+        <button className="btn" data-testid="piggy-start" disabled={sets.length === 0 || total === 0 || phase === 'loading'} onClick={() => void start()}>
+          {phase === 'loading' ? 'Загружаю карточки…' : sets.length === 0 ? 'Сначала выбери набор' : total === 0 ? 'На сегодня всё' : 'Начать'}
+        </button>
+      )}
+      {counts.reviews > 0 && counts.news > 0 && phase !== 'loading' && fails < 2 && <button className="btn secondary" data-testid="piggy-repeat" onClick={() => void start(true)}>Только повторение</button>}
     </>
   )
   return (

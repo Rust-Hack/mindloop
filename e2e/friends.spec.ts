@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { open, playDay, watchErrors } from './helpers.ts'
+import { checkScreen, open, playDay, watchErrors } from './helpers.ts'
 
 const D = '2026-12-02'
 const NET = '&net=mock'
@@ -54,19 +54,19 @@ test('«Не сейчас»: ничего не уходит, повторный 
   await expect(page.getByTestId('consent')).toBeVisible()
 })
 
-test('пустой список: герой и «Позови друга»; ссылка-приглашение несёт код; «Отправить в чат» тоже', async ({ page }) => {
+test('пустой список: герой и «Позови друга»; приглашение несёт код, а «Поделиться результатом» — обычную ссылку на игру', async ({ page }) => {
   await open(page, D, NET + '&tgname=Аня')
   await demoDay(page)
   await enableViaCard(page)
   await expect(page.getByTestId('friends-empty')).toBeVisible()
   await expect(page.getByTestId('friends-sum')).toHaveText('Пока ты один в списке')
-  await page.getByRole('button', { name: 'Позвать друга' }).click()
+  await page.getByRole('button', { name: 'Пригласить в друзья' }).click()
   const code = (await page.evaluate(() => window.mindloop!.save())).friends.invite
   expect(code).toMatch(/^[0-9a-f]{10}$/)
   expect(await page.evaluate(() => window.mindloop!.share.last)).toContain(`https://t.me/mindloop_brain_bot?startapp=f${code}`)
   await page.getByRole('button', { name: 'Назад' }).click()
-  await page.getByRole('button', { name: 'Отправить в чат' }).click()
-  expect(await page.evaluate(() => window.mindloop!.share.last)).toContain(`startapp=f${code}`)
+  await page.getByRole('button', { name: 'Поделиться результатом' }).click()
+  expect(await page.evaluate(() => window.mindloop!.share.last)).toMatch(/https:\/\/t\.me\/mindloop_brain_bot\?startapp$/)
 })
 
 test('приглашение по ссылке: второе окно с start_param соглашается, и оба видят друг друга', async ({ page, context }) => {
@@ -79,16 +79,19 @@ test('приглашение по ссылке: второе окно с start_p
   const errB = watchErrors(b)
   await b.goto(`./?test=1&date=${D}${NET}&tgname=Боря&tgWebAppStartParam=f${code}`)
   await expect(b.getByRole('button', { name: 'Играть' })).toBeVisible() // приглашение не закрывает игру
-  await expect(b.getByTestId('friends-line')).toContainText('Тебя позвали в друзья')
-  await b.getByTestId('friends-open').click()
-  await expect(b.getByRole('button', { name: 'Играть одному' })).toBeVisible()
-  await b.getByRole('button', { name: 'Принять приглашение' }).click()
+  await expect(b.getByTestId('invite-line')).toContainText('Тебя пригласили в друзья')
+  await b.getByRole('button', { name: 'Посмотреть' }).click()
+  await expect(b.getByTestId('invite')).toContainText('Капсулы, тренировки, Копилка и итоги теста останутся личными')
+  await expect(b.getByTestId('invite')).toContainText('прошлые дни не отправим') // друзья ещё не включены
+  await checkScreen(b)
+  expect(await b.evaluate(() => window.mindloop!.net)).toBeUndefined() // до «Добавить» сеть не трогали
+  await b.getByRole('button', { name: 'Добавить' }).click()
+  await expect(b.getByTestId('friends-news')).toHaveText('Новый друг: Аня')
   await expect(b.getByTestId('friend-row')).toHaveCount(2)
   await expect(b.getByTestId('friend-row').nth(0)).toContainText('Боря (ты)')
   await expect(b.getByTestId('friend-row').nth(1)).toContainText('Аня')
   await expect(b.getByTestId('friend-row').nth(0)).toContainText('ещё не играл') // Боря сегодня не играл
   await expect(b.getByTestId('friend-row').nth(1)).toContainText('80%') // а результат Ани виден
-  await expect(b.getByTestId('friends-notice')).toHaveCount(0) // новость — на главном экране
   await b.close()
   // у Ани после «Повторить»/возврата — оба в списке
   await page.getByRole('button', { name: 'Назад' }).click()
@@ -203,28 +206,65 @@ test('личность хранится: после перезагрузки т�
   expect(again.on).toBe(true)
 })
 
-test('у тех, кто уже включил друзей, приглашение принимается сразу, без вопросов; на главном экране — новость', async ({ page, context }) => {
+test('друзья уже включены: приглашение ждёт ответа, «Добавить» — одна связь, после «Убрать» старая ссылка сама не возвращает', async ({ page, context }) => {
   await open(page, D, `${NET}&tgname=Аня`)
   await demoDay(page)
   await enableViaCard(page)
   const code = (await page.evaluate(() => window.mindloop!.save())).friends.invite
   const c = await context.newPage()
-  await c.goto(`./?test=1&persist=1&date=${D}${NET}&tgname=Вера`)
+  const url = `./?test=1&persist=1&date=${D}${NET}&tgname=Вера`
+  await c.goto(url)
   await c.evaluate(() => localStorage.removeItem('mindloop.v1'))
   await c.reload()
-  await expect(c.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
   await enableViaCard(c)
-  await c.goto(`./?test=1&persist=1&date=${D}${NET}&tgname=Вера&tgWebAppStartParam=f${code}`)
-  await expect(c.getByRole('heading', { name: 'Mindloop' })).toBeVisible() // без экрана согласия
-  await expect(c.getByTestId('friends-notice')).toHaveText('Новый друг: Аня')
-  expect((await mockState(c)).friends).toHaveLength(2) // дружба двусторонняя
-  await c.getByTestId('friends-open').click()
+  const accepts = () => c.evaluate(() => window.mindloop!.net?.log.filter((x) => x === 'mindloop_accept_invite').length ?? 0)
+  const link = async () => { await c.goto('about:blank'); await c.goto(`${url}&tgWebAppStartParam=f${code}`); await expect(c.getByRole('button', { name: 'Играть' })).toBeVisible() }
+
+  await link()
+  await expect(c.getByTestId('invite-line')).toBeVisible()
+  await c.getByTestId('friends-open').click() // обычный вход в «Друзья» приглашения не принимает
+  await expect(c.getByTestId('friend-row')).toHaveCount(1)
+  await c.getByRole('button', { name: 'Назад' }).click()
+  expect(await accepts()).toBe(0)
+  await c.getByRole('button', { name: 'Не сейчас' }).click()
+  await expect(c.getByTestId('invite-line')).toHaveCount(0)
+  expect((await c.evaluate(() => window.mindloop!.save())).friends).toMatchObject({ on: true, pending: '' })
+  await c.reload() // та же страница с той же ссылкой: второй раз не спрашиваем
+  await expect(c.getByTestId('friends-line')).toBeVisible()
+  await expect(c.getByTestId('invite-line')).toHaveCount(0)
+
+  await link()
+  await c.getByRole('button', { name: 'Посмотреть' }).click()
+  await expect(c.getByTestId('invite')).not.toContainText('включатся друзья')
+  await c.evaluate(() => window.mindloop!.net!.offline(true))
+  await c.getByRole('button', { name: 'Добавить' }).click()
+  await expect(c.getByRole('alert')).toHaveText('Не удалось добавить друга. Повторить?')
+  await c.getByRole('button', { name: 'Закрыть' }).click()
+  await c.evaluate(() => window.mindloop!.net!.offline(false))
+  await c.getByRole('button', { name: 'Посмотреть' }).click() // закрыли — приглашение ждёт
+  await c.getByRole('button', { name: 'Добавить' }).dblclick()
   await expect(c.getByTestId('friend-row')).toHaveCount(2)
+  await expect(c.getByTestId('friends-news')).toHaveText('Новый друг: Аня')
+  expect((await mockState(c)).friends).toHaveLength(2) // одна дружба, записана в обе стороны
+
+  await c.getByTestId('friends-prune').click()
+  await c.getByTestId('friend-drop').click()
+  await expect(c.getByTestId('drop-confirm')).not.toContainText('в одном чате') // чатов у Веры нет
+  await c.getByTestId('drop-confirm').getByRole('button', { name: 'Убрать' }).click()
+  await expect(c.getByTestId('friend-row')).toHaveCount(1)
+  await link()
+  await expect(c.getByTestId('invite-line')).toBeVisible()
+  await c.getByTestId('friends-open').click()
+  await expect(c.getByTestId('friend-row')).toHaveCount(1)
+  expect(await accepts()).toBe(0)
+  expect((await mockState(c)).friends).toHaveLength(0)
+
   // своя ссылка по себе — не друг
   const mine = (await c.evaluate(() => window.mindloop!.save())).friends.invite
-  await c.goto(`./?test=1&persist=1&date=${D}${NET}&tgWebAppStartParam=f${mine}`)
-  await expect(c.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
-  expect((await c.evaluate(() => window.mindloop!.save())).friends.pending).toBe('')
+  await c.evaluate(() => { const s = window.mindloop!.save(); window.mindloop!.inject({ friends: { ...s.friends, pending: '' } }); window.mindloop!.setSaved() })
+  await c.goto(`${url}&tgWebAppStartParam=f${mine}`)
+  await expect(c.getByTestId('friends-line')).toBeVisible()
+  await expect(c.getByTestId('invite-line')).toHaveCount(0)
 })
 
 test('чат: без отдельного «да» меня в нём не видят; включил и вышел — снова не видят; друзья остаются', async ({ page }) => {
@@ -252,8 +292,8 @@ test('убрать одного друга: после подтверждени�
   const code = (await page.evaluate(() => window.mindloop!.save())).friends.invite
   const b = await context.newPage()
   await b.goto(`./?test=1&date=${D}${NET}&tgname=Боря&tgWebAppStartParam=f${code}`)
-  await b.getByTestId('friends-open').click()
-  await b.getByRole('button', { name: 'Принять приглашение' }).click()
+  await b.getByRole('button', { name: 'Посмотреть' }).click()
+  await b.getByRole('button', { name: 'Добавить' }).click()
   await expect(b.getByTestId('friend-row')).toHaveCount(2)
   await b.getByTestId('friends-prune').click()
   await b.getByTestId('friend-drop').click()
@@ -266,11 +306,20 @@ test('убрать одного друга: после подтверждени�
   expect(Object.keys((await mockState(b)).players)).toHaveLength(2) // сами игроки на месте
 })
 
-test('приглашение: «Играть одному» убирает его, результат никуда не уходит', async ({ page }) => {
+test('приглашение на новом телефоне: «Пропустить» убирает его, ничего никуда не уходит; ссылка устарела — понятно и можно играть', async ({ page }) => {
   await page.goto(`./?test=1&date=${D}${NET}&tgWebAppStartParam=fabcdef0123`)
-  await page.getByTestId('friends-open').click()
-  await page.getByRole('button', { name: 'Играть одному' }).click()
+  await page.getByRole('button', { name: 'Посмотреть' }).click()
+  await page.getByRole('button', { name: 'Пропустить' }).click()
   await expect(page.getByTestId('friends-line')).toContainText('Позови друга')
-  expect((await page.evaluate(() => window.mindloop!.save())).friends).toMatchObject({ on: false, pending: '' })
+  await expect(page.getByTestId('invite-line')).toHaveCount(0)
+  expect((await page.evaluate(() => window.mindloop!.save())).friends).toMatchObject({ on: null, pending: '', device: '' })
   expect(await page.evaluate(() => localStorage.getItem('mindloop.mock'))).toBeNull()
+
+  await page.goto(`./?test=1&date=${D}${NET}&tgWebAppStartParam=fabcdef0124`)
+  await page.getByRole('button', { name: 'Посмотреть' }).click()
+  await page.getByRole('button', { name: 'Добавить' }).click()
+  await expect(page.getByTestId('invite')).toContainText('Приглашение больше не действует')
+  await page.getByRole('button', { name: 'К игре' }).click()
+  await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
+  await expect(page.getByTestId('invite-line')).toHaveCount(0)
 })

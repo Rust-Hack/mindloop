@@ -5,7 +5,7 @@ import { DEFAULT_DAYS } from './schedule'
 import { addDays } from './dates'
 import type { DayRecord } from './score'
 import { FAMILY, PLAN_SIZE, POOL, SETS_PER_BLOCK, SHORT_PLAN_SIZE, setRounds, shortSets } from './tasks'
-import type { TrainSession, TrainingData, Trial } from './trainTypes'
+import type { SetRecord, TrainSession, TrainingData, Trial } from './trainTypes'
 
 export const emptyTraining = (): TrainingData => ({ levels: {}, acc: {}, trials: {}, fitNo: {}, blocks: [], days: [...DEFAULT_DAYS], session: null, probe: null, done: [], short: [], lastPlan: [] })
 
@@ -74,13 +74,32 @@ export function pickPlan(t: TrainingData, rng: () => number, pool: string[] = PO
   return plan
 }
 
-/** Где недавно ошибался чаще всего: вызовы и подходы за последние 7 дней, минимум две ошибки в задании. Нет такого — null. */
+/** Сколько верных подряд снимают «недавно ошибался». Допущение. */
+const CLEAN = 10
+/** Последний подход, на котором набралось 10 верных подряд без ошибок (обычно это один или два подхода). Всё, что было до него, — уже отработано. */
+function lastClean(sets: SetRecord[]): number {
+  for (let k = sets.length - 1; k >= 0; k--) {
+    let n = 0
+    for (let i = k; i >= 0 && n < CLEAN; i--) { const b = sets[i] as SetRecord; if (b.correct < b.total) break; n += b.correct }
+    if (n >= CLEAN) return k
+  }
+  return -1
+}
+/** Где недавно ошибался чаще всего: вызовы и подходы за последние 7 дней, минимум две ошибки в задании. Нет такого — null.
+ *  Не считаем неудачную пробу уровня из подбора и всё, что было до последних 10 верных подряд. Вызов того же дня отсекаем, только если точно знаем, что он был раньше. */
 export function weakTask(t: TrainingData, days: Record<string, DayRecord>, today: string): string | null {
   const since = addDays(today, -6)
   const n = new Map<string, { bad: number; all: number }>()
   const add = (id: string, correct: number, total: number) => { const x = n.get(id) ?? { bad: 0, all: 0 }; n.set(id, { bad: x.bad + total - correct, all: x.all + total }) }
-  for (const d of Object.values(days)) if (d.date >= since && d.date <= today) for (const [id, r] of Object.entries(d.tasks)) add(id, r.correct, r.total)
-  for (const b of t.blocks) if (b.date >= since && b.date <= today) add(b.task, b.correct, b.total)
+  const clean = new Map<string, SetRecord>()
+  for (const id of new Set(t.blocks.map((b) => b.task))) {
+    const sets = t.blocks.filter((b) => b.task === id && !b.back)
+    const k = lastClean(sets)
+    if (k >= 0) clean.set(id, sets[k] as SetRecord)
+    for (const b of sets.slice(k + 1)) if (b.date >= since && b.date <= today) add(id, b.correct, b.total)
+  }
+  const before = (id: string, date: string) => { const c = clean.get(id); return !!c && (date < c.date || (date === c.date && c.called === true)) }
+  for (const d of Object.values(days)) if (d.date >= since && d.date <= today) for (const [id, r] of Object.entries(d.tasks)) if (!before(id, d.date)) add(id, r.correct, r.total)
   const list = [...n].filter(([id, x]) => x.bad >= 2 && (POOL as string[]).includes(id)).sort(([, a], [, b]) => b.bad / b.all - a.bad / a.all)
   return list[0]?.[0] ?? null
 }
@@ -92,12 +111,13 @@ export function pickShort(t: TrainingData, weak: string | null, rng: () => numbe
   return [first, ...other].slice(0, SHORT_PLAN_SIZE)
 }
 
-/** Заменить одно задание до начала занятия: вместо него — другое, которого в плане нет. */
+/** Заменить одно задание до начала занятия: вместо него — другое, которого в плане нет. В короткой — ещё и не из группы оставшегося: два задания всегда разные. */
 export function swapTask(t: TrainingData, i: number, rng: () => number): TrainingData {
   const s = t.session
   if (!s || !isEmptyStart(s) || i < 0 || i >= s.plan.length) return t
   const plan = [...s.plan]
-  plan[i] = pickPlan(t, rng, POOL.filter((id) => !s.plan.includes(id)))[0] as string
+  const near = s.format === 'short' ? s.plan.filter((_, k) => k !== i).map((id) => FAMILY[id]) : []
+  plan[i] = pickPlan(t, rng, POOL.filter((id) => !s.plan.includes(id) && !near.includes(FAMILY[id])))[0] as string
   const n = arm(t, plan[0] as string)
   return { ...n, session: { ...s, plan, blockFrom: playLevel(n, plan[0] as string) } }
 }
@@ -129,8 +149,22 @@ const finishedOn = (t: TrainingData, s: TrainSession): Pick<TrainingData, 'done'
 
 export interface SetOutcome { training: TrainingData; blockFinished: boolean; sessionFinished: boolean; moved: -1 | 0 | 1; decided: Decision | null; task: string; tried?: Tried }
 
-/** Закрыть подход: «лесенка» решает про уровень, подход пишется в историю, ход идёт дальше. */
-export function completeSet(t: TrainingData, date: string, short = false): SetOutcome {
+/** Подходы неудачной пробы помечаем все: решение могло набраться за два коротких. */
+function markBack(blocks: SetRecord[], task: string, q: number, answers: number): SetRecord[] {
+  let left = answers
+  const out = [...blocks]
+  for (let i = out.length - 1; i >= 0 && left > 0; i--) {
+    const b = out[i] as SetRecord
+    if (b.task !== task) continue
+    if (b.level !== q) break
+    out[i] = { ...b, back: true }
+    left -= b.total
+  }
+  return out
+}
+
+/** Закрыть подход: «лесенка» решает про уровень, подход пишется в историю, ход идёт дальше. `called` — вызов этого дня уже сыгран. */
+export function completeSet(t: TrainingData, date: string, short = false, called = false): SetOutcome {
   const s0 = t.session
   if (!s0 || s0.kind !== 'train') return { training: t, blockFinished: false, sessionFinished: false, moved: 0, decided: null, task: '' }
   const { palace: _p, ...rest } = s0
@@ -163,7 +197,10 @@ export function completeSet(t: TrainingData, date: string, short = false): SetOu
     levels,
     trials,
     acc: { ...t.acc, [task]: fed.pending },
-    blocks: [...t.blocks, { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}) }],
+    blocks: [
+      ...(tried?.back && decided ? markBack(t.blocks, task, level, decided.total - s.done) : t.blocks),
+      { date, task, level, correct: s.correct, total: s.done, ...(kept ? { fit: true as const } : {}), ...(tried?.back ? { back: true as const } : {}), ...(called ? { called: true as const } : {}) },
+    ],
   }
   const more = { moved: tried?.back ? (0 as const) : fed.moved, decided, task, ...(tried ? { tried } : {}) }
   const bc = s.blockCorrect + s.correct

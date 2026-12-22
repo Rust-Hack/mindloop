@@ -44,7 +44,7 @@ test('полный вызов дня без ошибок; Phaser грузитс�
   // итог: ни «Играть», ни «Продолжить» — переиграть нельзя
   await expect(page.getByRole('button', { name: 'Играть' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Продолжить' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Отправить в чат' }).click()
+  await page.getByRole('button', { name: 'Поделиться результатом' }).click()
   expect(await page.evaluate(() => window.mindloop!.share.last)).toMatch(/^Mindloop · 01\.12 · 🟩🟩🟩 · серия 1\nСыграть тоже: https:\/\//)
   expect(await page.evaluate(() => window.mindloop!.share.last)).not.toContain('вчерашнее')
   expect(errors).toEqual([])

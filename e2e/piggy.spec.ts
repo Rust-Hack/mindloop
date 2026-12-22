@@ -394,7 +394,7 @@ test.describe('Копилка', () => {
     await page.getByTestId('set-words').click()
     await page.getByRole('button', { name: 'Назад' }).click()
     const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
-    expect(raw.schema).toBe(6)
+    expect(raw.schema).toBe(7)
     expect(raw.piggy.sets).toEqual(['words'])
     expect(Object.keys(raw.days)).toEqual(['2026-12-05'])
     expect(raw.training.levels).toEqual({ find: 9 })

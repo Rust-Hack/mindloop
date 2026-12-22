@@ -20,7 +20,7 @@ import type { BlockLog, PalaceSave, ProbeRecord, SetRecord, TrainSession, Traini
 export const STORAGE_KEY = 'mindloop.v1'
 /** Схема 6 (версия 1.1): уровни на пробу после подбора (`training.trials`) и «Итоги теста» (`pilot`); обе части необязательны. Схема 5 (версия 1.0): «Капсула на завтра» — сама капсула, итоги прошлых и пара на возврат; у хода вызова появился состав `v`. Схема 4 (версия 0.6): друзья внутри игры (`friends`: личность, согласие, код приглашения). Схема 3 (версия 0.5): «Копилка» — карточки по коробкам и выбранные наборы. Схема 2 (0.3): тренировка с уровнями, ходом и днями; замер.
  *  Схема 1 (0.2) читается и дополняется запасными значениями. Старые поля при подъёме схемы не теряются. */
-export const SCHEMA = 6
+export const SCHEMA = 7
 
 export interface SaveData {
   v: 1
@@ -77,6 +77,17 @@ export function changedOutside(): boolean {
     return raw !== null && raw !== lastRaw
   } catch {
     return false
+  }
+}
+
+/** Лежит ли в хранилище отчёт «Итогов теста». Прочитать не вышло — считаем, что лежит: «удалено» говорим только проверив. */
+export function pilotStored(): boolean {
+  if (!persist) return false
+  try {
+    const raw = globalThis.localStorage.getItem(STORAGE_KEY)
+    return raw !== null && !!(JSON.parse(raw) as { pilot?: unknown }).pilot
+  } catch {
+    return true
   }
 }
 
@@ -145,7 +156,7 @@ const isLevel = (x: unknown): x is number => typeof x === 'number' && Number.isI
 
 function parseSet(x: unknown): SetRecord | null {
   if (!isObj(x) || typeof x.task !== 'string') return null
-  return { date: str(x.date), task: x.task, level: num(x.level), correct: num(x.correct), total: num(x.total), ...(x.fit === true ? { fit: true as const } : {}) }
+  return { date: str(x.date), task: x.task, level: num(x.level), correct: num(x.correct), total: num(x.total), ...(x.fit === true ? { fit: true as const } : {}), ...(x.back === true ? { back: true as const } : {}), ...(x.called === true ? { called: true as const } : {}) }
 }
 function parseLog(x: unknown): BlockLog | null {
   if (!isObj(x) || typeof x.task !== 'string') return null
