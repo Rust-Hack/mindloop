@@ -33,7 +33,7 @@ export function FindTry({ onOk }: { onOk: () => void }) {
       {!hidden ? <button className="btn" onClick={() => setHidden(true)}>Запомнил, прячь</button>
         : picked !== null && (
           <>
-            <button className="btn" onClick={onOk}>Начать вызов</button>
+            <button className="btn" onClick={onOk}>Начать задание</button>
             <button className="link" onClick={() => { setN(n + 1); setHidden(false); setPicked(null) }}>Ещё раз</button>
           </>
         )}

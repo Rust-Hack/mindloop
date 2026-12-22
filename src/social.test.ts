@@ -36,6 +36,49 @@ async function player(name: string) {
   return { box, code: g.st.getFriends().invite }
 }
 
+/** Облако Telegram понарошку с одной личностью; `ok: false` — не отвечает. */
+const cloudOf = (o: { value: string; ok?: boolean }) => vi.stubGlobal('Telegram', { WebApp: { CloudStorage: {
+  getItem: (_k: string, cb: (e: unknown, v?: string) => void) => (o.ok === false ? cb('ERR') : cb(null, o.value)),
+  setItem: (_k: string, v: string) => { if (o.ok !== false) o.value = v },
+} } })
+
+describe('личность в облаке Telegram', () => {
+  beforeEach(() => { server.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('удалил себя и включил снова на другом устройстве: здесь переходим на новую личность, старая не воскресает', async () => {
+    const box = { value: '' }
+    cloudOf(box)
+    const old = await player('Аня')
+    const st = JSON.parse(server.get('mindloop.mock') as string) as { players: Record<string, unknown> }
+    server.set('mindloop.mock', JSON.stringify({ ...st, players: {} })) // удалился на другом телефоне…
+    box.value = JSON.stringify({ device: '11111111-2222-4333-8444-555555555555', secret: 'a'.repeat(32), name: 'Аня' }) // …и включил снова
+    const g = await launch(old.box, 'Аня')
+    await g.so.loadFriends(true)
+    await g.so.loadFriends(true)
+    expect(g.st.getFriends().device).toBe('11111111-2222-4333-8444-555555555555')
+    expect(Object.keys((JSON.parse(server.get('mindloop.mock') as string) as { players: object }).players)).toEqual(['11111111-2222-4333-8444-555555555555'])
+  })
+
+  it('удалил себя насовсем: другое устройство друзей выключает', async () => {
+    const box = { value: '' }
+    cloudOf(box)
+    const old = await player('Аня')
+    const st = JSON.parse(server.get('mindloop.mock') as string) as object
+    server.set('mindloop.mock', JSON.stringify({ ...st, players: {} }))
+    box.value = ''
+    const g = await launch(old.box, 'Аня')
+    await g.so.loadFriends(true)
+    expect(g.st.getFriends()).toMatchObject({ on: false, device: '' })
+  })
+
+  it('облако молчит: новую личность поверх прежней не заводим', async () => {
+    cloudOf({ value: '', ok: false })
+    const g = await launch(phone(), 'Аня')
+    expect(await g.so.enableFriends()).toBe(false)
+    expect(g.st.getFriends()).toMatchObject({ on: null, device: '' })
+  })
+})
+
 describe('приглашение в друзья', () => {
   beforeEach(() => { server.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 

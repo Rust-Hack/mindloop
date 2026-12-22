@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BLINK_MASK_MS, genBlink, type BlinkSign } from '../lib/daily'
+import { BLINK_MASK_MS, genBlink, withSwap, type BlinkSign, type Swap } from '../lib/daily'
+import { levelForDate } from '../lib/difficulty'
 import { speed, TEST } from '../state'
 import { feedback } from '../ui/feedback'
 import { useCountdown, usePaused } from '../ui/pause'
@@ -31,8 +32,11 @@ export function Sign({ id, size = 40 }: { id: BlinkSign; size?: number }) {
 
 /** «Где мигнуло»: за один взгляд поймать знак в центре и кольцо с прорезью сверху у края. Верно — только если совпало и то и другое.
  *  Пауза посреди показа — попытка показывается заново: недосмотренная вспышка не ошибка. */
-export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDone }: { date: string; level?: number; rounds?: number; /** Проба: своя длина вспышки. */ slowMs?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
-  const set = useMemo(() => genBlink(date, level, rounds), [date, level, rounds])
+export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDone, swap }: { swap?: Swap | undefined; date: string; level?: number; rounds?: number; /** Проба: своя длина вспышки. */ slowMs?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
+  const set = useMemo(() => {
+    const s = genBlink(date, level, rounds)
+    return { ...s, rounds: withSwap(s.rounds, swap, (x) => genBlink(x, level ?? levelForDate(date), rounds).rounds, date) }
+  }, [date, level, rounds, swap])
   const [round, setRound] = useState(startAt)
   const [phase, setPhase] = useState<Phase>('intro')
   const [sign, setSign] = useState<BlinkSign | null>(null)

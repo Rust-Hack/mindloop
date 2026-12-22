@@ -71,7 +71,7 @@ function numItem(L: number, r: Rng): NextItem {
   for (let i = 0; i <= shown; i++) seq.push(v + (all[i] as number))
   const answer = seq[shown] as number
   const last = seq[shown - 1] as number
-  const prevStep = (steps[(shown - 1) % steps.length] as number)
+  const prevStep = steps[(shown - 2) % steps.length] as number // шаг, который игрок видел последним
   const trap = last + prevStep // «то же правило, что на прошлом шаге»
   const cand = [answer + 1, answer - 1, answer + 2, answer - 2, trap, answer + 3, answer - 3]
   const opts = new Set<number>([answer])

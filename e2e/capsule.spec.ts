@@ -56,7 +56,7 @@ test('два дня подряд: собрал капсулу в вызове �
   await expect(page.getByTestId('capsule-verdict')).toContainText('Вот эта пара')
   await expect(page.getByTestId('capsule-verdict')).toContainText('Форма совпала')
   await next(page)
-  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз — 2. Собрал 1 из 3. Ещё одну узнал с подсказкой. Одна пока не получилась.')
+  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз был — 2. Ещё одну узнал с подсказкой. Одна пока не получилась.')
   await expect(page.getByTestId('capsule-result')).toContainText(`вернётся «${c.pairs[2]!.word}»`)
   const s = await saved(page)
   expect(s.capsule).toBeNull()
@@ -79,9 +79,13 @@ test('капсула сохранена сразу после последней
   await inject(page, { seenHowTo: { find: true, capsule: true, blink: true }, progress: { v: 2, date: D1, hadYesterday: false, n: 1, done: 0, correct: 0, tasks: { find: { correct: 5, total: 6 } }, yesterday: null } })
   await page.getByRole('button', { name: 'Продолжить' }).click()
   await page.getByRole('button', { name: 'Дальше' }).click()
+  await page.waitForTimeout(80) // второе касание сразу за первым не считается
   await page.getByRole('button', { name: 'Прошлая пара' }).click() // листает сам, времени на пару нет
+  await page.waitForTimeout(80) // второе касание сразу за первым не считается
   await page.getByRole('button', { name: 'Дальше' }).click()
+  await page.waitForTimeout(80) // второе касание сразу за первым не считается
   await page.getByRole('button', { name: 'Дальше' }).click()
+  await page.waitForTimeout(80) // второе касание сразу за первым не считается
   expect((await saved(page)).capsule).toBeNull()
   await page.getByRole('button', { name: 'Запомнил' }).click()
   await expect(page.getByTestId('capsule-forecast')).toBeVisible()
@@ -142,7 +146,7 @@ test('перезагрузка: подсказка и ответы не слет
   await page.evaluate((c) => { const w = window.mindloop!; w.inject({ capsule: c }); w.setSaved() }, capsule(D1))
   await page.getByRole('button', { name: 'Открыть капсулу' }).click()
   await build(page, 'star-red') // неверно и окончательно
-  await expect(page.getByTestId('capsule-verdict')).toContainText('Ты выбрал: красная звезда')
+  await expect(page.getByTestId('capsule-verdict')).toContainText('Твой ответ — красная звезда')
   await page.reload()
   await page.getByRole('button', { name: 'Продолжить капсулу' }).click()
   await expect(page.getByTestId('capsule-word')).toHaveText('гриб')
@@ -157,7 +161,7 @@ test('перезагрузка: подсказка и ответы не слет
   await next(page)
   await page.getByRole('button', { name: 'Не помню' }).click()
   await next(page)
-  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз — 2. Собрал 0 из 3. Одну узнал с подсказкой. Две пока не получились.')
+  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз был — 2. Одну узнал с подсказкой. Две пока не получились.')
   expect((await saved(page)).carry).toMatchObject({ word: 'маяк' })
   await page.evaluate(() => localStorage.clear())
 })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { About } from './screens/About'
 import { CapsuleOpen } from './screens/CapsuleOpen'
 import { Challenge } from './screens/Challenge'
@@ -9,6 +9,7 @@ import { Path } from './screens/Path'
 import { Pilot } from './screens/Pilot'
 import { Probe } from './screens/Probe'
 import { Review } from './screens/Review'
+import { Settings } from './screens/Settings'
 import { Training } from './screens/Training'
 import { Consent } from './screens/Consent'
 import { Friends } from './screens/Friends'
@@ -17,7 +18,7 @@ import { Today, type Route } from './screens/Today'
 import { getFriends, getOld, getSave, getTick, hasConflict, refresh, subscribe, today } from './state'
 import { setSoundEnabled } from './sound'
 import { sync } from './social'
-import { takeLearn } from './telegram'
+import { setHapticEnabled, takeLearn } from './telegram'
 import { useBack } from './ui/back'
 import { GlyphDefs } from './ui/Glyph'
 import { LoadFailed } from './ui/LoadFailed'
@@ -49,6 +50,7 @@ export default function App() {
   // Дата начатого вызова запоминается на входе: после полуночи он доигрывается под своей датой, а не начинается заново.
   const [challengeDate, setChallengeDate] = useState(today())
   setSoundEnabled(getSave().soundOn)
+  setHapticEnabled(getSave().hapticOn)
 
   // После полуночи по Минску (или когда вернулись в приложение) пересчитываем «сегодня».
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function App() {
   }, [])
 
   const home = () => setRoute('today')
+  const [aboutFrom, setAboutFrom] = useState<Route>('today')
   // Каждый вход: если друзья включены — довести до сервера неотправленное (результат, чат). Приглашение само не принимается.
   useEffect(() => { if (getFriends().on === true) void sync() }, [])
   // После вызова всегда итог. Про друзей игра сама не спрашивает: их включают кнопкой, приглашение ждёт на главном экране.
@@ -72,6 +75,7 @@ export default function App() {
   const go = (r: Route) => {
     if (r === 'challenge') setChallengeDate(today())
     if (r === 'old') setChallengeDate(getOld()?.date ?? today())
+    if (r === 'about') setAboutFrom('today')
     setRoute(r)
   }
   // Ссылка из бота «Учить слова и столицы»: открываем «Копилку», только если игрок ещё на главном экране.
@@ -87,7 +91,8 @@ export default function App() {
   const review = (m: Miss) => { setMiss({ m, from: route, y: globalThis.scrollY }); setRoute('review') }
   const scrollBack = useRef<number | null>(null)
   const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
-  useEffect(() => { if (scrollBack.current !== null) globalThis.scrollTo(0, scrollBack.current); scrollBack.current = null }, [route])
+  // Новый экран открывается сверху; только из разбора возвращаемся туда, где были.
+  useLayoutEffect(() => { globalThis.scrollTo(0, scrollBack.current ?? 0); scrollBack.current = null }, [route])
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />
@@ -96,12 +101,13 @@ export default function App() {
   else if (route === 'review' && miss) screen = <Review miss={miss.m} back={miss.from === 'training' ? 'К тренировке' : miss.from === 'path' ? 'К моему пути' : 'К итогу'} onExit={reviewDone} />
   else if (route === 'probe') screen = <Probe onExit={home} />
   else if (route === 'piggy') screen = <PiggyLoader onExit={home} />
-  else if (route === 'path') screen = <Path onBack={home} onReview={review} onPilot={() => setRoute('pilot')} />
-  else if (route === 'pilot') screen = <Pilot onBack={() => setRoute('path')} onPlay={home} />
+  else if (route === 'path') screen = <Path onBack={home} onReview={review} />
+  else if (route === 'settings') screen = <Settings onBack={home} onPilot={() => setRoute('pilot')} onAbout={() => { setAboutFrom('settings'); setRoute('about') }} />
+  else if (route === 'pilot') screen = <Pilot onBack={() => setRoute('settings')} onPlay={home} />
   else if (route === 'consent' || (route === 'friends' && getFriends().on !== true)) screen = <Consent onDone={(on) => setRoute(on ? 'friends' : 'today')} />
   else if (route === 'invite') screen = <Invite onDone={setRoute} />
   else if (route === 'friends') screen = <Friends onBack={home} />
-  else if (route === 'about') screen = <About onBack={home} />
+  else if (route === 'about') screen = <About onBack={() => setRoute(aboutFrom)} />
   else if (late) screen = <LateDay day={late.day} saved={late.saved} onHome={() => setLate(null)} />
   else screen = <Today go={go} onReview={review} />
   if (hasConflict()) {

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { NAME_MAX, inviteLink, squaresEmoji, summaryLine } from '../lib/friends'
+import { plural } from '../lib/dates'
 import { Mascot } from '../Mascot'
 import { playedCount, sortRows, type FriendRow, type NetFail } from '../net'
-import { chatNow, clearNotice, deleteMe, joinChat, leaveChat, loadFriends, removeFriend, renameMe } from '../social'
+import { chatNow, chatState, clearNotice, deleteMe, joinChat, leaveChat, loadFriends, removeFriend, renameMe } from '../social'
 import { getFriends, TEST, today } from '../state'
 import { share } from '../telegram'
 import { Head } from '../ui/Head'
 
-type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; rows: FriendRow[] }
+type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; day: string; rows: FriendRow[] }
 
 const INVITE_TEXT = 'Играем в Mindloop: сравним, как у кого вызов дня. Заходи:'
 
@@ -17,6 +18,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(f.name)
   const [confirm, setConfirm] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
   /** Режим «убрать друга» и кого убираем (ждёт подтверждения). */
   const [pruning, setPruning] = useState(false)
@@ -25,22 +27,33 @@ export function Friends({ onBack }: { onBack: () => void }) {
   const refresh = useCallback(async () => {
     setLoad({ k: 'load' })
     const r = await loadFriends(true)
-    setLoad(r.ok ? { k: 'ok', rows: sortRows(r.data.rows) } : { k: 'fail', why: r.error })
+    setLoad(r.ok ? { k: 'ok', day: r.data.day, rows: sortRows(r.data.rows) } : { k: 'fail', why: r.error })
   }, [])
   /** Новость, с которой пришли: «Новый друг: Аня». На главном экране её после этого уже нет. */
   const [news] = useState(f.notice)
-  useEffect(() => { clearNotice(); void refresh() }, [refresh])
+  const date = today()
+  useEffect(() => { clearNotice(); void refresh() }, [refresh, date]) // наступил новый день — вчерашние результаты за сегодняшние не выдаём
+  // Вернулись в игру спустя время: список мог устареть.
+  const left = useRef(0)
+  useEffect(() => {
+    const v = () => { if (document.visibilityState === 'hidden') left.current = Date.now(); else if (left.current && Date.now() - left.current > 60_000) void refresh() }
+    document.addEventListener('visibilitychange', v)
+    return () => document.removeEventListener('visibilitychange', v)
+  }, [refresh])
 
   const invite = async () => {
+    if (!getFriends().invite) { setMsg('Готовлю ссылку…'); await refresh() }
     const code = getFriends().invite
-    if (!code) { setMsg('Нет связи: личная ссылка появится, когда сеть вернётся.'); void refresh(); return }
+    if (!code) { setMsg('Нет связи: личная ссылка появится, когда сеть вернётся.'); return }
     const link = inviteLink(code)
     if (TEST && window.mindloop) window.mindloop.share.last = `${INVITE_TEXT} ${link}`
     const how = await share(link, INVITE_TEXT)
     setMsg(how === 'copy' ? 'Скопировал, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
   }
   const saveName = async () => {
+    setSaving(true)
     const sent = await renameMe(draft)
+    setSaving(false)
     setEditing(false)
     setMsg(sent ? '' : 'Нет связи: друзья увидят новое имя, когда она появится.')
     void refresh()
@@ -58,7 +71,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
     if (ok) { setPruning(false); setMsg(''); void refresh() } else setMsg(NO_NET)
   }
   const chat = chatNow()
-  const inChat = !!chat && f.chats.includes(chat)
+  const inChat = chat ? chatState(chat) : 'off'
   const otherChats = f.chats.filter((c) => c !== chat)
   const enter = async () => { await joinChat(); void refresh() }
   const leave = async (list: string[]) => {
@@ -86,7 +99,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
       )}
       {load.k === 'ok' && (
         <>
-          <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока ты один в списке' : summaryLine({ day: today(), played, total }, today())}</p>
+          <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока ты один в списке' : summaryLine({ day: load.day, played, total }, load.day)}</p>
           {alone && (
             <div className="friends-empty" data-testid="friends-empty">
               <Mascot pose="hero" size={88} />
@@ -98,7 +111,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
               <li key={`${r.name}-${i}`} className={`frow ${r.me ? 'me' : ''} ${r.played ? '' : 'idle'}`} data-testid="friend-row">
                 <span className="fname">{r.name}{r.me ? ' (ты)' : ''}</span>
                 {r.played
-                  ? <><span className="fsq" aria-label="Квадраты дня">{squaresEmoji(r.squares)}</span><span className="fpct">{r.share}%</span>{r.streak > 0 && <span className="fstreak hint">серия {r.streak}</span>}</>
+                  ? <><span className="fsq" role="img" aria-label={`Квадраты дня: ${squaresEmoji(r.squares)}`}>{(r.squares ?? '').split('').map((c, k) => <i key={k} data-c={c} />)}</span><span className="fpct">{r.share}%</span>{r.streak > 0 && <span className="fstreak hint">серия: {r.streak} {plural(r.streak, 'день', 'дня', 'дней')}</span>}</>
                   : <span className="hint fwait">ещё не играл</span>}
                 {pruning && r.ref && <button className="link danger fdrop" data-testid="friend-drop" onClick={() => setTarget(r)}>Убрать</button>}
               </li>
@@ -119,8 +132,8 @@ export function Friends({ onBack }: { onBack: () => void }) {
 
       {(chat || otherChats.length > 0) && (
         <section className="friends-chat" data-testid="friends-chat" aria-label="Чаты">
-          {chat && (inChat
-            ? <p>В этом чате твой результат видят участники, которые тоже это включили. <button className="link" data-testid="chat-leave" onClick={() => void leave([chat])}>Выйти из этого чата</button></p>
+          {chat && (inChat !== 'off'
+            ? <p data-testid="chat-state">{inChat === 'on' ? 'В этом чате твой результат видят участники, которые тоже это включили.' : 'Этот чат ещё не подтверждён: результат увидят, когда появится связь.'} <button className="link" data-testid="chat-leave" onClick={() => void leave([chat])}>Выйти из этого чата</button></p>
             : <p>Ты открыл игру из чата. Здесь тебя пока не видят. <button className="link" data-testid="chat-join" onClick={() => void enter()}>Показывать результат в этом чате</button></p>)}
           {otherChats.length > 0 && <p>Других чатов, где тебя видят: {otherChats.length}. Выйти из одного можно, открыв игру из него. <button className="link" onClick={() => void leave(otherChats)}>Выйти из всех</button></p>}
         </section>
@@ -131,7 +144,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
           <div className="name-edit">
             <label htmlFor="myname" className="hint">Твоё имя (до {NAME_MAX} знаков)</label>
             <input id="myname" data-testid="name-input" value={draft} maxLength={NAME_MAX} autoComplete="off" onChange={(e) => setDraft(e.target.value)} />
-            <div className="duo2"><button className="btn" onClick={() => void saveName()}>Сохранить</button><button className="btn secondary" onClick={() => { setEditing(false); setDraft(getFriends().name) }}>Отмена</button></div>
+            <div className="duo2"><button className="btn" disabled={saving} onClick={() => void saveName()}>{saving ? 'Сохраняю…' : 'Сохранить'}</button><button className="btn secondary" onClick={() => { setEditing(false); setDraft(getFriends().name) }}>Отмена</button></div>
           </div>
         ) : (
           <p>Тебя видят как <button className="link" data-testid="name-edit" onClick={() => { setDraft(getFriends().name); setEditing(true) }}>{getFriends().name || 'Игрок'}</button></p>

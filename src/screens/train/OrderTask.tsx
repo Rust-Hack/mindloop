@@ -34,6 +34,7 @@ export function OrderTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
   if (!r) return null
   const tap = (c: number) => {
     if (phase !== 'input' || answered.current) return
+    if (taps.includes(c)) return // клетки в ряду не повторяются: это случайное второе касание
     const next = [...taps, c]
     const good = r.expect[taps.length] === c
     setTaps(next)

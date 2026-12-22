@@ -1,5 +1,6 @@
 // Друзья: данные игрока и чистые функции (без сети и без React). Проверяется Vitest.
 import { CONFIG } from '../config'
+import { plural } from './dates'
 import { TASKS, dayShare, squareFor, type DayRecord, type Square } from './score'
 
 export interface FriendsCache { day: string; played: number; total: number }
@@ -65,5 +66,5 @@ export function unsentDays(days: Record<string, DayRecord>, sent: string[], toda
 
 export function summaryLine(c: FriendsCache | null, today: string): string {
   if (!c || c.day !== today) return ''
-  return c.total <= 1 ? 'Пока ты один в списке' : `Друзья сегодня: ${c.played} из ${c.total} сыграли`
+  return c.total < 1 ? 'Пока ты один в списке' : c.played < 1 ? 'Сегодня из друзей ещё никто не играл' : `Сегодня ${plural(c.played, 'сыграл', 'сыграли', 'сыграли')} ${c.played} из ${c.total}`
 }

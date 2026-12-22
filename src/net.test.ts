@@ -47,6 +47,6 @@ describe('порядок списка друзей', () => {
   it('ты первым, потом сыгравшие по проценту, потом «ещё не играл» по имени', () => {
     const r = sortRows([row('Вера', null), row('Боря', 60), row('Ты', 40, true), row('Дима', 90), row('Аня', null), row('Эля', 90)])
     expect(r.map((x) => x.name)).toEqual(['Ты', 'Дима', 'Эля', 'Боря', 'Аня', 'Вера'])
-    expect(playedCount(r)).toEqual({ played: 4, total: 6 })
+    expect(playedCount(r)).toEqual({ played: 3, total: 5 }) // себя не считаем
   })
 })

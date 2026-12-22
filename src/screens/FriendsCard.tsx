@@ -9,6 +9,6 @@ import type { Route } from './Today'
 export function FriendsCard({ go }: { go: (r: Route) => void }) {
   const f = getFriends()
   useEffect(() => { if (f.on === true) void loadFriends(false) }, [f.on])
-  const line = f.on === true ? summaryLine(f.cache, today()) || 'Кто сегодня сыграл' : 'Позови друга: увидите результаты друг друга'
-  return <Row id="friends-card" testId="friends-open" title="Друзья" subId="friends-line" sub={line} onClick={() => go('friends')} />
+  const line = f.on === true ? summaryLine(f.cache, today()) || 'Кто сегодня сыграл' : 'Сравнить вызов дня'
+  return <Row icon="friends" id="friends-card" testId="friends-open" title="Друзья" subId="friends-line" sub={line} onClick={() => go('friends')} />
 }

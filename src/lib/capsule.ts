@@ -88,14 +88,15 @@ export function statusOf(c: Capsule, now: number): CapsuleStatus {
 /** «7 часов», «3 дня»: настоящий перерыв, а не разница дат. */
 export function gapText(ms: number): string {
   const h = Math.max(0, Math.floor(ms / HOUR))
+  if (h < 1) return 'меньше часа'
   if (h < 24) return `${h} ${plural(h, 'час', 'часа', 'часов')}`
   const d = Math.round(h / 24)
   return `${d} ${plural(d, 'день', 'дня', 'дней')}`
 }
 /** «прошёл 1 день», «прошло 3 дня». */
-export const passedText = (ms: number): string => { const t = gapText(ms); return `${plural(parseInt(t, 10), 'прошёл', 'прошло', 'прошло')} ${t}` }
-/** «07:30» по Минску. */
-export const clockText = (at: number): string => new Date(at + 3 * HOUR).toISOString().slice(11, 16)
+export const passedText = (ms: number): string => { const t = gapText(ms); return ms < HOUR ? 'меньше часа назад' : `${plural(parseInt(t, 10), 'прошёл', 'прошло', 'прошло')} ${t}` }
+/** «07:30» по часам телефона: игрок сверяет время с ними, а не с Минском. */
+export const clockText = (at: number): string => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
 // ---------- сборка новой ----------
 export interface MakeInput { day: string; size: number; carry: CapsulePair | null; recent: string[]; seed: string }
@@ -135,16 +136,17 @@ export function makePairs({ day, size, carry, recent, seed }: MakeInput): Capsul
 export const newCapsule = (day: string, madeOn: string, madeAt: number, pairs: CapsulePair[]): Capsule => ({ id: `${day}:${madeAt.toString(36)}`, day, madeOn, madeAt, pairs, answers: [], hintNow: false })
 
 // ---------- ответы ----------
-/** Шесть целых значков для подсказки: верный, та же форма, тот же цвет и три чужих. Порядок не меняется при перезапуске. */
+/** Шесть целых значков для подсказки: три формы в двух цветах или две формы в трёх. Каждая форма и каждый цвет встречаются поровну,
+ *  поэтому сам набор верный значок не выдаёт. Порядок не меняется при перезапуске. */
 export function hintOptions(c: Capsule, i: number): string[] {
   const pair = c.pairs[i]
   if (!pair) return []
   const r = rngFor(c.id, `hint${i}`)
   const { shape, color } = parseGlyph(pair.glyph)
-  const sameShape = `${shape}-${shuffle(COLORS.filter((x) => x !== color), r)[0]}`
-  const sameColor = `${shuffle(SHAPES.filter((x) => x !== shape), r)[0]}-${color}`
-  const others = shuffle(ALL_GLYPHS.filter((g) => { const p = parseGlyph(g); return p.shape !== shape && p.color !== color }), r).slice(0, 3)
-  return shuffle([pair.glyph, sameShape, sameColor, ...others], r)
+  const wide = r() < 0.5
+  const shapes = [shape, ...shuffle(SHAPES.filter((x) => x !== shape), r).slice(0, wide ? 2 : 1)]
+  const colors = [color, ...shuffle(COLORS.filter((x) => x !== color), r).slice(0, wide ? 1 : 2)]
+  return shuffle(shapes.flatMap((s) => colors.map((c) => `${s}-${c}`)), r)
 }
 
 export const open = (c: Capsule, now: number): Capsule => (c.openedAt ? c : { ...c, openedAt: now })
@@ -186,11 +188,12 @@ export function tomorrowText(c: Capsule): string {
 }
 
 /** «Прогноз — 2. Собрал 2 из 3. Ещё одну узнал с подсказкой.» Три числа всегда сходятся с размером капсулы. */
+/** Под счётом «Собрал N из M»: прогноз, что узнал с подсказкой и что не получилось. */
 export function resultLine(d: Pick<CapsuleDone, 'size' | 'forecast' | 'built' | 'hinted' | 'missed'>): string {
-  const parts = [d.forecast === null ? '' : `Прогноз — ${d.forecast}.`, `Собрал ${d.built} из ${d.size}.`]
+  const parts = d.forecast === null ? [] : [`Прогноз был — ${d.forecast}.`]
   if (d.hinted > 0) parts.push(`${d.built > 0 ? 'Ещё ' : ''}${numWord(d.hinted)} узнал с подсказкой.`)
   if (d.missed > 0) parts.push(d.missed === 1 ? 'одна пока не получилась.' : `${numWord(d.missed)} пока не получились.`)
-  return parts.filter(Boolean).map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
+  return parts.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
 }
 
 /** Предложить пять пар: три последние капсулы закрыты почти без ошибок (сам собрал все пары или все, кроме одной). */

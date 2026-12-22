@@ -52,13 +52,16 @@ function app(): TgWebApp | null {
 
 export const inTelegram = (): boolean => app() !== null
 
-function loadScript(): Promise<void> {
+/** `late` — скрипт догрузился, когда ждать уже перестали. */
+function loadScript(late: () => void): Promise<void> {
   return new Promise((resolve) => {
     const s = document.createElement('script')
-    const timer = setTimeout(resolve, 4000) // не ждём вечно: игра должна открыться
+    let gone = false
+    const timer = setTimeout(() => { gone = true; resolve() }, 4000) // не ждём вечно: игра должна открыться
     s.src = SCRIPT_URL
     s.onload = s.onerror = () => {
       clearTimeout(timer)
+      if (gone) late()
       resolve()
     }
     document.head.appendChild(s)
@@ -91,19 +94,29 @@ function setTheme(): void {
     '--hint': p.hint_color,
     // Кнопки всегда в цветах героя (бирюза), не в цвете темы Telegram — решение владельца 01.12.2026
     '--card': p.secondary_bg_color,
+    '--surface': p.section_bg_color ?? p.bg_color,
   }
   for (const [k, v] of Object.entries(map)) if (v) root.style.setProperty(k, v)
 }
 
-/** Запускать один раз при старте. Вне Telegram ничего не делает. */
+/** Запускать один раз при старте. Вне Telegram ничего не делает. `ready` — Telegram подключён: сразу или с опозданием на медленной связи. */
 export async function initTelegram(
   hash: string = globalThis.location?.hash ?? '',
   search: string = globalThis.location?.search ?? '',
+  ready: () => void = () => {},
 ): Promise<boolean> {
   if (!isTelegramUrl(hash, search)) return false
-  if (!app()) await loadScript()
+  if (!app()) await loadScript(() => { if (setUp()) ready() })
+  if (!setUp()) return false
+  ready()
+  return true
+}
+let done = false
+function setUp(): boolean {
+  if (done) return false
   const a = app()
   if (!a) return false
+  done = true
   try {
     a.ready()
     a.expand()
@@ -144,10 +157,14 @@ export function onBack(fn: () => void): () => void {
   return () => { const i = backs.lastIndexOf(fn); if (i >= 0) backs.splice(i, 1); syncBack() }
 }
 
+let hapticOn = true
+export const setHapticEnabled = (on: boolean): void => { hapticOn = on }
+
 export type HapticKind = 'light' | 'medium' | 'heavy' | 'success' | 'error'
 
 /** Лёгкая вибрация. Вне Telegram — тихо ничего. */
 export function haptic(kind: HapticKind = 'light'): void {
+  if (!hapticOn) return
   try {
     const h = app()?.HapticFeedback
     if (!h) return
@@ -240,21 +257,42 @@ export function tgFirstName(): string {
   return app()?.initDataUnsafe?.user?.first_name ?? ''
 }
 
-/** Облачное хранилище Telegram: одно и то же на телефоне и на компьютере. Нет хранилища, ошибка или 2 секунды тишины — null. */
-export function cloudGet(key: string): Promise<string | null> {
-  const cs = app()?.CloudStorage
-  if (!cs) return Promise.resolve(null)
+/** Облачное хранилище Telegram: одно и то же на телефоне и на компьютере. ok: false — хранилища нет, ошибка или 2 секунды тишины. */
+export function cloudRead(key: string): Promise<{ ok: true; value: string } | { ok: false }> {
+  const cs = cloud()
+  if (!cs) return Promise.resolve({ ok: false })
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 2000)
+    const timer = setTimeout(() => resolve({ ok: false }), 2000)
     try {
-      cs.getItem(key, (err, value) => { clearTimeout(timer); resolve(err || !value ? null : value) })
+      cs.getItem(key, (err, value) => { clearTimeout(timer); resolve(err ? { ok: false } : { ok: true, value: value ?? '' }) })
     } catch {
       clearTimeout(timer)
-      resolve(null)
+      resolve({ ok: false })
     }
   })
 }
+export async function cloudGet(key: string): Promise<string | null> {
+  const r = await cloudRead(key)
+  return r.ok && r.value ? r.value : null
+}
+/** Облако есть с версии 6.9: в старых клиентах объект есть, но не работает. */
+const cloud = () => { const a = app(); return a && (a.isVersionAtLeast?.('6.9') ?? true) ? (a.CloudStorage ?? null) : null }
+export const hasCloud = (): boolean => cloud() !== null
 
 export function cloudSet(key: string, value: string): void {
-  try { app()?.CloudStorage?.setItem(key, value) } catch { /* облако — удобство, не условие */ }
+  try { cloud()?.setItem(key, value) } catch { /* облако — удобство, не условие */ }
+}
+/** То же, но с ответом: дошло ли. */
+export function cloudWrite(key: string, value: string): Promise<boolean> {
+  const cs = cloud()
+  if (!cs) return Promise.resolve(false)
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), 5000)
+    try {
+      cs.setItem(key, value, (err, ok) => { clearTimeout(timer); resolve(!err && ok !== false) })
+    } catch {
+      clearTimeout(timer)
+      resolve(false)
+    }
+  })
 }

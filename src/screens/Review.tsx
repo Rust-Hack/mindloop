@@ -52,7 +52,7 @@ export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вер
         <h2>Верно {right} из {list.length}</h2>
         <p className="lead small">{own.title}: этот приём пригодится и в следующий раз.</p>
         <p className="hint">В зачёт и в уровень это не идёт.</p>
-        <button className="btn" data-testid="review-back" onClick={onExit}>{back}</button>
+        <div className="foot"><button className="btn" data-testid="review-back" onClick={onExit}>{back}</button></div>
       </main>
     )
   }
@@ -81,7 +81,7 @@ export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вер
           <>
             {yours && <p className="hint">{yours}</p>}
             <Why t={t} tens={!miss.late && tens(miss.picked)} />
-            <button className="btn" onClick={next}>Попробовать похожий</button>
+            <div className="foot"><button className="btn" onClick={next}>Попробовать похожий</button></div>
           </>
         ) : (
           <>

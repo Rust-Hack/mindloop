@@ -15,6 +15,7 @@ export default defineConfig({
     baseURL: `http://localhost:${port}/mindloop/`,
     channel: 'chrome',
     headless: true,
+    actionTimeout: 10_000, // зависшее нажатие падает сразу, а не ждёт конца теста
     viewport: { width: 390, height: 780 },
   },
   webServer: {

@@ -1,7 +1,7 @@
 // Выход в неудобный момент: принятый ответ и собранная капсула не теряются и не считаются дважды.
 import { expect, test, type Page } from '@playwright/test'
-import { open } from './helpers.ts'
-import { answerSet, beginTraining, session, startBlock, withProbe } from './trainhelpers.ts'
+import { flipPairs, open } from './helpers.ts'
+import { answerSet, beginTraining, goOn, session, startBlock, withProbe } from './trainhelpers.ts'
 
 const D1 = '2026-12-21'
 const D2 = '2026-12-22'
@@ -28,7 +28,7 @@ test('вышел на последней паре капсулы, не откр�
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('capsule-card').getByRole('button', { name: 'Продолжить вызов' }).click() // «сразу к вызову», мимо итога
   await expect(page.getByTestId('capsule-show')).toBeVisible()
-  for (const name of ['Дальше', 'Дальше', 'Запомнил']) await page.getByTestId('capsule-show').getByRole('button', { name, exact: true }).click()
+  await flipPairs(page)
   const s = await saved(page)
   expect(s.capsules).toHaveLength(1)
   expect(s.capsule!.day).toBe(D2)
@@ -46,7 +46,7 @@ test('итог законченной капсулы можно открыть �
   await page.getByRole('button', { name: 'Выйти' }).click()
   await expect(page.getByTestId('capsule-card')).toContainText('посмотри итог')
   await page.getByRole('button', { name: 'Продолжить капсулу' }).click()
-  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз — 2. Собрал 0 из 3. Три пока не получились.')
+  await expect(page.getByTestId('capsule-line')).toHaveText('Прогноз был — 2. Три пока не получились.')
   await page.getByRole('button', { name: 'На главный экран' }).click()
   const s = await saved(page)
   expect(s.capsules).toHaveLength(1)
@@ -86,14 +86,14 @@ test('«Дворец»: вышел сразу после ответа — воп
   await expect(q).toContainText('(1 из 6)')
   await q.locator('.opt').first().click()
   await out()
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(q).toContainText('(2 из 6)')
   await answerSet(page, 'palace', 4)
   await expect(q).toContainText('(6 из 6)')
   await q.locator('.opt').first().click() // последний вопрос маршрута — и сразу выход
   await out()
-  await page.getByTestId('train-start').click()
-  await expect(page.getByTestId('block-intro')).toBeVisible()
+  await goOn(page)
+  await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 2')
   const t = (await saved(page)).training
   expect(t.blocks).toHaveLength(1)
   expect(t.blocks[0]!.total).toBe(6)
@@ -112,6 +112,6 @@ test('«Дворец»: вышел на втором месте маршрута
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
   await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок')
   expect((await session(page))!.palace).toMatchObject({ phase: 'show', i: 1 })
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(page.getByTestId('palace-show')).toContainText('Место 2 из 6')
 })

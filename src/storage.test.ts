@@ -54,8 +54,8 @@ describe('хранилище', () => {
     s.setItem(STORAGE_KEY, '{не json')
     vi.stubGlobal('localStorage', s)
     expect(loadSave().days).toEqual({})
-    s.setItem(STORAGE_KEY, JSON.stringify({ v: 1, days: { x: 5, y: { tasks: 3 } } }))
-    expect(Object.keys(loadSave().days)).toEqual(['y'])
+    s.setItem(STORAGE_KEY, JSON.stringify({ v: 1, days: { x: 5, y: { tasks: 3 }, '2026-12-01': { tasks: 3 } } }))
+    expect(Object.keys(loadSave().days)).toEqual(['2026-12-01'])
   })
 
   it('тестовый режим не трогает localStorage', () => {

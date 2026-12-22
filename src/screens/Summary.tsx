@@ -3,7 +3,8 @@ import { tomorrowText } from '../lib/capsule'
 import { solveCount } from '../lib/explain'
 import { missToReview, type Miss } from '../lib/misses'
 import { poseFor, chatText, dayShare, dayTotal, streakInfo, type DayRecord } from '../lib/score'
-import { shortDate } from '../lib/dates'
+import { addDays, shortDate, weekdayName } from '../lib/dates'
+import { difficultyLabel } from '../lib/difficulty'
 import { gameLink } from '../lib/friends'
 import { sameLevel } from '../lib/series'
 import { Mascot } from '../Mascot'
@@ -38,7 +39,8 @@ export function Summary({ day, onReview, quiet = false }: { /** Главная �
   const miss = missToReview(getSave().misses, day.date, 1, 'day')
   const tip = miss?.count ? `${miss.late ? 'На счёте вышло время. ' : ''}${solveCount(miss.count).short}.` : tipFor(day) || warmLine(mine)
   const c = getSave().capsule
-  const tomorrow = c && c.madeOn === today() && c.answers.length === 0 ? tomorrowText(c) : ''
+  const next = addDays(day.date, 1)
+  const tomorrow = c && c.madeOn === today() && c.answers.length === 0 ? tomorrowText(c) : `Завтра новый набор: ${weekdayName(next)}, ${difficultyLabel(next)}.`
 
   const send = async () => {
     if (TEST && window.mindloop) window.mindloop.share.last = `${text} ${link}`
@@ -49,9 +51,7 @@ export function Summary({ day, onReview, quiet = false }: { /** Главная �
   return (
     <section className="summary" data-testid="summary">
       <div className="result-card">
-        {pose && <Mascot pose={pose} size={72} className="mascot-result" />}
-        <h2>Вызов пройден</h2>
-        <DayResult day={day} />
+        <DayResult day={day} hero={pose && <Mascot pose={pose} size={64} className="mascot-result" />} />
         {same && was && <p className="hint">{shortDate(same.from.date)}, такая же сложность: {was.correct} из {was.total}</p>}
         <p className="warm" data-testid="day-tip">{tip}</p>
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}

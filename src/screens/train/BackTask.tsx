@@ -45,6 +45,7 @@ export function BackTask({ index, onDone }: { index: number; onDone: (r: BackRes
 
   const tap = (d: number) => {
     if (phase !== 'input') return
+    if (taps[taps.length - 1] === d) return // одинаковых цифр подряд не бывает: это случайное второе касание
     const next = [...taps, d]
     const good = expect[taps.length] === d
     setTaps(next)

@@ -18,19 +18,23 @@ import { BlinkTask } from './BlinkTask'
 import { CountTask } from './CountTask'
 import { FindTask } from './FindTask'
 import { Fit } from './Fit'
-import { HowTo } from './HowTo'
+import { HOWTO, HowTo } from './HowTo'
 import { NextTask } from './train/NextTask'
 import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
 import { TrainDetails } from './TrainCard'
 import { Head } from '../ui/Head'
+import { Modal } from '../ui/Modal'
+import { useBack } from '../ui/back'
+import { hold } from '../ui/pause'
 
 const pct = (c: number, t: number) => (t > 0 ? `${Math.round((c / t) * 100)}%` : '—')
-/** Продолжаем начатое; нет начатого — сначала выбор, какое занятие. */
+/** Продолжаем начатое; закончил сегодня и не закрыл итог — показываем его; иначе сначала выбор, какое занятие. */
 function begin(): TrainingData {
   const t = getTraining()
-  return activeTrain(t) ? t : { ...t, session: null }
+  const s = t.session
+  return activeTrain(t) || (s && isFinished(s) && s.startedOn === today()) ? t : { ...t, session: null }
 }
 const sessionOf = (t0: TrainingData, plan: string[], format?: 'short'): TrainingData => {
   const t = arm(t0, plan[0] as string)
@@ -55,6 +59,20 @@ function tooEasy(t: TrainingData, log: BlockLog[]): BlockLog[] {
   return log.filter((l) => l.total >= 10 && l.correct === l.total && l.task !== 'palace' && !t.trials[l.task] && !atTop(fitBase(t, l.task)) && !quiet(l.task)).slice(0, 2)
 }
 
+/** «Завершить занятие» обратно не отменить, поэтому сначала спрашиваем. */
+function EndAsk({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
+  useBack(onNo)
+  useEffect(() => hold(), [])
+  return (
+    <Modal onClose={onNo} testId="end-dialog">
+      <h2 id="exit-title">Завершить занятие?</h2>
+      <p>Пройденное сохранится, но продолжить это занятие потом не получится.</p>
+      <button className="btn" onClick={onNo}>Не завершать</button>
+      <button className="btn secondary" data-testid="end-yes" onClick={onYes}>Завершить</button>
+    </Modal>
+  )
+}
+
 type Phase = 'choose' | 'intro' | 'howto' | 'play' | 'summary' | 'fit'
 
 /** Тренировка: полная — 4 блока по 5–7 минут с паузой между ними, короткая — два задания минут на пять. Ход пишется после каждого ответа. */
@@ -62,7 +80,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
   const [t, setT] = useState<TrainingData>(begin)
   const ref = useRef(t)
   const s0 = t.session
-  const [phase, setPhase] = useState<Phase>(() => (!s0 ? 'choose' : isFinished(s0) ? 'summary' : (s0.done > 0 || s0.set > 0 || s0.palace) ? 'play' : 'intro'))
+  const [phase, setPhase] = useState<Phase>(() => (!s0 ? 'choose' : isFinished(s0) ? 'summary' : 'intro'))
   /** Последнее решение «лесенки» простыми словами. */
   const [note, setNote] = useState<{ task: string; text: string } | null>(null)
   /** Занятие, которое завершили раньше: в сохранении его уже нет, показываем только итог. */
@@ -75,6 +93,8 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
 
   /** Какие задания отметить в подборе. */
   const [pre, setPre] = useState<string[]>([])
+  /** Спрашиваем, точно ли завершить занятие совсем. */
+  const [ending, setEnding] = useState(false)
 
   const update = useCallback((nt: TrainingData, ev?: Event) => { ref.current = nt; setT(nt); setTraining(nt, false, ev) }, [])
 
@@ -134,8 +154,10 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     const cur = ref.current.session
     if (!cur) return
     setTraining(endEarly(ref.current), false, cur.pt === 1 ? run(cur.format === 'short' ? 'short' : 'full', 'early') : undefined)
+    setEnding(false)
     setEnded(cur)
   }
+  const askEnd = ending && <EndAsk onYes={finishEarly} onNo={() => setEnding(false)} />
   /** Убрать предложение подбора: сохранённый уровень и так прежний. План, если он открыт, остаётся. */
   const dropTrial = (id: string) => {
     const cur = ref.current
@@ -201,9 +223,13 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     }
     return (
       <main className="screen" data-testid="train-summary">
-        {pose && <Mascot pose={pose} size={80} className="mascot-result" />}
-        {ended && <p className="eyebrow">Тренировка</p>}
-        <h2 data-testid="train-verdict">{ended ? `Готово ${n} из ${fin.plan.length}` : `${short ? 'Короткая тренировка' : 'Тренировка'} · ${glue(`${correct} из ${total}`)}`}</h2>
+        <div className="score" data-testid="train-verdict">
+          {pose && <Mascot pose={pose} size={64} className="mascot-result" />}
+          <div>
+            <h2>{short && !ended ? 'Короткая тренировка' : 'Тренировка'}</h2>
+            <p className={ended ? '' : 'total'}>{ended ? `Готово ${n} из ${fin.plan.length}` : glue(`${correct} из ${total}`)}</p>
+          </div>
+        </div>
         {ended && <p>{n > 0 ? 'Пройденные блоки сохранены, уровни тоже. Полной тренировкой это не считаем.' : 'Ни один блок не закончен. Уровни за законченные подходы сохранены.'}</p>}
         {!ended && short && <p>Короткие занятия считаю отдельно от полных.</p>}
         <ul className="rows">
@@ -222,9 +248,11 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         </ul>
         {fact && <p data-testid="train-fact">{fact}</p>}
         {easy.length === 0 && <p className="hint">Уровень здесь — про сами задания игры. Как идёт дело, видно в «Моём пути».</p>}
+        <div className="foot">
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => { if (!ended) update({ ...ref.current, session: null }); onReview(miss) }}>Разобрать ошибку, около минуты</button>}
         {easy.length > 0 && <button className="btn" data-testid="fit-offer" onClick={harder}>{easy.length === 1 ? `Подобрать уровень ${LEVEL_OF[(easy[0] as BlockLog).task]}` : 'Подобрать уровни'}</button>}
         <button className={easy.length > 0 ? 'btn secondary' : 'btn'} onClick={done}>Готово</button>
+        </div>
       </main>
     )
   }
@@ -240,7 +268,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         <ul className="sets">
           <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
           <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>
-          <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–2 минуты</b></button></li>
+          <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–3 минуты</b></button></li>
           {miss && <li><button className="set-btn" data-testid="review-start" onClick={() => onReview(miss)}><b>Разобрать ошибку</b><span className="hint small">Около минуты: один приём и три похожих примера, без зачёта.</span></button></li>}
         </ul>
         {trials.length > 0 && (
@@ -275,6 +303,8 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     const prev = s.log[s.log.length - 1]
     const trial = t.trials[task]
     const asks = !!trial?.on && trialChanged(t, task)
+    /** Блок уже начат: вышли посреди него. Сразу в задание на время не бросаем. */
+    const mid = s.done > 0 || s.set > 0 || !!s.palace
     return (
       <main className="screen block-intro" data-testid="block-intro">
         <Head label="Тренировка" onBack={leave} text="Выйти" />
@@ -283,9 +313,12 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         </ol>
         {prev && <p className="notice" data-testid="prev-block">Пауза. Прошлый блок: {TITLE[prev.task]}, верных {pct(prev.correct, prev.total)}.</p>}
         {note && <p className="ladder-note" data-testid="ladder-note">{TITLE[note.task]}: {note.text}</p>}
-        <p className="eyebrow" data-testid="block-count">Блок {s.block + 1} из {s.plan.length}</p>
-        <h2>{TITLE[task]}</h2>
-        <p className="lead small">{s.format === 'short' ? 'Пара коротких подходов.' : `Около ${BLOCK_MINUTES[task] ?? 5} минут.`} {trial?.on ? '' : `Твой уровень в этом задании: ${level} из 20.`}</p>
+        <section className="block-card">
+          <p className="hint" data-testid="block-count">Блок {s.block + 1} из {s.plan.length}</p>
+          <h2>{TITLE[task]}</h2>
+          <div className="example" aria-hidden="true">{HOWTO[key]?.example}</div>
+          <p>{s.format === 'short' ? 'Пара коротких подходов.' : `Около ${BLOCK_MINUTES[task] ?? 5} минут.`} {trial?.on ? '' : `Твой уровень в этом задании: ${level} из 20.`}</p>
+        </section>
         {asks && trial && (
           <div className="notice" data-testid="fit-changed">
             <p>Варианты ответа изменились. Попробуем уровень {trial.q}?</p>
@@ -300,7 +333,6 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
           </div>
         )}
         {trial && !trial.on && !trial.stale && <p className="notice" data-testid="fit-later">Сначала закончим начатый уровень. Уровень {trial.q} из подбора — со следующего блока.</p>}
-        {!asks && <button className="btn" onClick={() => { setPhase(getSave().seenHowTo[key] ? 'play' : 'howto') }}>Начать блок</button>}
         {isEmptyStart(s) && !PLAN_OVERRIDE && (
           <section className="chart-card" data-testid="plan">
             <h3>В этом занятии</h3>
@@ -311,19 +343,24 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
             <button className="link" data-testid="fit-plan" onClick={() => openFit(s.format === 'short' && !s.plan.includes('palace') ? s.plan : [])}>Подобрать уровни</button>
           </section>
         )}
-        {s.block > 0 && (
+        <div className="foot">
+        {!asks && <button className="btn" onClick={() => { setPhase(getSave().seenHowTo[key] ? 'play' : 'howto') }}>{mid ? 'Продолжить' : 'Начать блок'}</button>}
+        {(s.block > 0 || mid) && (
           <>
             <button className="btn secondary" onClick={leave}>Продолжить позже</button>
-            <button className="link" onClick={finishEarly}>Завершить занятие</button>
+            <button className="link" onClick={() => setEnding(true)}>Завершить занятие</button>
           </>
         )}
-        <p className="hint">Можно выйти в любой момент: продолжишь с того же места.</p>
+        </div>
+        {askEnd}
       </main>
     )
   }
   if (phase === 'howto') return <HowTo onBack={leave} keyName={key} onOk={() => { patch({ seenHowTo: { ...getSave().seenHowTo, [key]: true } }); setPhase('play') }} />
 
   const k = `${s.block}-${s.set}`
+  /** Минута «Дворца» идёт по часам, даже если игра свёрнута: так и пишем. */
+  const waiting = task === 'palace' && s.palace?.phase === 'wait'
   const p = { startAt: s.done, onAnswer, onDone: onSetDone }
   const common = { seed: seedOf(s), level, rounds }
   let body
@@ -337,7 +374,8 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
 
   return (
     <Play data-testid="training-play" data-task={task}>
-      <Bar label={label} steps={s.plan.length} current={s.block} onExit={leave} what="тренировки" timed={task !== 'next'} finish={{ label: 'Завершить занятие совсем', onClick: finishEarly }} />
+      <Bar label={label} steps={s.plan.length} current={s.block} onExit={leave} what="тренировки" timed={task !== 'next'} {...(waiting ? { awayNote: 'Минута «Дворца» идёт и без тебя: предметы спросим, когда она кончится.', note: 'Прогресс сохранится. Минута «Дворца» идёт дальше: вернёшься — спросим предметы.' } : {})} finish={{ label: 'Завершить занятие совсем', onClick: () => setEnding(true) }} />
+      {askEnd}
       <p className="level-chip" data-testid="level-chip">Уровень {level}{t.trials[task]?.on ? ' · проба' : ''}</p>
       {note && note.task === task && <p className="ladder-note" data-testid="ladder-note" role="status">{note.text}</p>}
       {body}

@@ -329,7 +329,7 @@ export const WORDS_EN: ReadonlyArray<readonly [string, string, Pos, string, stri
 /** Подпись части речи там, где общей («наречие» и т. п.) не хватает. */
 export const POS_OF: Record<string, string> = { near: 'предлог', without: 'предлог', because: 'союз', although: 'союз', until: 'союз' }
 /** Близкие по смыслу пары: в чужие варианты друг другу не ставим — оба ответа можно понять как верные. */
-export const TWINS: ReadonlyArray<readonly [string, string]> = [['story', 'history'], ['too', 'also'], ['job', 'work']]
+export const TWINS: ReadonlyArray<readonly [string, string]> = [['story', 'history'], ['too', 'also'], ['job', 'work'], ['baby', 'child']]
 /** Слова, которые без фразы понимаются по-разному: пример показываем ещё до ответа, в обратную сторону — с пропуском. */
 export const IN_CONTEXT: ReadonlySet<string> = new Set([
   ...WORDS_EN.filter((w) => w[1].includes(',')).map((w) => w[0]),

@@ -4,14 +4,14 @@
 import { exprOf } from './explain'
 import { genCount, genFind } from './daily'
 import { genNext } from './next'
-import { genOrder } from './order'
-import { palaceLength } from './palace'
+import { forwardLength, genOrder, orderShowMs } from './order'
+import { PALACE_WAIT_MS, palaceLength } from './palace'
 import { genShift } from './shift'
 import { L_MAX } from './ladder'
 import { levelOf } from './training'
 import type { TrainingData } from './trainTypes'
 
-/** На одно задание — до двух минут, на пару — по минуте. Лимит останавливает подбор, но ошибкой не считается. */
+/** На одно задание — до двух минут, на пару — по минуте (у заданий с долгим показом больше, см. `fitLimit`). Лимит останавливает подбор, но ошибкой не считается. */
 export const FIT_ONE_MS = 120_000
 export const FIT_PAIR_MS = 60_000
 export const FIT_WARN_MS = 10_000
@@ -83,6 +83,18 @@ export function makeSeries(id: string, level: number, seed: string, used: string
     if (good(id, s, level, n) && new Set(keys).size === keys.length && !keys.some((x) => used.includes(x))) return { seed: s, level, n, keys }
   }
   return null
+}
+
+/** Показ одного места в пробе «Дворца»: быстрее, чем в тренировке. */
+export const palaceShow = (level: number): number => (palaceLength(level) <= 7 ? 4000 : 3000)
+/** Предел времени на задание. У «Дворца» и «Порядка» почти всё время уходит на показ и ожидание, поэтому считаем его и добавляем время на ответы. */
+export function fitLimit(b: FitBase, pair: boolean): number {
+  const usual = pair ? FIT_PAIR_MS : FIT_ONE_MS
+  const a = firstLevel(b)
+  if (b.id === 'palace') { const n = palaceLength(a); return Math.max(usual, n * palaceShow(a) + PALACE_WAIT_MS + n * 8000) }
+  if (b.id !== 'order') return usual
+  const round = (L: number) => { const n = forwardLength(L); return 600 + n * (orderShowMs(L) + 250) + 1000 + 2000 + n * 1500 }
+  return Math.max(usual, 2 * (round(a) + round(secondLevel(b, 0))))
 }
 
 /** «Смена правил»: верный ли хоть один ответ на первой карточке после смены. */

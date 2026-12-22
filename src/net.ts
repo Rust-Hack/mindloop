@@ -76,8 +76,11 @@ export function sortRows(rows: FriendRow[]): FriendRow[] {
   return [...rows].sort((a, b) => rank(a) - rank(b) || (b.share ?? -1) - (a.share ?? -1) || a.name.localeCompare(b.name, 'ru'))
 }
 
-/** Сколько сыграли сегодня из скольких. */
-export const playedCount = (rows: FriendRow[]): { played: number; total: number } => ({ played: rows.filter((r) => r.played).length, total: rows.length })
+/** Сколько друзей сыграли сегодня из скольких. Себя не считаем. */
+export function playedCount(rows: FriendRow[]): { played: number; total: number } {
+  const others = rows.filter((r) => !r.me)
+  return { played: others.filter((r) => r.played).length, total: others.length }
+}
 
 export interface Client {
   register(me: Me, name: string): Promise<NetResult<{ status: string; name?: string; invite?: string }>>

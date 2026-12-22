@@ -1,10 +1,9 @@
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import {
-  FIT_MAX, FIT_ONE_MS, FIT_PAIR_MS, FIT_WARN_MS, atTop, changed, firstLevel, fitBase, heldChange, makeSeries, runsText, secondLevel, seriesOf, suggest,
+  FIT_MAX, FIT_WARN_MS, atTop, changed, firstLevel, fitBase, fitLimit, heldChange, palaceShow, makeSeries, runsText, secondLevel, seriesOf, suggest,
   type FitBase, type FitResult, type FitRun, type Series,
 } from '../lib/fit'
 import { describeLevel } from '../lib/levels'
-import { palaceLength } from '../lib/palace'
 import { fitNext, fitWords, type FitNext, type Taken } from '../lib/fitPlan'
 import { fitDone, fitStart } from '../lib/pilot'
 import { HOWTO_OF, POOL, TITLE } from '../lib/tasks'
@@ -34,8 +33,6 @@ const RULE: Record<string, string> = {
   palace: 'Представь предмет в каждом месте. Потом минуту решай примеры и вспомни предметы.',
 }
 const newSeed = (): string => Math.random().toString(36).slice(2, 10)
-/** Показ одного места в пробе «Дворца»: иначе маршрут, минута примеров и ответы не помещаются в две минуты. */
-const palaceShow = (level: number): number => (palaceLength(level) <= 7 ? 4000 : 3000)
 
 /** Одно задание подбора: одна или две серии и общий предел времени. Сам ничего не записывает — только отдаёт итог. */
 function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
@@ -141,8 +138,8 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   /** Выбор уже записан: второе нажатие до смены экрана ничего не добавит. */
   const sent = useRef(false)
 
-  const limit = FIT_LIMIT_MS ?? (queue.length > 1 ? FIT_PAIR_MS : FIT_ONE_MS)
   const id = queue[k]
+  const limit = FIT_LIMIT_MS ?? (id ? fitLimit(fitBase(t, id), queue.length > 1) : 0)
   const fam = (x: string) => getSave().seenHowTo[HOWTO_OF[x] as string] === true
 
   /** Старт в «Итогах теста» — один на задание за подбор, по первому показу: пропуск на правиле и повтор ничего не меняют. */
@@ -190,14 +187,14 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
             <li key={x}>
               <button className="fit-row" data-task={x} aria-pressed={picked.includes(x)} disabled={!!why} onClick={() => toggle(x)}>
                 <b>{TITLE[x]}</b>
-                <span>{base.fresh ? 'впервые' : `сейчас ${base.s}`}{t.trials[x] && !why ? `, на пробу ${t.trials[x].q}` : ''}{x === 'palace' ? ' · отдельно, до 2 минут' : ''}</span>
+                <span>{base.fresh ? 'ещё не играл' : `уровень ${base.s}`}{t.trials[x] && !why ? `, на пробу ${t.trials[x].q}` : ''}{x === 'palace' ? ' · отдельно, около 3 минут' : ''}</span>
                 {why && <span className="fit-why">{why}</span>}
               </button>
             </li>
           ))}
         </ul>
         {note && <p className="notice" role="status">{note}</p>}
-        <div className="stick"><button className="btn" disabled={picked.length === 0} onClick={() => start(picked)}>Начать подбор</button></div>
+        <div className="stick"><button className="btn" disabled={picked.length === 0} onClick={() => start(picked)}>Начать подбор{picked.length > 0 ? ` · ${picked.length} из ${FIT_MAX}` : ''}</button></div>
         <button className="btn secondary" onClick={back}>{nothing ? 'К тренировке' : 'Пропустить'}</button>
       </main>
     )
@@ -210,8 +207,10 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
         <h2>{TITLE[id]}</h2>
         <p className="lead small">{RULE[id]}</p>
         {id === 'palace' && <p className="hint">В пробе места сменяются быстрее. В тренировке снова будет 5 секунд.</p>}
-        <button className="btn" onClick={play}>{fam(id) ? 'Начать' : 'Понятно'}</button>
-        <button className="btn secondary" onClick={() => step(results)}>Пропустить</button>
+        <div className="foot">
+          <button className="btn" onClick={play}>{fam(id) ? 'Начать' : 'Понятно'}</button>
+          <button className="btn secondary" onClick={() => step(results)}>Пропустить</button>
+        </div>
       </main>
     )
   }
@@ -239,7 +238,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   const main = failed ? 'Повторить' : planned && chosen.length > 0 ? 'Вернуться к плану' : chosen.length > 0 ? 'Попробовать в тренировке' : drops.length > 0 ? 'Снять пробу' : planned ? 'Вернуться к плану' : 'К тренировке'
   return (
     <main className="screen block-intro" data-testid="fit-result">
-      <header className="bar"><span className="bar-label">Подбор уровня</span></header>
+      <Head label="Подбор уровня" onBack={back} />
       <h2>{offers.length > 0 ? 'С какого уровня начнём?' : 'Оставим твои уровни'}</h2>
       <ul className="fit-list">
         {results.map((r) => {

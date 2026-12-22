@@ -1,7 +1,7 @@
 // После подбора первым идёт принятое задание. План Mindloop 1.3, раздел 1.
 import { expect, test, type Page } from '@playwright/test'
 import { checkScreen, open, watchErrors } from './helpers.ts'
-import { answerSet, startBlock, withProbe } from './trainhelpers.ts'
+import { answerSet, goOn, startBlock, withProbe } from './trainhelpers.ts'
 
 const D = '2026-12-22'
 const saved = (page: Page) => page.evaluate(() => window.mindloop!.save())
@@ -175,7 +175,7 @@ test('память телефона полна: выбор остаётся на
   const look = async () => ({ expr: await page.getByTestId('expr').textContent(), opts: await page.locator('.opts2 button').allTextContents() })
   const was = await look()
   await page.reload()
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(page.getByTestId('level-chip')).toHaveText('Уровень 15 · проба')
   await expect(page.locator('.opts2 button:enabled')).toHaveCount(4)
   expect(await look()).toEqual(was)

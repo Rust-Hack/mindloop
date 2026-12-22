@@ -5,7 +5,7 @@ import { gapText } from '../lib/capsule'
 import { probePoints, trainStats } from '../lib/pathStats'
 import { PROBE_NOTE, PROBE_PLAN, headline, lines } from '../lib/probe'
 import { TASKS, dayShare, dayTotal, streakInfo } from '../lib/score'
-import { sameLevel, sameRulesDays, sameLevelText, seriesPoints, type Pick } from '../lib/series'
+import { lastValue, sameLevel, sameRulesDays, sameLevelText, seriesPoints, type Pick } from '../lib/series'
 import { POOL, TITLE } from '../lib/tasks'
 import type { Miss } from '../lib/misses'
 import { SET_SIZE, boxCounts, learnedCount, recalledCount, stageCounts } from '../lib/piggy'
@@ -22,7 +22,7 @@ const SERIES: { title: string; pick: Pick; blink?: boolean }[] = [
 /** Пары прошлой версии (пять, выбор из вариантов): с капсулой не складываем. */
 const OLD_PAIRS: { title: string; pick: Pick; blink?: boolean } = { title: 'Вчерашнее (прошлая версия)', pick: (d) => d.yesterday }
 
-export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onReview: (m: Miss) => void; onPilot: () => void }) {
+export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: Miss) => void }) {
   const save = getSave()
   const [open, setOpen] = useState(false)
   const days = useMemo(() => Object.values(save.days), [save.days])
@@ -47,21 +47,20 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
         <p className="lead small">{week.lines.join(' ')}</p>
         {total.points.length >= 4 && (
           <div className="chart-card" data-testid="path-total">
-            <h3>Верных ответов в вызове <span className="hint">{total.weekly ? 'по неделям' : 'по дням'}</span></h3>
+            <h3>Верных ответов в вызове <span className="hint">{total.weekly ? 'по неделям' : 'по дням'}</span> <b className="last">{lastValue(total.points)}</b></h3>
             <Chart points={total.points} title="Верных ответов в вызове" />
           </div>
         )}
         {mine.length < days.length && total.points.length >= 4 && <p className="hint" data-testid="path-rules">«Где мигнуло» стало труднее, поэтому прежние дни в этот график не входят.</p>}
         {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Потренировать счёт без таймера</button>}
-        <button className="btn secondary" data-testid="pilot-open" onClick={onPilot}>Итоги теста</button>
       </section>
 
-      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Скрыть графики' : 'Показать все графики'}</button>
+      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Свернуть подробности' : 'По заданиям, капсулам и Копилке'}</button>
       {open && <>
 
       <section className="path-block" data-testid="path-better" aria-labelledby="better-title">
         <h2 id="better-title">Мои результаты</h2>
-        <p className="lead small">Доля верных ответов и уровни по заданиям игры (от 0 до 100%, чем выше линия, тем лучше). Это про сами задания, не про жизнь. В выходные задания труднее, поэтому соседние дни не сравниваем: под графиком — дни одинаковой сложности.</p>
+        <p className="lead small">Чем выше линия, тем больше верных ответов. Это про сами задания, не про жизнь. В выходные труднее, поэтому под графиком — дни одинаковой сложности.</p>
         {stats.length > 0 && (
           <div className="chart-card" data-testid="train-levels">
             <h3 className="sub">Тренировка: уровни заданий</h3>
@@ -89,7 +88,7 @@ export function Path({ onBack, onReview, onPilot }: { onBack: () => void; onRevi
               const same = sameLevel(days, s.pick, undefined, s.blink)
               return (
                 <section key={s.title} className="chart-card">
-                  <h3>{s.title} <span className="hint">{weekly ? 'по неделям' : 'по дням'}</span></h3>
+                  <h3>{s.title} <span className="hint">{weekly ? 'по неделям' : 'по дням'}</span>{points.length >= 4 && <> <b className="last">{lastValue(points)}</b></>}</h3>
                   {points.length === 0 ? <p className="hint">Пока нет ответов.</p>
                     : points.length < 4 ? <ul className="chips">{points.map((p) => <li key={p.label}>{p.label}: <b>{Math.round(p.value)}%</b></li>)}</ul>
                     : <Chart points={points} title={`Мои результаты: ${s.title}`} />}

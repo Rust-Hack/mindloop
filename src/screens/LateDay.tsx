@@ -13,7 +13,7 @@ export function LateDay({ day, saved, onHome }: { day: DayRecord; saved: boolean
       <DayResult day={day} />
       {!saved && <p className="notice" role="alert">Телефон не сохранил результат: закроешь игру, и он пропадёт.</p>}
       <p className="hint">Уже {dayMonth(today())}. {getSave().days[today()] ? 'Сегодняшний вызов уже пройден.' : 'Сегодняшний вызов ждёт тебя.'}</p>
-      <button className="btn" onClick={onHome}>Перейти к сегодняшнему дню</button>
+      <div className="foot"><button className="btn" onClick={onHome}>Перейти к сегодняшнему дню</button></div>
     </main>
   )
 }

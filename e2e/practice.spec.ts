@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { checkScreen, open, watchErrors } from './helpers.ts'
-import { GLYPH_ROW, ROUNDS, answerSet, beginTraining, startBlock } from './trainhelpers.ts'
+import { GLYPH_ROW, ROUNDS, answerSet, beginTraining, goOn, startBlock } from './trainhelpers.ts'
 
 const MON = '2026-12-21'
 const saved = (page: Page) => page.evaluate(() => window.mindloop!.save())
@@ -97,7 +97,7 @@ test('короткая тренировка: два задания, свой и�
   await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 2')
   await startBlock(page)
   await answerSet(page, 'find', ROUNDS.find as number)
-  await expect(page.getByTestId('train-summary')).toContainText('Короткая тренировка · 19 из 20')
+  await expect(page.getByTestId('train-summary')).toContainText(/Короткая тренировка19.из.20/)
   const t = (await saved(page)).training
   expect(t).toMatchObject({ short: [MON], done: [] })
   // ошибка в ряду — можно разобрать сразу
@@ -110,7 +110,7 @@ test('короткая тренировка: два задания, свой и�
   await page.getByTestId('review-back').click()
   await expect(page.getByTestId('train-choose')).toBeVisible()
   await page.getByRole('button', { name: 'Дни и подробности' }).click()
-  await expect(page.getByTestId('train-week')).toContainText('полных: 0, коротких: 1')
+  await expect(page.getByTestId('train-week')).toContainText('с полной тренировкой: 0, с короткой: 1')
   expect(errors).toEqual([])
 })
 
@@ -146,7 +146,7 @@ test('«Счёт» в тренировке: по последней цифре �
   delete old.gen
   await open(page, MON, '&plan=count,find&short=1')
   await inject(page, { training: { ...t, levels: { count: 15, find: 6 }, session: { ...old, done: 1, correct: 1 } }, seenHowTo })
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(page.getByTestId('expr')).toBeVisible()
   expect((await twins()).same).toHaveLength(1)
 
@@ -200,7 +200,7 @@ test('проба перед «Найди на месте»: прячешь са�
   await grid.locator('button').nth((ans + 1) % 9).click()
   await expect(grid.locator('.good svg')).toHaveCount(1)
   await expect(page.getByTestId('find-try')).toContainText('Он стоял здесь')
-  await page.getByRole('button', { name: 'Начать вызов' }).click()
+  await page.getByRole('button', { name: 'Начать задание' }).click()
   await expect(page.locator('[data-testid=find-grid][data-answer]')).toBeVisible()
   expect((await saved(page)).progress).toMatchObject({ n: 0, done: 0 })
 })

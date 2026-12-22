@@ -108,7 +108,7 @@ test('друзья включены: результат после полуно�
 test('два нажатия «Сегодня без капсулы» до обновления экрана: один пропуск, дальше — вспышки без ответов', async ({ page }) => {
   await open(page, '2026-12-21')
   await inject(page, { seenHowTo })
-  await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('settings-open').click()
   await page.getByTestId('pilot-open').click()
   await page.getByRole('button', { name: 'Начать 14 дней' }).click()
   await page.waitForTimeout(500) // сразу после согласия экран полсекунды не принимает касаний
@@ -129,7 +129,7 @@ test('двойные нажатия на «Запомнил», прогнозе 
   await open(page, '2026-12-21')
   await inject(page, { seenHowTo, progress: atCapsule('2026-12-21') })
   await resume(page)
-  for (const _ of [1, 2]) await page.getByRole('button', { name: 'Дальше', exact: true }).click()
+  for (const _ of [1, 2]) { await page.getByRole('button', { name: 'Дальше', exact: true }).click(); await page.waitForTimeout(80) }
   await twice(page, 'Запомнил')
   await expect(page.getByTestId('capsule-forecast')).toBeVisible()
   await twice(page, '2')
@@ -155,7 +155,7 @@ test('два нажатия «Попробовать в тренировке»: 
   await open(page, '2026-12-21')
   await withProbe(page)
   await inject(page, { seenHowTo })
-  await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('settings-open').click()
   await page.getByTestId('pilot-open').click()
   await page.getByRole('button', { name: 'Начать 14 дней' }).click()
   await page.waitForTimeout(500)

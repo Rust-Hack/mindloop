@@ -7,11 +7,12 @@ import { chatNow, declineFriends, enableFriends } from '../social'
 export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
   const [busy, setBusy] = useState(false)
   const [inChat, setInChat] = useState(false)
+  const [fail, setFail] = useState(false)
   const chat = chatNow()
   // Ушли с экрана, пока сеть думала: включение доходит само, но никуда не переводим.
   const here = useRef(true)
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
-  const yes = async () => { setBusy(true); await enableFriends(inChat); if (here.current) onDone(true) }
+  const yes = async () => { setBusy(true); const ok = await enableFriends(inChat); if (!here.current) return; if (ok) onDone(true); else { setBusy(false); setFail(true) } }
   const no = () => { declineFriends(); onDone(false) }
   return (
     <main className="screen consent" data-testid="consent">
@@ -29,9 +30,12 @@ export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
           <span>Показывать результат и в этом чате: его увидят участники, которые тоже это включили</span>
         </label>
       )}
-      <button className="btn" onClick={() => void yes()} disabled={busy}>Включить</button>
-      <button className="btn secondary" onClick={no} disabled={busy}>Не сейчас</button>
       <p className="hint">Выключить и удалить себя можно в «Друзьях».</p>
+      <div className="foot">
+      {fail && <p role="alert">Telegram не ответил. Попробуй ещё раз.</p>}
+      <button className="btn" onClick={() => void yes()} disabled={busy}>{busy ? 'Включаю…' : 'Включить'}</button>
+      <button className="btn secondary" onClick={no} disabled={busy}>Не сейчас</button>
+      </div>
     </main>
   )
 }

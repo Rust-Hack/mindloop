@@ -54,7 +54,7 @@ test('первая тренировка начинается с контроль
   test.setTimeout(120_000)
   const errors = watchErrors(page)
   await open(page, D0, '&short=1')
-  await expect(page.getByTestId('probe-line')).toContainText('Около 6 минут. Сделай в первую неделю, чтобы было с чем сравнивать')
+  await expect(page.getByTestId('probe-line')).toContainText('Около 6 минут, чтобы потом было с чем сравнивать')
   await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   await page.getByTestId('probe-start').click()
   await playProbe(page)

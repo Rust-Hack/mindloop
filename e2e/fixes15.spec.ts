@@ -1,6 +1,6 @@
 // Поломки, найденные разбором 22.12.2026 (версия 1.5): по одной проверке на каждую.
 import { expect, test, type Page } from '@playwright/test'
-import { answerBlink, open } from './helpers.ts'
+import { answerBlink, countTaken, open } from './helpers.ts'
 
 const saved = (page: Page) => page.evaluate(() => window.mindloop!.save())
 const inject = (page: Page, p: Record<string, unknown>) => page.evaluate((x) => window.mindloop!.inject(x as never), p)
@@ -116,8 +116,10 @@ test('старый день вне зачёта через полночь: на�
   await page.getByTestId('expr').waitFor()
   await page.evaluate(() => window.mindloop!.setDate('2026-12-23'))
   for (let k = 0; k < 2; k++) {
+    const t = (await page.getByTestId('expr').textContent()) as string
     await page.locator('.opts2 button:enabled').first().click()
-    await expect(page.locator('.opts2 button:enabled')).toHaveCount(0)
+    await countTaken(page, t)
+    if (k === 0) await expect(page.getByTestId('expr')).not.toHaveText(t)
   }
   await expect(page.getByTestId('old-result')).toBeVisible()
   expect(await saved(page)).toMatchObject({ progress: { date: '2026-12-22', done: 3 }, old: null })

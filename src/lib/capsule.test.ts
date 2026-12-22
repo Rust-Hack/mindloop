@@ -80,15 +80,18 @@ describe('когда капсулу можно открыть', () => {
 })
 
 describe('ответы', () => {
-  it('подсказка: шесть разных значков, среди них верный, та же форма и тот же цвет; порядок постоянный', () => {
+  it('подсказка: шесть разных значков, среди них верный, и по составу его не угадать; порядок постоянный', () => {
     const c = cap()
     for (let i = 0; i < 3; i++) {
       const o = hintOptions(c, i)
       const { shape, color } = parseGlyph(c.pairs[i]!.glyph)
       expect(new Set(o).size).toBe(6)
       expect(o).toContain(c.pairs[i]!.glyph)
-      expect(o.filter((g) => parseGlyph(g).shape === shape)).toHaveLength(2)
-      expect(o.filter((g) => parseGlyph(g).color === color)).toHaveLength(2)
+      // полная сетка 3×2 или 2×3: по числу одинаковых форм и цветов верный значок не вычислить
+      const shapes = new Set(o.map((g) => parseGlyph(g).shape)), colors = new Set(o.map((g) => parseGlyph(g).color))
+      expect(shapes.size * colors.size).toBe(6)
+      expect(Math.min(shapes.size, colors.size)).toBe(2)
+      expect(shapes.has(shape) && colors.has(color)).toBe(true)
       expect(hintOptions(JSON.parse(JSON.stringify(c)) as Capsule, i)).toEqual(o)
     }
   })
@@ -113,10 +116,10 @@ describe('ответы', () => {
   })
   it('строка итога', () => {
     const line = (forecast: number | null, built: number, hinted: number, missed: number) => resultLine({ size: 3, forecast, built, hinted, missed })
-    expect(line(2, 2, 1, 0)).toBe('Прогноз — 2. Собрал 2 из 3. Ещё одну узнал с подсказкой.')
-    expect(line(null, 3, 0, 0)).toBe('Собрал 3 из 3.')
-    expect(line(3, 0, 1, 2)).toBe('Прогноз — 3. Собрал 0 из 3. Одну узнал с подсказкой. Две пока не получились.')
-    expect(line(0, 2, 0, 1)).toBe('Прогноз — 0. Собрал 2 из 3. Одна пока не получилась.')
+    expect(line(2, 2, 1, 0)).toBe('Прогноз был — 2. Ещё одну узнал с подсказкой.')
+    expect(line(null, 3, 0, 0)).toBe('')
+    expect(line(3, 0, 1, 2)).toBe('Прогноз был — 3. Одну узнал с подсказкой. Две пока не получились.')
+    expect(line(0, 2, 0, 1)).toBe('Прогноз был — 0. Одна пока не получилась.')
   })
   it('без ошибок возвращается пара с подсказкой, а если всё собрал — ничего', () => {
     let c = cap()

@@ -138,7 +138,7 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
 
   return (
     <main className="screen block-intro" data-testid="pilot-on" onClickCapture={calm}>
-      {head(onBack, 'Мой путь')}
+      {head(onBack, 'Настройки')}
       <h2>Итоги теста</h2>
       <p className="lead small" data-testid="pilot-term">{p.over ? 'Тест завершён · 14 дней' : `День ${day} из 14 · до ${untilText(lastDay(p))}`}</p>
       {back && <p className="notice" role="alert">Проверь дату телефона. Подсчёт пока приостановлен.</p>}

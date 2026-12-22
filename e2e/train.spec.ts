@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { exitAndResume as _unused, open, watchErrors } from './helpers.ts'
-import { ROUNDS, answerSet, beginTraining, session, startBlock, withProbe } from './trainhelpers.ts'
+import { ROUNDS, answerSet, beginTraining, goOn, session, startBlock, withProbe } from './trainhelpers.ts'
 
 void _unused
 
@@ -92,7 +92,7 @@ test('перезагрузка страницы посреди трениров�
   await answerSet(page, 'find', 4, [1])
   await page.reload()
   await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок 1 из 4')
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(page.locator('[data-testid=find-grid][data-answer]')).toBeVisible()
   expect(await session(page)).toMatchObject({ block: 0, done: 4, correct: 3 })
   await answerSet(page, 'find', 6)
@@ -178,7 +178,7 @@ test('выход посреди тренировки: «Продолжить» �
   expect(await session(page)).toMatchObject({ block: 0, set: 0, done: 3, correct: 2, kind: 'train' })
   await exitFromPlay(page)
   await expect(page.getByTestId('train-start')).toContainText('Продолжить · блок 1 из 4')
-  await page.getByTestId('train-start').click()
+  await goOn(page)
   await expect(page.locator('[data-testid=find-grid][data-answer]')).toBeVisible() // сразу задание, без «Как играть» и без паузы
   expect(await session(page)).toMatchObject({ block: 0, done: 3, correct: 2 })
   await answerSet(page, 'find', 7)
@@ -226,18 +226,19 @@ test('«Дворец», «Счёт на лету» и «Где мигнуло» 
 test('тренировка не ломает вызов дня: он играется как раньше, а сложность дня не подстраивается', async ({ page }) => {
   await open(page, TUE, '&plan=find,shift,next,order&short=1')
   await withProbe(page)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня: вторник, легко')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, набор лёгкий')
   await startTraining(page)
   await startBlock(page)
   await answerSet(page, 'find', 10)
   await page.getByRole('button', { name: 'Завершить занятие' }).click()
-  await expect(page.getByTestId('train-verdict')).toHaveText('Готово 1 из 4')
+  await page.getByTestId('end-yes').click()
+  await expect(page.getByTestId('train-verdict')).toContainText('Готово 1 из 4')
   await page.getByRole('button', { name: 'Готово' }).click()
   await expect(page.getByTestId('train-start')).not.toContainText('Продолжить')
   expect((await page.evaluate(() => window.mindloop!.save())).training.done).toEqual([]) // часть занятия — не полная тренировка
   // уровень тренировки поднялся, а уровень вызова дня остался по дню недели
   expect((await page.evaluate(() => window.mindloop!.save())).training.levels.find).toBe(5)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня: вторник, легко')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, набор лёгкий')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
 })
 
@@ -252,7 +253,7 @@ test('«Дворец»: выход посреди ожидания сохран�
   expect((before as unknown as { palace: { phase: string } }).palace.phase).toBe('wait')
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
-  await page.getByTestId('train-start').click() // сразу в задание, без паузы
+  await goOn(page)
   await expect(page.getByTestId('training-play')).toHaveAttribute('data-task', 'palace')
   await expect(page.locator('[data-testid=palace-back], [data-testid=palace-q]').first()).toBeVisible()
   await answerSet(page, 'palace', ROUNDS.palace as number, [0])

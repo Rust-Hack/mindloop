@@ -15,6 +15,12 @@ export async function beginTraining(page: Page, format: 'full' | 'short' = 'full
 }
 
 /** Нажать «Начать блок», закрыть «Как играть», если есть. */
+/** Вернуться в начатое задание: сначала экран блока, играть — по кнопке. */
+export async function goOn(page: Page) {
+  await page.getByTestId('train-start').click()
+  await page.getByTestId('block-intro').getByRole('button', { name: 'Продолжить', exact: true }).click()
+}
+
 export async function startBlock(page: Page) {
   await page.getByRole('button', { name: 'Начать блок' }).click()
   const first = page.locator('[data-testid=howto], [data-testid=training-play]').first()

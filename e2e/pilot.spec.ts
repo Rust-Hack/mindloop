@@ -17,7 +17,7 @@ const setDay = (page: Page, d: string, t = '12:00') => page.evaluate(([x, y]) =>
 const human = (page: Page) => page.waitForTimeout(500)
 
 async function toPilot(page: Page) {
-  await page.getByRole('button', { name: 'Мой путь' }).click()
+  await page.getByTestId('settings-open').click()
   await page.getByTestId('pilot-open').click()
 }
 async function agree(page: Page) {
@@ -107,7 +107,7 @@ test('первый вызов целиком, назавтра капсула: �
   await page.getByRole('button', { name: 'Капсулу', exact: true }).click()
   await page.getByRole('button', { name: 'Посмотреть текст' }).click()
   const text = (await page.getByTestId('pilot-message').textContent()) as string
-  expect(text).toContain('Mindloop 1.1 · Промежуточный итог · идёт день 2 из 14')
+  expect(text).toContain('Mindloop · Промежуточный итог · идёт день 2 из 14')
   expect(text).toContain('Первая капсула · открыл и закончил на следующий день, сам')
   expect(text).toContain('Хотелось повторить · капсулу')
   for (const w of words) expect(text).not.toContain(w)
@@ -175,6 +175,7 @@ test('подбор и тренировки: два задания, одно пр
   expect(p.fit).toMatchObject({ taken: 1, dropped: 0, low: 0, mid: 1, high: 0, all: 0 })
   expect(p.short).toEqual({ started: 1, done: 0, early: 0 })
   await page.getByRole('button', { name: 'Завершить занятие' }).click()
+  await page.getByTestId('end-yes').click()
   await page.getByRole('button', { name: 'Готово' }).click()
   // вторая короткая за тот же день
   await page.getByTestId('train-start').click()

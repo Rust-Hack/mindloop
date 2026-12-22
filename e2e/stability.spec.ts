@@ -184,7 +184,8 @@ test('«Завершить занятие совсем» из задания: ч
   await answerSet(page, 'find', 2)
   await page.getByRole('button', { name: 'Выйти' }).click()
   await page.getByRole('button', { name: 'Завершить занятие совсем' }).click()
-  await expect(page.getByTestId('train-verdict')).toHaveText('Готово 0 из 4')
+  await page.getByTestId('end-yes').click()
+  await expect(page.getByTestId('train-verdict')).toContainText('Готово 0 из 4')
   await page.getByRole('button', { name: 'Готово' }).click()
   const t = (await page.evaluate(() => window.mindloop!.save())).training
   expect(t.session).toBeNull()

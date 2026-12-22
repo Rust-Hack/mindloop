@@ -1,11 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { clockText, isOpened, makePairs, numWord, pairsWord, passedText, recentWords, statusOf } from '../lib/capsule'
 import { minskDateKey } from '../lib/daily'
 import { dayMonth } from '../lib/dates'
 import { glyphName } from '../lib/glyphs'
-import { createCapsule, getSave, nowMs, setForecast, today } from '../state'
+import { createCapsule, getSave, nowMs, setForecast, TEST, today } from '../state'
 import { Glyph } from '../ui/Glyph'
 import { Mascot } from '../Mascot'
+
+const DOUBLE_TAP = TEST ? 60 : 450
 
 /** Шаг вызова «Капсула на завтра»: пары листает сам игрок, потом прогноз. Капсула сохраняется сразу после последней пары,
  *  даже если вызов потом не доиграют. Прошлую неоткрытую капсулу без спроса не заменяем. */
@@ -21,6 +23,8 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
   const [pairs] = useState(() => made?.pairs ?? makePairs({ day, size: save.capsuleSize, carry: save.carry, recent: recentWords(save.capsules, save.capsule), seed: `${save.capsules.length}` }))
   const [i, setI] = useState(0)
   const pair = pairs[i]
+  /** Когда показали эту пару: второе касание подряд не должно пролистнуть следующую. */
+  const shownAt = useRef(0)
 
   if (phase === 'ask' && waiting) {
     const opened = isOpened(waiting)
@@ -55,6 +59,8 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
   if (!pair) return null
   const last = i + 1 >= pairs.length
   const next = () => {
+    if (performance.now() - shownAt.current < DOUBLE_TAP) return
+    shownAt.current = performance.now()
     if (!last) { setI(i + 1); return }
     createCapsule(day, pairs)
     setPhase('forecast')
@@ -69,10 +75,12 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
       </div>
       <p className="scene">{pair.story ?? 'Придумай свою сцену: как это связано?'}</p>
       {pair.back && <p className="hint">Эта пара вернулась из прошлой капсулы.</p>}
+      <div className="foot">
       <button className="btn" onClick={next}>{last ? 'Запомнил' : 'Дальше'}</button>
       <div className="link-row center">
         {i > 0 && <button className="link" onClick={() => setI(i - 1)}>Прошлая пара</button>}
         {i === 0 && <button className="link" onClick={onSkip}>Сегодня без капсулы</button>}
+      </div>
       </div>
     </div>
   )

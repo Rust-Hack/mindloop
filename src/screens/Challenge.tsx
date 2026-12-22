@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, dayMonth } from '../lib/dates'
 import { levelForDate } from '../lib/difficulty'
-import { STEP_TOTAL, completeStep, currentStep, recordAnswer, skipForOld, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
+import { STEP_TOTAL, comeBack, completeStep, currentStep, recordAnswer, skipForOld, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
 import type { DayRecord } from '../lib/score'
 import { addMiss, beginCall, commitDay, dropOld, getOld, getProgress, getSave, patch, setOld, setProgress, yesterdayRecord } from '../state'
 import { Bar } from '../ui/Bar'
@@ -35,7 +35,11 @@ function initial(date: string, counted: boolean): Progress {
     return p
   }
   const p = getProgress()
-  if (p && p.date === date) return p
+  if (p && p.date === date) {
+    const back = comeBack(p)
+    if (back !== p) setProgress(back)
+    return back
+  }
   const before = getOld(date)
   if (before) setOld(before)
   return beginCall(date, yesterdayRecord(date)?.memorized === true)
@@ -97,6 +101,10 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   const onDone = useCallback(() => complete(n), [complete, n])
   const onSkip = useCallback(() => complete(n, true), [complete, n])
 
+  const redo = p.redo?.n === p.n ? p.redo : undefined
+  const at = redo?.at, times = redo?.k
+  const swap = useMemo(() => (at === undefined || times === undefined ? undefined : { at, k: times }), [at, times])
+
   if (result) {
     return (
       <main className="screen" data-testid="old-result">
@@ -118,11 +126,11 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   const start = p.done
   let body
   if (step === 'yq') body = <PairsQuiz date={addDays(date, -1)} indices={[0, 1, 2, 3, 4]} title="Вчерашнее" startAt={start} onAnswer={onAnswer} onDone={onDone} />
-  else if (step === 'find') body = <FindTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'find') body = <FindTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
   else if (step === 'pairs') body = <PairsShow date={date} onDone={onDone} />
   else if (step === 'capsule') body = <CapsuleMake day={date} onDone={onDone} onSkip={onSkip} />
-  else if (step === 'blink') body = <BlinkTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
-  else if (step === 'count') body = <CountTask date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
+  else if (step === 'blink') body = <BlinkTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'count') body = <CountTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
   else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которую только что запоминал" startAt={start} onAnswer={onAnswer} onDone={onDone} />
 
   return (

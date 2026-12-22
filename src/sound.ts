@@ -16,10 +16,11 @@ function ensure(): AudioContext | null {
   return ctx
 }
 
-/** Вызвать один раз при старте: создаст звук при первом касании. */
+/** Вызвать один раз при старте. Звук разрешают только в ответ на касание, а после сворачивания телефон его снова усыпляет:
+ *  поэтому будим на каждом касании, если он не идёт. */
 export function unlockOnFirstTouch(): void {
-  const go = () => { void ensure()?.resume().catch(() => {}) }
-  window.addEventListener('pointerdown', go, { once: true })
+  const go = () => { if (ctx?.state !== 'running') void ensure()?.resume().catch(() => {}) }
+  for (const ev of ['pointerup', 'touchend', 'keydown']) window.addEventListener(ev, go, { passive: true })
 }
 
 function tone(freq: number, start: number, dur: number, type: OscillatorType = 'sine', gain = 0.08): void {

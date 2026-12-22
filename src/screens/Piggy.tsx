@@ -271,7 +271,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
     const title = !onlyRepeat && t.met > 0 ? 'Итог урока' : total > 0 ? 'Повторения закончены' : 'Готово на сегодня'
     const parts = [t.self > 0 ? `Сам вспомнил ${t.self} из ${t.asked}` : '', t.pick > 0 ? `${t.self > 0 ? 'с подсказкой узнал ещё' : 'С подсказкой узнал'} ${t.pick}${t.self > 0 ? '' : ` из ${t.asked}`}` : ''].filter(Boolean).join(', ')
     const lessonText = t.asked < t.met ? `Проверено ${t.asked} из ${t.met}.${parts ? ` ${parts}.` : ''}`
-      : t.self === t.met ? `Все ${t.met} с первого раза.`
+      : t.self === t.met ? t.met === 1 ? 'Вспомнил с первого раза.' : `Все ${t.met} с первого раза.`
       : parts ? `${parts}.${t.hard > 0 ? ` Пока не вспомнил ${t.hard}.` : ''}` : 'Давай попробуем ещё раз.'
     return (
       <main className="screen piggy" data-testid="piggy-done">
@@ -286,7 +286,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
               {t.again > 0 && <p className="hint small" data-testid="piggy-second">Со второй попытки вспомнил ещё {t.again}.</p>}
             </>
           )}
-          <p className="when" data-testid="piggy-tomorrow">{met2.length > 0 ? `${crowded ? 'С завтрашнего дня в повторении: попробуй' : 'Завтра попробуй'} назвать ${met2.map((s) => TOMORROW[s]).join(' и ')}.` : tomorrow > 0 ? `Завтра вернутся: ${tomorrow} ${cardsWord(tomorrow)}` : next ? `Завтра повторять нечего. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'Завтра повторять нечего, придут новые'}</p>
+          <p className="when" data-testid="piggy-tomorrow">{met2.length > 0 ? `${crowded ? 'С завтрашнего дня в повторении: попробуй' : 'Завтра попробуй'} назвать ${met2.map((s) => TOMORROW[s]).join(' и ')}.` : tomorrow > 0 ? `Завтра ${plural(tomorrow, 'вернётся', 'вернутся', 'вернутся')}: ${tomorrow} ${cardsWord(tomorrow)}` : next ? `Завтра повторять нечего. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'Завтра повторять нечего, придут новые'}</p>
           {counts.later > 0 && <p className="hint small" data-testid="piggy-later">Ещё {counts.later} оставим до завтра.</p>}
         </section>
         {tough.length > 0 && (

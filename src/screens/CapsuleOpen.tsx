@@ -28,8 +28,10 @@ function Build({ onCheck, onHint }: { onCheck: (g: string) => void; onHint: () =
       <div className="build-row colors" role="group" aria-label="Цвет">
         {COLORS.map((c) => <button key={c} className="opt" data-color={c} aria-pressed={color === c} aria-label={colorName(c)} onClick={() => setColor(c)}><Glyph id={`${shape ?? 'circle'}-${c}`} size={32} /></button>)}
       </div>
+      <div className="foot">
       <button className="btn" disabled={!shape || !color} onClick={() => onCheck(`${shape}-${color}`)}>Проверить</button>
       <button className="link" onClick={onHint}>Показать варианты</button>
+      </div>
     </>
   )
 }
@@ -55,9 +57,15 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
     const offer = s.capsuleSize === CAPSULE.size && !s.capsuleAsked && readyForBig(s.capsules)
     return (
       <main className="screen" data-testid="capsule-result">
-        <Mascot pose={sum.built + sum.hinted > 0 ? 'wink' : 'oops'} size={80} className="mascot-result" />
+        <div className="score">
+          <Mascot pose={sum.built + sum.hinted > 0 ? 'wink' : 'oops'} size={64} className="mascot-result" />
+          <div>
+            <h2>Собрал сам</h2>
+            <p className="total" data-testid="capsule-built">{sum.built} из {sum.size}</p>
+          </div>
+        </div>
+        {resultLine(sum) && <p data-testid="capsule-line">{resultLine(sum)}</p>}
         <p className="hint">Капсула от {dayMonth(sum.day)} · {passedText(sum.hours * 3_600_000)}</p>
-        <h2 data-testid="capsule-line">{resultLine(sum)}</h2>
         <ul className="rows capsule-rows">
           {cap.pairs.map((p, i) => {
             const a = cap.answers[i]
@@ -76,8 +84,10 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
           </div>
         )}
         {s.capsuleSize === CAPSULE.bigSize && <button className="link" onClick={() => { patch({ capsuleSize: CAPSULE.size }); setDone({ ...done }) }}>Вернуть три пары вместо пяти</button>}
+        <div className="foot">
         {onPlay && <button className="btn" onClick={onPlay}>К вызову дня</button>}
         <button className={onPlay ? 'btn secondary' : 'btn'} onClick={onExit}>На главный экран</button>
+        </div>
       </main>
     )
   }
@@ -115,14 +125,14 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
             <h2>{VERDICT[outcomeOf(pair, a)]}</h2>
             <Glyph id={pair.glyph} size={96} />
             <p className="hint">{glyphName(pair.glyph)}</p>
-            {part && a.glyph && <p>Ты выбрал: {glyphName(a.glyph)}. {part}</p>}
-            {!part && a.glyph && a.glyph !== pair.glyph && <p>Ты выбрал: {glyphName(a.glyph)}.</p>}
+            {part && a.glyph && <p>Твой ответ — {glyphName(a.glyph)}. {part}</p>}
+            {!part && a.glyph && a.glyph !== pair.glyph && <p>Твой ответ — {glyphName(a.glyph)}.</p>}
             {pair.story && <p className="scene">{pair.story}</p>}
-            <button className="btn" onClick={next}>{isDone(c) ? 'Итог' : 'Дальше'}</button>
+            <div className="foot"><button className="btn" onClick={next}>{isDone(c) ? 'Итог' : 'Дальше'}</button></div>
           </div>
         ) : c.hintNow ? (
           <>
-            <p className="hint">Узнаешь его среди шести?</p>
+            <p className="hint">Какой значок был у этого слова?</p>
             <div className="opts3" data-testid="capsule-options">
               {hintOptions(c, i).map((g) => <button key={g} className="opt glyph-opt" data-glyph={g} aria-label={glyphName(g)} onClick={() => answer(g)}><Glyph id={g} size={44} /></button>)}
             </div>
@@ -133,9 +143,12 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
         ) : (
           <>
             <p className="hint">Представь значок. Какой он был? Не спеши, времени сколько угодно.</p>
+            <div className="build-preview"><span className="build-empty big" aria-hidden="true">?</span></div>
+            <div className="foot">
             <button className="btn" onClick={() => setBuilding(true)}>Собрать значок</button>
             <button className="btn secondary" onClick={() => save(askHint(c))}>Показать варианты</button>
             <button className="link" onClick={() => answer(null)}>Не помню</button>
+            </div>
           </>
         )}
       </div>

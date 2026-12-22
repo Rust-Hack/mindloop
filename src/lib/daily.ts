@@ -108,6 +108,15 @@ export function genBlink(date: string, L: number = levelForDate(date), rn: numbe
   return { dirs, flashMs, rounds }
 }
 
+// ---------- запасной раунд ----------
+/** Раунд, который уже показали, а игрок вышел до ответа: `at` — его номер, `k` — который раз вернулись. */
+export interface Swap { at: number; k: number }
+/** Вместо увиденного раунда — другой той же сложности: выйти и посмотреть ещё раз не получится. Остальные раунды дня прежние. */
+export function withSwap<T>(rounds: T[], swap: Swap | undefined, make: (seed: string) => T[], seed: string): T[] {
+  const other = swap ? make(`${seed}~${swap.k}`)[swap.at] : undefined
+  return swap && other ? rounds.map((r, i) => (i === swap.at ? other : r)) : rounds
+}
+
 // ---------- «Счёт на лету» ----------
 export interface CountProblem {
   terms: number[]
@@ -134,6 +143,7 @@ export function tensOptions(answer: number, r: Rng): number[] {
 export function genCount(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.count, gen: CountGen = 1): CountSet {
   const r = rngFor(date, 'count')
   const ro = rngFor(date, 'count-options') // своя последовательность: сами примеры от вида вариантов не меняются
+  const rk = rngFor(date, 'count-rank')
   const n = Math.round(atLevel(2, 3, 4, L))
   const max = Math.round(atLevel(20, 50, 100, L))
   const seconds = Math.round(atLevel(8, 5, 4, L))
@@ -154,9 +164,11 @@ export function genCount(date: string, L: number = levelForDate(date), rn: numbe
       terms.push(b)
       acc = minus ? acc - b : acc + b
     }
-    const opts = new Set<number>([acc])
-    for (const d of shuffle(nearSteps, r)) if (opts.size < 4 && acc + d >= 0) opts.add(acc + d)
-    const options = shuffle([...opts], r)
+    // Сколько неверных меньше верного — от 0 до 3 поровну: иначе верный почти всегда один из двух средних и его можно угадать без счёта.
+    const steps = shuffle(nearSteps, r)
+    const low = steps.filter((d) => d < 0 && acc + d >= 0).slice(0, int(rk, 4))
+    const opts = [acc, ...[...low, ...steps.filter((d) => d > 0)].slice(0, 3).map((d) => acc + d)]
+    const options = shuffle(opts, r)
     problems.push({ terms, ops, answer: acc, options: gen === 2 && L >= 6 ? tensOptions(acc, ro) : options })
   }
   return { seconds, problems }

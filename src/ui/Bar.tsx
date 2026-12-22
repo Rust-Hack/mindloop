@@ -5,7 +5,7 @@ import { hold } from './pause'
 
 /** Шапка задания: «Выйти» (с подтверждением), подпись шага и полоска шагов вызова.
  *  Пока окно открыто, задание на паузе. `timed` — задание на время: если игру свернули, ждёт кнопки «Продолжить». */
-export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится, продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false }: { /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
+export function Bar({ label, steps, current, onExit, what = 'вызова', note = 'Прогресс сохранится: сегодня продолжишь с этого места. Уже данные ответы не изменить.', timed = false, awayNote = 'Время стояло, пока тебя не было.', finish, title, pause = false }: { /** Свой заголовок окна выхода. */ title?: string; /** Кнопка «Пауза» в шапке. */ pause?: boolean; label: string; steps: number; current: number; onExit: () => void; what?: string; note?: string; timed?: boolean; awayNote?: string; finish?: { label: string; onClick: () => void } | undefined }) {
   const [open, setOpen] = useState<'exit' | 'away' | 'pause' | null>(null)
   useBack(() => setOpen(open ? null : 'exit')) // системная «Назад» в Telegram открывает и закрывает окно выхода
   useEffect(() => (open ? hold() : undefined), [open])
@@ -34,7 +34,7 @@ export function Bar({ label, steps, current, onExit, what = 'вызова', note
               <>
                 <button className="btn" onClick={onExit}>Выйти</button>
                 <button className="btn secondary" onClick={() => setOpen(null)}>Остаться</button>
-                {finish && <button className="link" onClick={finish.onClick}>{finish.label}</button>}
+                {finish && <button className="link" onClick={() => { finish.onClick(); setOpen(null) }}>{finish.label}</button>}
               </>
             ) : (
               <>

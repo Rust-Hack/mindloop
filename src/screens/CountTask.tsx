@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react'
-import { genCount, type CountGen, type CountProblem } from '../lib/daily'
+import { genCount, withSwap, type CountGen, type CountProblem, type Swap } from '../lib/daily'
+import { levelForDate } from '../lib/difficulty'
 import { speed } from '../state'
 import { feedback } from '../ui/feedback'
 import { useCountdown } from '../ui/pause'
 import { TaskTop } from '../ui/TaskTop'
 
-export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMiss, quiet, gen }: { quiet?: boolean; /** Вид вариантов; без него — как в вызове дня. */ gen?: CountGen; /** Неверный ответ или время вышло (picked = null): пример можно разобрать. */ onMiss?: (p: CountProblem, picked: number | null) => void; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
-  const set = useMemo(() => genCount(date, level, rounds, gen), [date, level, rounds, gen])
+export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMiss, quiet, gen, swap }: { swap?: Swap | undefined; quiet?: boolean; /** Вид вариантов; без него — как в вызове дня. */ gen?: CountGen; /** Неверный ответ или время вышло (picked = null): пример можно разобрать. */ onMiss?: (p: CountProblem, picked: number | null) => void; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
+  const set = useMemo(() => {
+    const s = genCount(date, level, rounds, gen)
+    return { ...s, problems: withSwap(s.problems, swap, (x) => genCount(x, level ?? levelForDate(date), rounds, gen).problems, date) }
+  }, [date, level, rounds, gen, swap])
   const [round, setRound] = useState(startAt)
   const [picked, setPicked] = useState<number | null | undefined>(undefined) // undefined — ещё не ответил, null — время вышло
   const p = set.problems[round]

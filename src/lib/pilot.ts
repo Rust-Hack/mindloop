@@ -216,7 +216,7 @@ export function message(p: Pilot, day: number, x: Extra = {}): string {
   const d = Math.min(day, PILOT_DAYS)
   const second = d < 2 ? '' : p.days[1] ? ' · день 2 да' : d === 2 && !p.over ? ' · день 2 пока нет' : ' · день 2 нет'
   return [
-    p.over ? 'Mindloop 1.1 · Итог за 14 дней' : `Mindloop 1.1 · Промежуточный итог · идёт день ${d} из 14`,
+    p.over ? 'Mindloop · Итог за 14 дней' : `Mindloop · Промежуточный итог · идёт день ${d} из 14`,
     ...(p.gap ? ['Неполные данные: телефон сохранил не всё'] : []),
     `Играл ${daysPlayed(p)}/${p.over ? PILOT_DAYS : d} ${p.over ? 'дней' : plural(d, 'дня', 'дней', 'дней')} · по неделям ${sum(p.days.slice(0, 7))} и ${sum(p.days.slice(7))}${second}`,
     ...groups(p, d, x).flatMap((g) => g.lines),

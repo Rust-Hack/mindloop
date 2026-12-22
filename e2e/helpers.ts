@@ -67,7 +67,7 @@ export async function quiz(page: Page, date: string, indices: number[], right: b
 export async function exitAndResume(page: Page, answered: number) {
   await page.getByRole('button', { name: 'Выйти' }).click()
   const dlg = page.getByTestId('exit-dialog')
-  await expect(dlg).toContainText('Прогресс сохранится, продолжишь с этого места')
+  await expect(dlg).toContainText('Прогресс сохранится') // «сегодня продолжишь с этого места»
   await dlg.getByRole('button', { name: 'Остаться' }).click()
   await expect(dlg).toHaveCount(0)
   await page.getByRole('button', { name: 'Выйти' }).click()
@@ -76,6 +76,14 @@ export async function exitAndResume(page: Page, answered: number) {
   const p = (await page.evaluate(() => window.mindloop!.save())).progress
   expect(p?.done).toBe(answered)
   await page.getByRole('button', { name: 'Продолжить' }).click()
+}
+
+/** Капсула: пролистать три пары. Второе касание сразу за первым игра не считает, поэтому ждём чуть дольше её паузы. */
+export async function flipPairs(page: Page) {
+  for (const name of ['Дальше', 'Дальше', 'Запомнил']) {
+    await page.waitForTimeout(80)
+    await page.getByTestId('capsule-show').getByRole('button', { name, exact: true }).click()
+  }
 }
 
 export async function playDay(page: Page, _date: string, opts: { /** «Как играть» уже видел. */ seen?: boolean; /** Вызов уже открыт. */ started?: boolean; forecast?: number | null; step?: Step; wrongRounds?: number[]; exitAfterFind?: number; midnightAfterFind?: { at: number; next: string }; noSummary?: boolean } = {}) {
@@ -106,7 +114,7 @@ export async function playDay(page: Page, _date: string, opts: { /** «Как и
   const pairs = page.getByTestId('capsule-show')
   await expect(pairs).toBeVisible()
   await step?.('capsule-show')
-  for (const name of ['Дальше', 'Дальше', 'Запомнил']) await pairs.getByRole('button', { name, exact: true }).click()
+  await flipPairs(page)
   await expect(page.getByTestId('capsule-forecast')).toBeVisible()
   await step?.('capsule-forecast')
   if (opts.forecast === undefined || opts.forecast === null) await page.getByRole('button', { name: 'Без прогноза' }).click()

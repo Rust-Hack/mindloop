@@ -48,7 +48,7 @@ const met4 = (d: string) => ['w:apple', 'c:ru', 'w:bread', 'c:fr'].map((id) => (
 const next = (d: string) => new Date(Date.parse(d) + 86_400_000).toISOString().slice(0, 10)
 
 test.describe('Копилка', () => {
-  test('главный экран: строка «Копилка» под «Тренировкой», без выбранного набора; данные наборов не грузятся', async ({ page }) => {
+  test('главный экран: плитка «Копилка» рядом с «Тренировкой», без выбранного набора; данные наборов не грузятся', async ({ page }) => {
     const errors = watchErrors(page)
     const urls: string[] = []
     page.on('request', (r) => urls.push(r.url()))
@@ -58,11 +58,12 @@ test.describe('Копилка', () => {
     await expect(page.getByTestId('piggy-home-recalled')).toHaveCount(0)
     const btn = page.getByTestId('piggy-open')
     expect((await btn.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-    // строка целиком — кнопка, под «Тренировкой»
+    // плитка целиком — кнопка, справа от «Тренировки» и той же ширины
     const a = (await page.getByTestId('train-card').boundingBox())!
     const b = (await page.getByTestId('piggy-card-home').boundingBox())!
-    expect(b.y).toBeGreaterThanOrEqual(a.y + a.height)
-    expect(b.width).toBeGreaterThan(300)
+    expect(b.y).toBe(a.y)
+    expect(b.x).toBeGreaterThan(a.x + a.width)
+    expect(Math.abs(b.width - a.width)).toBeLessThan(1)
     expect(urls.some((u) => /words-en|countries|Piggy/i.test(u))).toBe(false)
     await openPiggy(page)
     expect(urls.some((u) => /Piggy/i.test(u))).toBe(true)
@@ -373,6 +374,7 @@ test.describe('Копилка', () => {
     await expect(page.getByTestId('path-boxes').locator('li')).toHaveCount(5)
     await page.getByRole('button', { name: 'Назад' }).click()
     await page.getByRole('button', { name: 'Как это работает' }).click()
+    await page.getByText('Копилка', { exact: true }).click()
     await expect(page.getByText('Повторение с промежутками и вспоминание без подсказки — самый проверенный способ запоминать.')).toBeVisible()
     expect(errors).toEqual([])
   })

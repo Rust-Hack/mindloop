@@ -2,10 +2,10 @@
 // Всё, что идёт в сеть, не мешает игре: ошибка сети — просто «нет связи», повторим при следующем входе.
 import { addDays } from './lib/dates'
 import { NAME_MAX, cleanName, emptyFriends, sharePercent, squaresCode, unsentDays, type FriendsData } from './lib/friends'
-import { createClient, DB, type Client, type FriendsToday, type Me, type NetResult } from './net'
+import { createClient, DB, playedCount, type Client, type FriendsToday, type Me, type NetResult } from './net'
 import { streakInfo } from './lib/score'
 import { NET_MODE, TEST, TEST_CHAT, TEST_FRIENDS, TEST_OFFLINE, TEST_TGNAME, getFriends, getSave, setFriends, today } from './state'
-import { chatInstance, cloudGet, cloudSet, inviteFromParam, startParam, tgFirstName } from './telegram'
+import { chatInstance, cloudGet, cloudRead, cloudSet, hasCloud, inviteFromParam, startParam, tgFirstName } from './telegram'
 
 const CLOUD_KEY = 'mindloop_me'
 
@@ -91,7 +91,7 @@ export function acceptInvite(code: string, showInChat = false): Promise<InviteAn
   return mine.p
 }
 async function accept(code: string, showInChat: boolean): Promise<InviteAnswer> {
-  if (getFriends().on !== true) await enableFriends(showInChat)
+  if (getFriends().on !== true && !(await enableFriends(showInChat))) return 'fail'
   const c = await client()
   for (let i = 0; i < 2; i++) {
     if (!getFriends().invite) await sync() // ещё не зарегистрированы на сервере
@@ -109,9 +109,45 @@ async function accept(code: string, showInChat: boolean): Promise<InviteAnswer> 
     if (st === 'too_many') return 'full' // приглашение ждёт: место может освободиться
     if (st === 'no_code' || st === 'self') { closeInvite(code); return st === 'self' ? 'self' : 'gone' }
     if (st !== 'forbidden') return 'fail'
+    if (await forgetIfRevoked()) return 'fail' // удалился на другом устройстве: включить снова можно только своей кнопкой
     upd({ invite: '' }, false) // сервер нас не знает: регистрируемся заново и пробуем ещё раз
   }
   return 'fail'
+}
+
+/** Личность, которая лежит в облаке Telegram. */
+function parseMe(raw: string | null): { device: string; secret: string; name: string } | null {
+  try {
+    const x = JSON.parse(raw || 'null') as { device?: unknown; secret?: unknown; name?: unknown } | null
+    if (!x || typeof x.device !== 'string' || !/^[0-9a-f-]{36}$/.test(x.device) || typeof x.secret !== 'string' || x.secret.length < 16) return null
+    return { device: x.device, secret: x.secret, name: (typeof x.name === 'string' && cleanName(x.name)) || defaultName() }
+  } catch { return null }
+}
+
+/** Сервер нас не знает. Если личность стёрта и в облаке Telegram, игрок сам удалил себя на другом устройстве:
+ *  выключаем друзей и здесь, а не заводим его заново. Нет облака или связи с ним — не знаем, ничего не меняем. */
+async function forgetIfRevoked(): Promise<boolean> {
+  const c = await cloudRead(CLOUD_KEY)
+  joined.clear()
+  if (!c.ok) return false
+  const now = parseMe(c.value)
+  if (now) { // удалил себя и включил снова на другом устройстве: переходим на новую личность, старую не воскрешаем
+    if (now.device !== getFriends().device) upd({ ...now, invite: '', sent: [] }, false)
+    return false
+  }
+  if (c.value) return false
+  last = null
+  upd({ ...emptyFriends(), on: false, pending: getFriends().pending })
+  return true
+}
+
+/** Чаты, про которые сервер уже подтвердил, что результат там виден. */
+const joined = new Set<string>()
+export type ChatState = 'off' | 'wait' | 'on'
+export const chatState = (chat: string): ChatState => (!getFriends().chats.includes(chat) ? 'off' : joined.has(chat) ? 'on' : 'wait')
+async function sendChat(c: Client, me: Me, chat: string): Promise<void> {
+  const r = await c.chatJoin(me, chat)
+  if (r.ok && r.data === 'ok') joined.add(chat)
 }
 
 let syncing: Promise<void> | null = null
@@ -140,7 +176,7 @@ async function run(): Promise<void> {
   }
   if (getFriends().nameDue && await sendName(c, me)) saveCloud()
   const chat = chatNow()
-  if (chat && f.chats.includes(chat)) await c.chatJoin(me, chat) // только чат, где человек сам разрешил
+  if (chat && f.chats.includes(chat) && !joined.has(chat)) await sendChat(c, me, chat) // только чат, где человек сам разрешил
   const date = today()
   const save = getSave()
   for (const d of unsentDays(save.days, getFriends().sent, date, addDays(date, -1), getFriends().since)) {
@@ -158,24 +194,21 @@ function saveCloud(): void {
   if (f.device && f.secret) cloudSet(CLOUD_KEY, JSON.stringify({ device: f.device, secret: f.secret, name: f.name }))
 }
 
-/** «Включить»: личность из облака Telegram (тот же игрок на телефоне и компьютере) или новая; потом регистрация и отправка. */
-export async function enableFriends(showInChat = false): Promise<void> {
+/** false — облако Telegram не ответило, ничего не включили.
+ *  «Включить»: личность из облака Telegram (тот же игрок на телефоне и компьютере) или новая; потом регистрация и отправка. */
+export async function enableFriends(showInChat = false, auto = false): Promise<boolean> {
   let f = getFriends()
   if (!f.device || !f.secret) {
-    let cloud: { device?: unknown; secret?: unknown; name?: unknown } | null = null
-    try { cloud = JSON.parse((await cloudGet(CLOUD_KEY)) ?? 'null') } catch { cloud = null }
-    const okCloud = cloud && typeof cloud.device === 'string' && /^[0-9a-f-]{36}$/.test(cloud.device) && typeof cloud.secret === 'string' && cloud.secret.length >= 16
-    f = upd({
-      device: okCloud ? (cloud!.device as string) : crypto.randomUUID(),
-      secret: okCloud ? (cloud!.secret as string) : randomHex(16),
-      name: (okCloud && typeof cloud!.name === 'string' && cleanName(cloud!.name)) || defaultName(),
-      invite: '',
-    }, false)
+    const c = await cloudRead(CLOUD_KEY)
+    if (!c.ok && hasCloud()) return false // облако молчит: новая личность затёрла бы прежнюю вместе с друзьями
+    if (auto && getFriends().on !== null) return true // пока облако отвечало, игрок сам решил
+    f = upd({ ...(parseMe(c.ok ? c.value : null) ?? { device: crypto.randomUUID(), secret: randomHex(16), name: defaultName() }), invite: '' }, false)
   }
   const chat = showInChat ? chatNow() : null
   upd({ on: true, since: f.since || today(), ...(chat ? { chats: [...new Set([...f.chats, chat])] } : {}) })
   saveCloud()
   await sync()
+  return true
 }
 
 export function declineFriends(): void {
@@ -186,8 +219,8 @@ export function declineFriends(): void {
 export async function adoptFromCloud(): Promise<void> {
   if (getFriends().on !== null || TEST) return
   const raw = await cloudGet(CLOUD_KEY)
-  if (!raw) return
-  await enableFriends()
+  if (!raw || getFriends().on !== null) return // пока облако отвечало, игрок сам нажал «Включить» или «Не сейчас»
+  await enableFriends(false, true)
 }
 
 export type LoadResult = NetResult<FriendsToday>
@@ -201,11 +234,10 @@ export async function loadFriends(force = true): Promise<LoadResult> {
   await sync()
   const r = await c.friends(me)
   if (r.ok) {
-    const played = r.data.rows.filter((x) => x.played).length
-    upd({ cache: { day: r.data.day, played, total: r.data.rows.length }, invite: r.data.invite || getFriends().invite }, false)
+    upd({ cache: { day: r.data.day, ...playedCount(r.data.rows) }, invite: r.data.invite || getFriends().invite }, false)
     last = { t: Date.now(), r }
   } else if (r.error === 'denied') {
-    upd({ invite: '' }, false) // сервер не знает нас: при следующей синхронизации зарегистрируемся заново
+    if (!(await forgetIfRevoked())) upd({ invite: '' }, false) // сервер не знает нас: при следующей синхронизации зарегистрируемся заново
   }
   return r
 }
@@ -256,6 +288,7 @@ export async function leaveChat(chat: string): Promise<boolean> {
   const r = await c.chatLeave(me, chat)
   if (!r.ok || r.data !== 'ok') return false
   last = null
+  joined.delete(chat)
   upd({ chats: getFriends().chats.filter((x) => x !== chat) })
   return true
 }
@@ -279,6 +312,7 @@ export async function deleteMe(): Promise<boolean> {
   if (!r.ok || (r.data !== 'ok' && r.data !== 'forbidden')) return false
   cloudSet(CLOUD_KEY, '')
   last = null
+  joined.clear()
   upd({ ...emptyFriends(), on: false })
   return true
 }

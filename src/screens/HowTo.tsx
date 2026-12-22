@@ -115,8 +115,10 @@ export function HowTo({ keyName, onOk, onBack, probe = 0 }: { /** Системн
       <h2>{h.title}</h2>
       <div className="example">{h.example}</div>
       <p className="lead small">{h.line}</p>
+      <div className="foot">
       <button className="btn" onClick={onOk}>Понятно</button>
       {(keyName === 'find' || keyName === 'blink') && <button className="btn secondary" onClick={() => setTrying(true)}>Сначала попробовать</button>}
+      </div>
     </main>
   )
 }

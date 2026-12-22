@@ -56,9 +56,14 @@ function commit(next: SaveData, ev?: pilot.Event): boolean {
   if (p && ev && pilot.counting(p, date)) p = ev(p, { day: pilot.dayNo(p, date), now: nowMs() })
   return store({ ...next, pilot: p })
 }
+/** Кому сказать, что сохранение изменилось: копия в облаке. */
+let stored: (() => void) | null = null
+export const onStored = (f: () => void): void => { stored = f }
+
 function store(next: SaveData): boolean {
   save = next
   const ok = writeSave(save)
+  stored?.()
   lost = !ok && isPersistent()
   if (ok && !save.pilot) undeleted = false
   if (!ok && isPersistent() && save.pilot && !save.pilot.over && !save.pilot.gap) save = { ...save, pilot: { ...save.pilot, gap: true } }
@@ -75,6 +80,7 @@ function commitOrBack(next: SaveData, ev?: pilot.Event): boolean {
   return false
 }
 
+export const redraw = (): void => emit()
 export const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f))
 export const getTick = () => tick
 export const getSave = () => save
@@ -102,6 +108,22 @@ export function refresh(): void {
 
 export function patch(p: Partial<Omit<SaveData, 'v'>>): void {
   commit({ ...save, ...p })
+  emit()
+}
+
+/** На этом телефоне ещё ничего не сыграно: только тогда предлагаем вернуть копию. */
+export const isFresh = (): boolean => Object.keys(save.days).length === 0 && save.cards.length === 0 && save.training.blocks.length === 0 && save.probes.length === 0 && !save.capsule && !(save.progress && isStarted(save.progress))
+export const setBackup = (backup: SaveData['backup']): void => patch({ backup, backupAsked: true })
+/** Играть дальше с копии. Не сохранилось — всё остаётся как было. */
+export function applyCopy(next: SaveData): boolean {
+  const ok = commitOrBack(settled(next))
+  emit()
+  return ok
+}
+/** Начать с чистого листа: остаются друзья и настройки, прогресса нет. */
+export function eraseProgress(): void {
+  const { friends, soundOn, hapticOn } = save
+  store({ ...emptySave(), friends, soundOn, hapticOn, backupAsked: true })
   emit()
 }
 

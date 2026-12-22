@@ -1,12 +1,18 @@
 import { difficultyLabel } from '../lib/difficulty'
-import { dayMonth, weekdayName } from '../lib/dates'
+import { useState } from 'react'
+import { dayMonth, plural, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
-import { storageWorks } from '../storage'
+import { storageWorks, wasBroken } from '../storage'
 import { Mascot } from '../Mascot'
 import { capsuleWaits, dropOld, getFriends, getOld, getProgress, getSave, getStreak, patch, saveLost, TEST, today, yesterdayRecord } from '../state'
 import { setSoundEnabled } from '../sound'
 import { pendingInvite, skipInvite } from '../social'
+import { copyDays, copyOffer, dropOffer, restore, state as copyState } from '../backup'
+import { RESTORED } from '../lib/copyText'
+import { hasCloud } from '../telegram'
+import { Cover } from '../ui/Cover'
+import { Icon } from '../ui/Icon'
 import { Row, Rows } from '../ui/Rows'
 import { WeekDots } from '../ui/WeekDots'
 import { CapsuleCard } from './CapsuleCard'
@@ -15,7 +21,7 @@ import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
 import { ProbeRow, TrainRow } from './TrainCard'
 
-export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite'
+export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite' | 'settings'
 
 function SoundIcon({ on }: { on: boolean }) {
   return (
@@ -27,6 +33,8 @@ function SoundIcon({ on }: { on: boolean }) {
 }
 
 export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: Miss) => void }) {
+  /** Копия из облака грузится: играть пока не даём, иначе ответы пропали бы под ней. */
+  const [loading, setLoading] = useState(false)
   const save = getSave()
   const date = today()
   const done = save.days[date]
@@ -51,9 +59,10 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
       <header className="top">
         <Mascot pose="hero" size={48} className="top-hero" />
         <h1>Mindloop</h1>
-        <button className="icon-btn" onClick={toggleSound} aria-pressed={save.soundOn} aria-label={save.soundOn ? 'Звук включён, выключить' : 'Звук выключен, включить'}>
+        <button className="icon-btn first" onClick={toggleSound} aria-pressed={save.soundOn} aria-label={save.soundOn ? 'Звук включён, выключить' : 'Звук выключен, включить'}>
           <SoundIcon on={save.soundOn} />
         </button>
+        <button className="icon-btn" data-testid="settings-open" aria-label="Настройки" onClick={() => go('settings')}><Icon id="settings" /></button>
       </header>
 
       {storageOff ? <p className="notice" role="alert">Прогресс не сохраняется в этом браузере: закроешь страницу, и серия пропадёт.</p>
@@ -64,13 +73,29 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
           </div>
         )}
 
+      {wasBroken() && Object.keys(save.days).length === 0 && <p className="notice" role="alert" data-testid="save-broken">Прошлое сохранение не прочиталось, поэтому игра началась заново. Старая запись осталась на телефоне.</p>}
+      <CopyOffer busy={loading} setBusy={setLoading} />
+      {save.backup && (copyState.last === 'other' || copyState.last === 'big') && (
+        <div className="notice" data-testid="copy-stopped">
+          <p>{copyState.last === 'big' ? 'Копия прогресса больше не помещается в облако.' : 'Копия прогресса отсюда больше не пишется: её ведёт другой телефон.'}</p>
+          <button className="link" onClick={() => go('settings')}>В настройки</button>
+        </div>
+      )}
+
       {done && <Summary day={done} onReview={onReview} quiet={waitsCapsule} />}
       {waitsCapsule && <CapsuleCard go={go} playLabel={done ? null : playLabel} />}
 
       <section className="hero" aria-labelledby="day-title">
-        <h2 id="day-title">{done ? 'Последние семь дней' : 'Вызов дня'}</h2>
-        {!done && <p className="hint">Три задания, около 4 минут</p>}
-        <p className="level" data-testid="level">Сегодня: {weekdayName(date)}, {difficultyLabel(date)}</p>
+        {done ? <h2 id="day-title" className="week-title">Последние семь дней</h2> : (
+          <div className="hero-top">
+            <div>
+              <h2 id="day-title">Вызов дня</h2>
+              <p>Три задания и капсула, около 4 минут</p>
+              <p className="hint" data-testid="level">Сегодня {weekdayName(date)}, набор {difficultyLabel(date)}</p>
+            </div>
+            <Cover date={date} />
+          </div>
+        )}
         {newbie ? <p data-testid="first-note">Три задания сегодня. Завтра проверим, что ты запомнишь.</p> : (
           <>
             <WeekDots today={date} played={played} />
@@ -79,7 +104,7 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
         )}
         {!done && waits && <p className="hint" data-testid="yesterday-note">Вчерашние пять пар спрошу первыми, как раньше: выбор из вариантов.</p>}
         {!done && !waitsCapsule && (
-          <button className="btn play-btn" onClick={() => go('challenge')}>
+          <button className="btn play-btn" disabled={loading} onClick={() => go('challenge')}>
             {progress ? 'Продолжить' : old ? 'Играть сегодня' : 'Играть'}
           </button>
         )}
@@ -109,15 +134,46 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
 
       {news && <p className="notice" data-testid="friends-notice">{news}</p>}
 
-      <Rows>
+      {!done && played.size >= 3 && hasCloud() && !save.backup && !save.backupAsked && (
+        <div className="notice" data-testid="copy-hint">
+          <p>Уже {copyDays(played.size)}. Сохранять копию в твоём облаке Telegram, чтобы прогресс не пропал?</p>
+          <div className="link-row">
+            <button className="link" onClick={() => go('settings')}>В настройки</button>
+            <button className="link" onClick={() => patch({ backupAsked: true })}>Не надо</button>
+          </div>
+        </div>
+      )}
+
+      <Rows tiles>
         <TrainRow go={go} />
         <PiggyCard go={go} />
         <FriendsCard go={go} />
+        <Row icon="journey" title="Мой путь" sub={streak.best > 0 ? `Лучшая серия: ${streak.best} ${plural(streak.best, 'день', 'дня', 'дней')}` : 'Результаты по дням'} onClick={() => go('path')} />
         <ProbeRow go={go} />
-        <Row title="Мой путь" onClick={() => go('path')} />
-        <Row title="Как это работает" onClick={() => go('about')} />
       </Rows>
+      <button className="link about-link" onClick={() => go('about')}><Icon id="help" size={20} />Как это работает</button>
     </main>
   )
 }
 
+/** Новый телефон, а в облаке лежит копия: предлагаем продолжить с неё. */
+function CopyOffer({ busy, setBusy }: { busy: boolean; setBusy: (on: boolean) => void }) {
+  const head = copyOffer()
+  const [why, setWhy] = useState('')
+  if (!head) return null
+  const take = async () => {
+    setBusy(true)
+    const r = await restore(head)
+    setBusy(false)
+    setWhy(r === 'ok' ? '' : RESTORED[r])
+  }
+  return (
+    <div className="notice" role="status" data-testid="copy-offer">
+      <p>{why && `${why} `}В твоём облаке Telegram есть копия прогресса: {dayMonth(head.date)}, {copyDays(head.days)}. Продолжить с неё?</p>
+      <div className="link-row">
+        <button className="link" disabled={busy} onClick={() => void take()}>{busy ? 'Загружаю…' : 'Продолжить'}</button>
+        <button className="link" disabled={busy} onClick={() => { dropOffer(); patch({}) }}>Начать с нуля</button>
+      </div>
+    </div>
+  )
+}

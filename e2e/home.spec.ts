@@ -7,12 +7,12 @@ test('«Сегодня» открывается без ошибок, без Tele
   page.on('request', (r) => scripts.push(r.url()))
   await page.goto('./?test=1&date=2026-12-02')
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
-  await expect(page.getByText('Три задания, около 4 минут')).toBeVisible()
+  await expect(page.getByText('Три задания и капсула, около 4 минут')).toBeVisible()
   // новичку — что будет, а не пустая неделя и нули
   await expect(page.getByTestId('first-note')).toHaveText('Три задания сегодня. Завтра проверим, что ты запомнишь.')
   await expect(page.getByTestId('streak')).toHaveCount(0)
   await expect(page.getByTestId('capsule-card')).toHaveCount(0)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня: среда, средне')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, набор средний')
   const play = page.getByRole('button', { name: 'Играть' })
   await expect(play).toBeVisible()
   expect((await play.boundingBox())?.height).toBeGreaterThanOrEqual(44)
@@ -82,7 +82,7 @@ test('полночь: начатый вызов доигрывается под 
   await playDay(page, '2026-12-01', { midnightAfterFind: { at: 2, next: '2026-12-02' }, noSummary: true })
   await expect(page.getByTestId('late-day')).toContainText('Вызов за 1 декабря завершён')
   await page.getByRole('button', { name: 'Перейти к сегодняшнему дню' }).click()
-  await expect(page.getByTestId('level')).toHaveText('Сегодня: среда, средне')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, набор средний')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible() // новый день ещё не сыгран
   const saved = await page.evaluate(() => window.mindloop!.save())
   expect(Object.keys(saved.days)).toEqual(['2026-12-01'])
@@ -100,13 +100,12 @@ test('«Мой путь» и «Как это работает» открываю
   await open(page, '2026-12-13')
   await page.evaluate(() => window.mindloop!.loadDemo())
   await page.getByRole('button', { name: 'Мой путь' }).click()
-  // сразу — неделя, один график и «Итоги теста»; остальные графики — по просьбе, на том же экране
-  await expect(page.getByTestId('pilot-open')).toBeInViewport()
+  // сразу — неделя, один график; остальные графики — по просьбе, на том же экране
   await expect(page.locator('svg.chart')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Показать все графики' }).click()
+  await page.getByRole('button', { name: 'По заданиям, капсулам и Копилке' }).click()
   await expect(page.getByRole('heading', { name: 'Мои результаты' })).toBeVisible()
   await expect(page.locator('svg.chart')).toHaveCount(5)
-  await expect(page.getByRole('button', { name: 'Скрыть графики' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Свернуть подробности' })).toBeVisible()
   // подписей меньше 16 px на экране нет
   const small = await page.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) && parseFloat(getComputedStyle(e).fontSize) < 16).length)
   expect(small).toBe(0)

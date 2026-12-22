@@ -33,6 +33,8 @@ export interface Progress {
   recall?: TaskResult
   /** «Где мигнуло» сыграно по новым правилам. */
   blinkGen?: 2
+  /** Раунд, на котором вышли: при возврате вместо него другой (`n` — шаг, `at` — номер раунда, `k` — который раз). */
+  redo?: { n: number; at: number; k: number }
   /** Метка «Итогов теста»: 1 — первый вызов теста, 2 — следующие. */
   pt?: 1 | 2
 }
@@ -59,6 +61,15 @@ export function completeStep(p: Progress): { progress: Progress; finished: boole
   if (step === 'yq') next.yesterday = result
   if (step === 'recall') next.recall = result
   return { progress: next, finished: next.n >= stepsFor(p.hadYesterday, p.v).length }
+}
+
+const TIMED: readonly StepId[] = ['find', 'blink', 'count']
+/** Вернулись в начатый вызов: раунд, который могли успеть увидеть, меняем на запасной. */
+export function comeBack(p: Progress): Progress {
+  const step = currentStep(p)
+  if (!step || !TIMED.includes(step) || p.done >= STEP_TOTAL[step]) return p
+  const same = p.redo?.n === p.n && p.redo.at === p.done
+  return { ...p, redo: { n: p.n, at: p.done, k: same && p.redo ? p.redo.k + 1 : 1 } }
 }
 
 /** Есть ли в попытке хоть один ответ или пройденный шаг. */

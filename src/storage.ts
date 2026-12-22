@@ -57,17 +57,26 @@ export interface SaveData {
   friends: FriendsData
   /** Версия 1.1: добровольный тест на 14 дней — только счётчики. null — теста нет. */
   pilot: Pilot | null
+  /** Версия 1.6: вибрация и копия в облаке Telegram (`id` — номер этого телефона; null — копии нет), предлагали ли её включить. */
+  hapticOn: boolean
+  backup: { id: string } | null
+  backupAsked: boolean
 }
 
 export const emptySave = (): SaveData => ({
   v: 1, schema: SCHEMA, days: {}, progress: null, old: null, soundOn: true, seenHowTo: {},
   training: emptyTraining(), cards: [], piggy: emptyPiggy(), probes: [], capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false, misses: [], friends: emptyFriends(), pilot: null,
+  hapticOn: true, backup: null, backupAsked: false,
 })
 
 let memory: SaveData | null = null
 let persist = true
 /** Что лежало в хранилище, когда мы последний раз его читали или писали. */
 let lastRaw: string | null = null
+
+/** Прошлое сохранение не прочиталось: начали заново, его копия лежит рядом. */
+let broken = false
+export const wasBroken = (): boolean => broken
 
 /** Пишем ли вообще в хранилище (в тестовом режиме — нет). */
 export const isPersistent = (): boolean => persist
@@ -137,7 +146,7 @@ function parseResult2(x: unknown): TaskResult | undefined {
 /** Метка «Итогов теста» на текущей попытке: 1 или 2. */
 const mark = (x: unknown): { pt?: 1 | 2 } => (x === 1 || x === 2 ? { pt: x } : {})
 function parseProgress(x: unknown): Progress | null {
-  if (!isObj(x) || typeof x.date !== 'string') return null
+  if (!isObj(x) || typeof x.date !== 'string' || !isDateKey(x.date)) return null
   const tasks: DayRecord['tasks'] = {}
   if (isObj(x.tasks)) for (const id of ['find', 'blink', 'count'] as const) {
     const r = parseResult(x.tasks[id])
@@ -148,6 +157,7 @@ function parseProgress(x: unknown): Progress | null {
     ...(x.v === COMPOSITION ? { v: COMPOSITION } : {}),
     date: x.date, hadYesterday: x.hadYesterday === true, n: num(x.n), done: num(x.done), correct: num(x.correct),
     tasks, yesterday: parseResult(x.yesterday), ...(recall ? { recall } : {}), ...blinkMark(x.blinkGen), ...mark(x.pt),
+    ...(isObj(x.redo) ? { redo: { n: num(x.redo.n), at: num(x.redo.at), k: num(x.redo.k) } } : {}),
   }
 }
 
@@ -371,7 +381,7 @@ function parse(raw: string | null): SaveData | null {
     const base = emptySave()
     const days: Record<string, DayRecord> = {}
     if (isObj(x.days)) for (const [k, v] of Object.entries(x.days)) {
-      const d = parseDay(k, v)
+      const d = isDateKey(k) ? parseDay(k, v) : null // испорченная дата не должна ронять весь экран
       if (d) days[k] = d
     }
     return {
@@ -394,11 +404,17 @@ function parse(raw: string | null): SaveData | null {
       misses: (Array.isArray(x.misses) ? x.misses.map(parseMiss).filter((m): m is Miss => !!m) : []).slice(-MISSES_KEPT),
       friends: parseFriends(x.friends),
       pilot: parsePilot(x.pilot),
+      hapticOn: x.hapticOn !== false,
+      backup: isObj(x.backup) && typeof x.backup.id === 'string' && x.backup.id ? { id: x.backup.id } : null,
+      backupAsked: x.backupAsked === true,
     }
   } catch {
     return null
   }
 }
+
+/** Разобрать чужой текст сохранения (копию из облака) теми же правилами. */
+export const readSave = (raw: string): SaveData | null => parse(raw)
 
 const clone = (s: SaveData): SaveData => structuredClone(s)
 
@@ -410,6 +426,11 @@ export function loadSave(): SaveData {
       if (parsed) {
         memory = parsed
         return clone(parsed)
+      }
+      if (lastRaw) {
+        // Не разобрали: прежде чем начать заново, откладываем то, что лежало, — поверх него уже запишется новое.
+        broken = true
+        globalThis.localStorage.setItem(`${STORAGE_KEY}.broken`, lastRaw)
       }
     } catch {
       // хранилища нет или оно закрыто — берём память

@@ -40,14 +40,14 @@ export function Probe({ onExit }: { onExit: () => void }) {
         <h2 data-testid="probe-headline">{headline(ls)}</h2>
         {cur && (
           <ul className="rows">
-            {cur.stop && <li><b>{TITLE.stop}</b><span>верных {cur.stop.acc}%, быстрота {cur.stop.rt} мс</span></li>}
+            {cur.stop && <li><b>{TITLE.stop}</b><span>верных {cur.stop.acc}%, {cur.stop.rt > 0 ? `быстрота ${cur.stop.rt} мс` : 'быстроту не измерили: ни одного верного нажатия'}</span></li>}
             {cur.rulefind && <li><b>{TITLE.rulefind}</b><span>точность {cur.rulefind.acc}%, {String(cur.rulefind.secs).replace('.', ',')} с на доску</span></li>}
             {cur.back && <li><b>{TITLE.back}</b><span>{cur.back.span} {plural(cur.back.span, 'цифра', 'цифры', 'цифр')}</span></li>}
           </ul>
         )}
         {ls.length > 0 && <ul className="rows" data-testid="probe-lines">{ls.map((l) => <li key={l.task}><b>{TITLE[l.task]}</b><span>{l.text}</span></li>)}</ul>}
         <p className="hint">{PROBE_NOTE} Результат одного замера колеблется, смотри на ряд из нескольких.</p>
-        <button className="btn" onClick={close}>Готово</button>
+        <div className="foot"><button className="btn" onClick={close}>Готово</button></div>
       </main>
     )
   }
@@ -80,8 +80,8 @@ export function Probe({ onExit }: { onExit: () => void }) {
         <p className="eyebrow">Задание {s.block + 1} из {s.plan.length}</p>
         <h2>{TITLE[task]}</h2>
         <p className="lead small">Около 2 минут. Условия всегда одни и те же, подстройки нет: так замер можно сравнивать с прошлым.</p>
-        <button className="btn" onClick={() => setPhase(getSave().seenHowTo[key] ? 'play' : 'howto')}>Начать</button>
         <p className="hint">Если прервёшь задание, начнёшь его заново.</p>
+        <div className="foot"><button className="btn" onClick={() => setPhase(getSave().seenHowTo[key] ? 'play' : 'howto')}>Начать</button></div>
       </main>
     )
   }

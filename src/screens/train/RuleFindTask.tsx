@@ -24,8 +24,7 @@ export function RuleFindTask({ index, boards, onDone }: { index: number; boards?
   }
   return (
     <div className="task center" data-testid="rulefind">
-      <p className="prompt">Доска {b + 1} из {set.boards.length}. Найди все: <b>{glyphName(set.target)}</b></p>
-      <div className="rule-target"><Glyph id={set.target} size={36} /></div>
+      <p className="prompt">Доска {b + 1} из {set.boards.length}. Найди все: <b>{glyphName(set.target)}</b> <Glyph id={set.target} size={28} /></p>
       <div className="rule-grid">
         {board.cells.map((g, i) => (
           <button key={i} className={`rule-cell ${picked.includes(i) ? 'on' : ''}`} aria-pressed={picked.includes(i)} data-target={TEST ? (board.targets.includes(i) ? '1' : '0') : undefined} onClick={() => toggle(i)} aria-label={`${glyphName(g)}, клетка ${i + 1}`}>
