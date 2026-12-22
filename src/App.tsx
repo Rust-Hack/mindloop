@@ -15,10 +15,15 @@ import { Consent } from './screens/Consent'
 import { Friends } from './screens/Friends'
 import { Invite } from './screens/Invite'
 import { Today, type Route } from './screens/Today'
-import { getFriends, getOld, getSave, getTick, hasConflict, refresh, subscribe, today } from './state'
+import { getFriends, getOld, getProgress, getSave, getTick, hasConflict, isFresh, patch, refresh, subscribe, TEST, today, WELCOME } from './state'
 import { setSoundEnabled } from './sound'
 import { sync } from './social'
-import { setHapticEnabled, takeLearn } from './telegram'
+import { wasBroken } from './storage'
+import { haptic, setHapticEnabled, takeLearn } from './telegram'
+import { Welcome } from './screens/Welcome'
+import { pendingInvite } from './social'
+import { copyOffer } from './backup'
+import { sfx } from './sound'
 import { useBack } from './ui/back'
 import { GlyphDefs } from './ui/Glyph'
 import { LoadFailed } from './ui/LoadFailed'
@@ -44,6 +49,14 @@ function PiggyLoader({ onExit }: { onExit: () => void }) {
   )
 }
 
+/** Совсем новый игрок: ничего не играл, ни приглашения, ни копии его не ждёт. */
+function newcomer(): boolean {
+  const s = getSave()
+  if (TEST && !WELCOME) return false
+  return !s.seenHowTo.welcome && isFresh() && !getProgress() && !getOld() && !pendingInvite() && !copyOffer() && !wasBroken()
+}
+const met = () => patch({ seenHowTo: { ...getSave().seenHowTo, welcome: true } })
+
 export default function App() {
   useSyncExternalStore(subscribe, getTick)
   const [route, setRoute] = useState<Route>('today')
@@ -61,18 +74,25 @@ export default function App() {
   }, [])
 
   const home = () => setRoute('today')
+  // Главный уже открывали по другой причине (приглашение, копия, есть прогресс) — знакомиться потом посреди пути поздно.
+  const greeted = route !== 'today' || (TEST && !WELCOME) || getSave().seenHowTo.welcome === true || newcomer()
+  useEffect(() => { if (!greeted) met() }, [greeted])
   const [aboutFrom, setAboutFrom] = useState<Route>('today')
   // Каждый вход: если друзья включены — довести до сервера неотправленное (результат, чат). Приглашение само не принимается.
   useEffect(() => { if (getFriends().on === true) void sync() }, [])
   // После вызова всегда итог. Про друзей игра сама не спрашивает: их включают кнопкой, приглашение ждёт на главном экране.
   // Доиграл вчерашний уже после полуночи — на главном экране новый день, поэтому счёт показываем отдельно, один раз.
   const [late, setLate] = useState<{ day: DayRecord; saved: boolean } | null>(null)
+  /** Свежий итог: праздник показываем один раз, до первого ухода с экрана. */
+  const [fresh, setFresh] = useState('')
   const afterChallenge = (day: DayRecord | null, saved: boolean) => {
+    if (day?.date === today()) { setFresh(day.date); sfx('done'); haptic('success') }
     if (getFriends().on === true) void sync()
     setLate(day && day.date < today() ? { day, saved } : null)
     home()
   }
   const go = (r: Route) => {
+    setFresh('')
     if (r === 'challenge') setChallengeDate(today())
     if (r === 'old') setChallengeDate(getOld()?.date ?? today())
     if (r === 'about') setAboutFrom('today')
@@ -81,14 +101,14 @@ export default function App() {
   // Ссылка из бота «Учить слова и столицы»: открываем «Копилку», только если игрок ещё на главном экране.
   // Telegram может загрузиться позже — тогда приходит событие; начатое задание оно не прерывает.
   useEffect(() => {
-    const learn = () => { if (takeLearn()) setRoute((r) => (r === 'today' ? 'piggy' : r)) }
+    const learn = () => { if (!takeLearn()) return; if (newcomer()) met(); setRoute((r) => (r === 'today' ? 'piggy' : r)) }
     learn()
     globalThis.addEventListener('mindloop-start', learn)
     return () => globalThis.removeEventListener('mindloop-start', learn)
   }, [])
   // Разбор ошибки открывают с итога, из тренировки и из «Моего пути»; туда же и возвращаемся, на то же место экрана.
   const [miss, setMiss] = useState<{ m: Miss; from: Route; y: number } | null>(null)
-  const review = (m: Miss) => { setMiss({ m, from: route, y: globalThis.scrollY }); setRoute('review') }
+  const review = (m: Miss) => { setFresh(''); setMiss({ m, from: route, y: globalThis.scrollY }); setRoute('review') }
   const scrollBack = useRef<number | null>(null)
   const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
   // Новый экран открывается сверху; только из разбора возвращаемся туда, где были.
@@ -109,7 +129,8 @@ export default function App() {
   else if (route === 'friends') screen = <Friends onBack={home} />
   else if (route === 'about') screen = <About onBack={() => setRoute(aboutFrom)} />
   else if (late) screen = <LateDay day={late.day} saved={late.saved} onHome={() => setLate(null)} />
-  else screen = <Today go={go} onReview={review} />
+  else if (newcomer()) screen = <Welcome onPlay={() => { met(); go('challenge') }} onLook={met} />
+  else screen = <Today go={go} onReview={review} fresh={fresh === today()} />
   if (hasConflict()) {
     // Другое окно уже записало своё: поверх него не пишем, иначе пропадут его ответы.
     return (

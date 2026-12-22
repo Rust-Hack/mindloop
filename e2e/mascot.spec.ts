@@ -1,19 +1,19 @@
 import { expect, test } from '@playwright/test'
 import { open, watchErrors } from './helpers.ts'
 
-// Герой Mindloop: в шапке, на итоге дня (wink от 60% верных, ниже — oops), картинки реально загрузились.
+// Герой Mindloop: в карточке вызова, на итоге дня (wink от 60% верных, ниже — oops), картинки реально загрузились.
 const loaded = (page: import('@playwright/test').Page, id: string) =>
   page.getByTestId(id).evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)
 
-test('герой в шапке; на итоге дня wink при хорошем результате и oops при слабом', async ({ page }) => {
+test('герой в карточке вызова; на итоге дня wink при хорошем результате и oops при слабом', async ({ page }) => {
   const errors = watchErrors(page)
   await open(page, '2026-12-13')
-  const hero = page.locator('.top').getByTestId('mascot-hero')
+  const hero = page.locator('.hero').getByTestId('mascot-hello')
   await expect(hero).toBeVisible()
   const box = await hero.boundingBox()
-  expect(box!.width).toBeGreaterThanOrEqual(40)
-  expect(box!.width).toBeLessThanOrEqual(56)
-  await expect.poll(() => loaded(page, 'mascot-hero')).toBe(true)
+  expect(box!.width).toBeGreaterThanOrEqual(88)
+  expect(box!.width).toBeLessThanOrEqual(128)
+  await expect.poll(() => loaded(page, 'mascot-hello')).toBe(true)
 
   await page.evaluate(() => window.mindloop!.loadDemo(true)) // 16 из 20 = 80%
   await expect(page.getByTestId('summary')).toBeVisible()
@@ -31,10 +31,10 @@ test('герой в шапке; на итоге дня wink при хороше�
   expect(errors).toEqual([])
 })
 
-test('герой виден в шапке и в тёмной теме', async ({ browser }) => {
+test('герой виден на главном и в тёмной теме', async ({ browser }) => {
   const ctx = await browser.newContext({ colorScheme: 'dark', viewport: { width: 390, height: 780 } })
   const page = await ctx.newPage()
   await open(page, '2026-12-13')
-  await expect(page.locator('.top').getByTestId('mascot-hero')).toBeVisible()
+  await expect(page.locator('.hero').getByTestId('mascot-hello')).toBeVisible()
   await ctx.close()
 })

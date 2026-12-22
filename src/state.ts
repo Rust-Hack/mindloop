@@ -16,6 +16,8 @@ import { changedOutside, emptySave, isPersistent, loadSave, pilotStored, setPers
 const q = new URLSearchParams(globalThis.location?.search ?? '')
 /** Тестовый режим: без сохранения и без Telegram, дату можно подставить. */
 export const TEST = q.get('test') === '1'
+/** Проверка первого знакомства: в тестовом режиме оно само не показывается. */
+export const WELCOME = TEST && q.get('welcome') === '1'
 let dateOverride: string | null = TEST && isDateKey(q.get('date')) ? q.get('date') : null
 /** `&persist=1` — тестовый режим с настоящим сохранением (для проверки перезагрузки страницы). */
 export const PERSIST = TEST && q.get('persist') === '1'

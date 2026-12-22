@@ -23,6 +23,9 @@ interface TgWebApp {
   disableVerticalSwipes?: () => void
   requestFullscreen?: () => void
   openTelegramLink?: (url: string) => void
+  setHeaderColor?: (c: string) => void
+  setBackgroundColor?: (c: string) => void
+  setBottomBarColor?: (c: string) => void
   BackButton?: { show(): void; hide(): void; onClick(cb: () => void): void; offClick(cb: () => void): void }
   onEvent?: (name: string, cb: () => void) => void
   HapticFeedback?: {
@@ -85,18 +88,11 @@ function setInsets(): void {
 function setTheme(): void {
   const a = app()
   if (!a) return
-  const p = a.themeParams ?? {}
   const root = document.documentElement
   root.dataset.theme = a.colorScheme ?? '' // по нему index.css берёт цвет кнопок и ссылок
-  const map: Record<string, string | undefined> = {
-    '--bg': p.bg_color,
-    '--text': p.text_color,
-    '--hint': p.hint_color,
-    // Кнопки всегда в цветах героя (бирюза), не в цвете темы Telegram — решение владельца 01.12.2026
-    '--card': p.secondary_bg_color,
-    '--surface': p.section_bg_color ?? p.bg_color,
-  }
-  for (const [k, v] of Object.entries(map)) if (v) root.style.setProperty(k, v)
+  // Из темы берём только «светлая или тёмная», цвета свои: игра выглядит одинаково у всех. Шапку и низ Telegram красим в тон.
+  const bg = a.colorScheme === 'dark' ? '#0d1c20' : '#f2f7f6'
+  for (const f of ['setHeaderColor', 'setBackgroundColor', 'setBottomBarColor'] as const) try { a[f]?.(bg) } catch { /* старый клиент */ }
 }
 
 /** Запускать один раз при старте. Вне Telegram ничего не делает. `ready` — Telegram подключён: сразу или с опозданием на медленной связи. */

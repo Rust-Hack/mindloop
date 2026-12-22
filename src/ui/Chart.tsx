@@ -14,6 +14,7 @@ export function Chart({ points, title }: { points: Point[]; title: string }) {
         {[0, 50, 100].map((g) => (
           <line key={g} x1={L} x2={W - R} y1={y(g)} y2={y(g)} stroke="var(--hint)" strokeOpacity={g === 50 ? 0.25 : 0.4} strokeDasharray={g === 50 ? '3 4' : undefined} />
         ))}
+        {points.length > 1 && <path d={`${line} L${x(points.length - 1).toFixed(1)} ${y(0)} L${x(0).toFixed(1)} ${y(0)} Z`} fill="var(--accent)" fillOpacity="0.12" />}
         {points.length > 1 && <path d={line} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
         {points.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 5 : 3} fill="var(--accent)" />)}
       </svg>

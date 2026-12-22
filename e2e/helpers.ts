@@ -31,6 +31,9 @@ export async function andTaken(el: Locator, act: () => Promise<unknown>) {
 /** Ответ в «Счёте» принят: кнопки погасли или уже идёт следующий пример. Ловить сам погасший миг нельзя — на занятом маке он проскакивает. */
 export const countTaken = (page: Page, shown: string) => page.waitForFunction((x) => document.querySelector('[data-testid=expr]')?.textContent !== x || !document.querySelector('.opts2 button:enabled'), shown)
 
+/** Ответ в «Найди на месте» принят: поле закрылось или уже следующий раунд. На занятом маке закрытое поле проскакивает между проверками. */
+export const findTaken = (page: Page, n: number) => page.waitForFunction((x) => !document.querySelector('[data-testid=find-grid][data-answer]') || !document.querySelector('.task-n')?.textContent?.startsWith(`${x} из`), n)
+
 /** «Где мигнуло»: ответить на открытую попытку. Верно — только если верны и знак, и место. */
 export async function answerBlink(page: Page, wrong: 'sign' | 'place' | false = false) {
   const el = page.locator('[data-testid=blink][data-answer]')
@@ -107,7 +110,7 @@ export async function playDay(page: Page, _date: string, opts: { /** «Как и
     const wrong = opts.wrongRounds?.includes(k)
     await grid.locator('button').nth(wrong ? (ans + 1) % 9 : ans).click()
     if (k === 1) await step?.('find-feedback')
-    await expect(grid).toHaveCount(0)
+    await findTaken(page, k + 1)
   }
   // Капсула на завтра: пары листаем сами, потом прогноз
   await howto(page, first, step, 'capsule')

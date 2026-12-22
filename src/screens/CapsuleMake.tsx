@@ -32,7 +32,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
     const when = st.kind !== 'early' ? 'Можно открыть её после вызова.' : minskDateKey(new Date(st.from)) === today() ? `Откроется в ${clockText(st.from)}.` : 'Откроется завтра.'
     return (
       <div className="task center" data-testid="capsule-ask">
-        <Mascot pose="hero" size={72} />
+        <Mascot pose="capsule" size={120} />
         <h2>Прошлая капсула ещё ждёт</h2>
         <p>{dayMonth(waiting.madeOn)} ты запомнил {numWord(waiting.pairs.length)} {pairsWord(waiting.pairs.length)}, {passedText(nowMs() - waiting.madeAt)}. {opened ? 'Ты начал её открывать.' : when}</p>
         <button className="btn" onClick={onDone}>Оставить прошлую</button>
@@ -45,7 +45,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
     const choose = (n: number | null) => { setForecast(n); onDone() }
     return (
       <div className="task center" data-testid="capsule-forecast">
-        <Mascot pose="hero" size={72} />
+        <Mascot pose="capsule" size={128} />
         <h2>Сколько соберёшь завтра?</h2>
         <div className="forecast">
           {Array.from({ length: pairs.length + 1 }, (_, n) => <button key={n} className="opt" data-forecast={n} onClick={() => choose(n)}>{n}</button>)}
@@ -68,9 +68,9 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
   return (
     <div className="task center" data-testid="capsule-show">
       <p className="prompt">Запомни пару: {i + 1} из {pairs.length}</p>
-      <div className="pair-card" data-testid="pair-card" data-word={pair.word} data-glyph-id={pair.glyph}>
+      <div className="pair-card scene-card" data-testid="pair-card" data-word={pair.word} data-glyph-id={pair.glyph}>
         <span className="pair-word">{pair.word}</span>
-        <Glyph id={pair.glyph} size={96} />
+        <span className="tile big"><Glyph id={pair.glyph} size={88} /></span>
         <span className="hint">{glyphName(pair.glyph)}</span>
       </div>
       <p className="scene">{pair.story ?? 'Придумай свою сцену: как это связано?'}</p>

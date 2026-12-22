@@ -90,8 +90,9 @@ test('«Дворец»: вышел сразу после ответа — воп
   await expect(q).toContainText('(2 из 6)')
   await answerSet(page, 'palace', 4)
   await expect(q).toContainText('(6 из 6)')
-  await q.locator('.opt').first().click() // последний вопрос маршрута — и сразу выход
-  await out()
+  // Последний вопрос маршрута — и сразу выход. Одним движением: на загруженном маке блок успевал закончиться раньше нажатия.
+  await page.evaluate(() => { document.querySelector<HTMLElement>('[data-testid=palace-q] .opt')!.click(); document.querySelector<HTMLElement>('.bar [aria-label="Выйти"]')!.click() })
+  await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
   await goOn(page)
   await expect(page.getByTestId('block-count')).toHaveText('Блок 2 из 2')
   const t = (await saved(page)).training

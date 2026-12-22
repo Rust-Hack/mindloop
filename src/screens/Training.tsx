@@ -24,6 +24,7 @@ import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
 import { TrainDetails } from './TrainCard'
+import { Scene } from '../ui/Scene'
 import { Head } from '../ui/Head'
 import { Modal } from '../ui/Modal'
 import { useBack } from '../ui/back'
@@ -223,8 +224,8 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     }
     return (
       <main className="screen" data-testid="train-summary">
-        <div className="score" data-testid="train-verdict">
-          {pose && <Mascot pose={pose} size={64} className="mascot-result" />}
+        <div className="score scene-card" data-testid="train-verdict">
+          {pose && <Mascot pose={pose === 'wink' ? 'train' : pose} size={96} className="mascot-result" />}
           <div>
             <h2>{short && !ended ? 'Короткая тренировка' : 'Тренировка'}</h2>
             <p className={ended ? '' : 'total'}>{ended ? `Готово ${n} из ${fin.plan.length}` : glue(`${correct} из ${total}`)}</p>
@@ -264,7 +265,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     return (
       <main className="screen block-intro" data-testid="train-choose">
         <Head label="Тренировка" onBack={onExit} />
-        <h2>Сколько есть времени?</h2>
+        <Scene className="slim" pose="train" title="Сколько есть времени?"><p>Сложность подстроится под тебя.</p></Scene>
         <ul className="sets">
           <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
           <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.ts'
-import { APP, PHOTO, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
+import { ABOUT, APP, BUTTONS, INVITE, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
 
 const env = { token: '1:test', supabaseUrl: 'https://x.supabase.co' }
 const URL_ = 'https://x.supabase.co/functions/v1/mindloop-bot'
@@ -26,12 +26,12 @@ const post = async (body: unknown, f: (u: string, i: RequestInit) => Promise<Res
 beforeEach(forget)
 
 describe('бот отвечает', () => {
-  it('/start — картинка, текст и две кнопки: игра и сразу «Копилка»', async () => {
+  it('/start — картинка, текст и три кнопки: игра, «Копилка», позвать друга', async () => {
     const t = fake()
     expect((await post(msg('/start'), t.f)).status).toBe(200)
     expect(t.calls).toHaveLength(1)
     expect(t.calls[0]).toMatchObject({ method: 'sendPhoto', body: { chat_id: 7, photo: PHOTO, caption: TEXTS.start } })
-    expect(t.calls[0]?.body.reply_markup).toEqual({ inline_keyboard: [[{ text: '🧠 Играть', url: CONFIG.tgAppLink }], [{ text: '📚 Слова и столицы', url: `${CONFIG.tgAppLink}=learn` }]] })
+    expect(t.calls[0]?.body.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Играть', url: CONFIG.tgAppLink }], [{ text: 'Копилка · слова и столицы', url: `${CONFIG.tgAppLink}=learn` }], [{ text: 'Позвать друга', url: SHARE }]] })
     expect(APP).toBe(CONFIG.tgAppLink)
   })
   it('/start с параметром и с именем бота — то же самое', async () => {
@@ -39,23 +39,37 @@ describe('бот отвечает', () => {
     await post(msg('/start learn'), t.f); await post(msg('/START@mindloop_brain_bot'), t.f)
     expect(t.calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendPhoto'])
   })
-  it('картинка не открылась — приходит текст; бот заблокирован — молчим', async () => {
-    const a = fake({ sendPhoto: 400 })
-    await post(msg('/start'), a.f)
-    expect(a.calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage'])
-    const b = fake({ sendPhoto: 403 })
-    expect((await post(msg('/start'), b.f)).status).toBe(200)
-    expect(b.calls).toHaveLength(1)
+  it('картинка не открылась — приходит тот же текст с теми же кнопками; заблокирован, просят подождать, нет ответа — молчим', async () => {
+    for (const code of [400, 500]) {
+      const a = fake({ sendPhoto: code })
+      await post(msg('/start'), a.f)
+      expect(a.calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendMessage'])
+      expect(a.calls[1]?.body).toMatchObject({ text: TEXTS.start, reply_markup: a.calls[0]?.body.reply_markup })
+    }
+    for (const code of [403, 429, 0]) {
+      const b = fake({ sendPhoto: code })
+      expect((await post(msg('/start'), b.f)).status).toBe(200)
+      expect(b.calls).toHaveLength(1)
+    }
   })
-  it('/help, /privacy, /stop — свой текст каждый раз', async () => {
+  it('/help, /invite, /privacy, /stop — свой текст каждый раз', async () => {
     const t = fake()
-    for (const c of ['help', 'help', 'privacy', 'stop'] as const) await post(msg(`/${c}`), t.f)
-    expect(t.calls.map((c) => c.body.text)).toEqual([TEXTS.help, TEXTS.help, TEXTS.privacy, TEXTS.stop])
+    for (const c of ['help', 'help', 'invite', 'privacy', 'stop'] as const) await post(msg(`/${c}`), t.f)
+    expect(t.calls.map((c) => c.body.text)).toEqual([TEXTS.help, TEXTS.help, TEXTS.invite, TEXTS.privacy, TEXTS.stop])
+    expect(t.calls.map((c) => 'reply_markup' in c.body)).toEqual([true, true, true, false, false])
   })
-  it('случайный текст или фото — подсказка не чаще раза в минуту', async () => {
+  it('приглашение: обычное окно «поделиться» с прямой ссылкой на игру', () => {
+    const u = new URL(SHARE)
+    expect(u.origin + u.pathname).toBe('https://t.me/share/url')
+    expect(u.searchParams.get('url')).toBe(CONFIG.tgAppLink)
+    expect(u.searchParams.get('text')).toBe(INVITE)
+  })
+  it('случайный текст — подсказка с одной кнопкой не чаще раза в минуту; фото и стикеры пропускаем', async () => {
     const t = fake()
-    await post(msg('привет'), t.f, 1_000_000); await post(msg(undefined), t.f, 1_030_000); await post(msg('ау'), t.f, 1_061_000)
-    expect(t.calls).toHaveLength(2)
+    await post(msg(undefined), t.f, 1_000_000); expect(t.calls).toHaveLength(0)
+    await post(msg('привет'), t.f, 1_001_000); await post(msg('ещё'), t.f, 1_030_000); await post(msg('/unknown'), t.f, 1_062_000)
+    expect(t.calls.map((c) => c.body.text)).toEqual([TEXTS.other, TEXTS.other])
+    expect(t.calls[0]?.body.reply_markup).toEqual({ inline_keyboard: [[{ text: 'Играть', url: CONFIG.tgAppLink }]] })
   })
 })
 
@@ -80,13 +94,17 @@ describe('бот молчит, когда надо', () => {
 
 describe('включение', () => {
   const setup = (f: (u: string, i: RequestInit) => Promise<Response>, e = env, now = 1_000_000) => handle(new Request(`${URL_}?setup=1`), e, f, now).then((r) => r.json())
-  it('ставит вебхук только на свой адрес и меню команд; токен и секрет в ответ не попадают', async () => {
+  it('ставит вебхук только на свой адрес, команды, кнопку «Играть» и описания; токен и секрет в ответ не попадают', async () => {
     const t = fake()
     const r = await setup(t.f)
-    expect(r).toEqual({ status: 'ok', commands: true })
-    expect(t.calls.map((c) => c.method)).toEqual(['getMe', 'setWebhook', 'setMyCommands'])
+    expect(r).toEqual({ status: 'ok', commands: true, menu: true, description: true, short: true })
+    expect(t.calls.map((c) => c.method)).toEqual(['getMe', 'setWebhook', 'setMyCommands', 'setChatMenuButton', 'setMyDescription', 'setMyShortDescription'])
+    expect(t.calls[3]?.body).toEqual({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: CONFIG.tgAppLink } } })
     expect(t.calls[1]?.body).toMatchObject({ url: URL_, allowed_updates: ['message'], secret_token: await webhookSecret(env.token) })
     expect(await setup(t.f, env, 1_001_000)).toEqual({ status: 'wait' })
+  })
+  it('Telegram отказал в одном тексте — остальное включено, и видно, что не вышло', async () => {
+    expect(await setup(fake({ setMyDescription: 429 }).f)).toEqual({ status: 'ok', commands: true, menu: true, description: false, short: true })
   })
   it('в секретах токен другого бота — ничего не трогаем', async () => {
     const t = fake({}, 'other_bot')
@@ -100,7 +118,10 @@ describe('включение', () => {
 
 it('тексты: влезают в Telegram, теги закрыты, картинка /start лежит на сайте и меньше 5 МБ', () => {
   expect(TEXTS.start.length).toBeLessThanOrEqual(1024)
+  expect(ABOUT.description.length).toBeLessThanOrEqual(512)
+  expect(ABOUT.short.length).toBeLessThanOrEqual(120)
+  for (const b of Object.values(BUTTONS).flat()) expect(b.url).toMatch(/^https:\/\/t\.me\//)
   for (const t of Object.values(TEXTS)) { expect(t.length).toBeLessThan(4096); expect(t.replace(/<b>[^<]*<\/b>/g, '')).not.toMatch(/[<>&]/) }
-  const name = PHOTO.replace('https://rust-hack.github.io/mindloop/', '')
+  const name = PHOTO.replace('https://rust-hack.github.io/mindloop/', '').replace(/\?.*/, '')
   expect(readFileSync(`public/${name}`).length).toBeLessThan(5_000_000)
 })

@@ -226,7 +226,7 @@ test('«Дворец», «Счёт на лету» и «Где мигнуло» 
 test('тренировка не ломает вызов дня: он играется как раньше, а сложность дня не подстраивается', async ({ page }) => {
   await open(page, TUE, '&plan=find,shift,next,order&short=1')
   await withProbe(page)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, набор лёгкий')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, уровень лёгкий')
   await startTraining(page)
   await startBlock(page)
   await answerSet(page, 'find', 10)
@@ -238,7 +238,7 @@ test('тренировка не ломает вызов дня: он играе�
   expect((await page.evaluate(() => window.mindloop!.save())).training.done).toEqual([]) // часть занятия — не полная тренировка
   // уровень тренировки поднялся, а уровень вызова дня остался по дню недели
   expect((await page.evaluate(() => window.mindloop!.save())).training.levels.find).toBe(5)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, набор лёгкий')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня вторник, уровень лёгкий')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
 })
 

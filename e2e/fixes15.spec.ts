@@ -18,12 +18,13 @@ async function telegram(page: Page, scheme: 'light' | 'dark') {
     ;(window as unknown as { Telegram: unknown }).Telegram = { WebApp: { colorScheme, themeParams, ready() {}, expand() {}, onEvent() {}, BackButton: { show() { w.back.shown = true }, hide() { w.back.shown = false }, onClick(f: () => void) { cb = f }, offClick() { cb = () => {} } } } }
   }, scheme)
   await page.goto('./#tgWebAppData=1')
+  await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
 }
 const back = (page: Page) => page.evaluate(() => (window as unknown as { back: { shown: boolean; press: () => void } }).back.press())
 const shown = (page: Page) => page.evaluate(() => (window as unknown as { back: { shown: boolean } }).back.shown)
 
-for (const [phone, tg, accent] of [['dark', 'light', '#0b7a76'], ['light', 'dark', '#3fd8c8']] as const) {
+for (const [phone, tg, accent] of [['dark', 'light', '#087670'], ['light', 'dark', '#55decc']] as const) {
   test(`тема телефона ${phone}, тема Telegram ${tg}: цвет надписей — по теме Telegram`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: phone })
     await telegram(page, tg)
@@ -74,6 +75,7 @@ test('включил друзей при медленной сети и ушёл
     await r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, contentType: 'application/json', body: '{"status":"ok","name":"А","invite":"abcdef0123","rows":[]}' }).catch(() => {})
   })
   await page.goto('./')
+  await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
   await page.getByTestId('friends-open').click()
   await page.getByRole('button', { name: 'Включить' }).click()
   await page.getByTestId('friends').waitFor()

@@ -11,6 +11,7 @@ import { Mascot } from '../Mascot'
 import { getSave, TEST, today } from '../state'
 import { share } from '../telegram'
 import { DayResult } from '../ui/DayResult'
+import { Burst } from '../ui/Scene'
 
 function warmLine(s: number | null): string {
   if (s === null) return ''
@@ -26,7 +27,7 @@ function tipFor(day: DayRecord): string {
   return weak ? TIPS[weak.id] : ''
 }
 
-export function Summary({ day, onReview, quiet = false }: { /** Главная кнопка экрана — другая. */ quiet?: boolean; day: DayRecord; onReview: (m: Miss) => void }) {
+export function Summary({ day, onReview, quiet = false, fresh = false }: { fresh?: boolean; /** Главная кнопка экрана — другая. */ quiet?: boolean; day: DayRecord; onReview: (m: Miss) => void }) {
   const [status, setStatus] = useState<'' | 'copy' | 'none'>('')
   const info = streakInfo(Object.keys(getSave().days), day.date)
   const link = gameLink() // результат — без приглашения в друзья: оно отдельно, в «Друзьях»
@@ -50,8 +51,8 @@ export function Summary({ day, onReview, quiet = false }: { /** Главная �
 
   return (
     <section className="summary" data-testid="summary">
-      <div className="result-card">
-        <DayResult day={day} hero={pose && <Mascot pose={pose} size={64} className="mascot-result" />} />
+      <div className={fresh ? 'result-card scene-card fresh' : 'result-card scene-card'}>
+        <DayResult day={day} hero={pose && <span className="cheer">{fresh && pose === 'wink' && <Burst />}<Mascot pose={fresh && pose === 'wink' ? 'win' : pose} size={96} className="mascot-result" /></span>} />
         {same && was && <p className="hint">{shortDate(same.from.date)}, такая же сложность: {was.correct} из {was.total}</p>}
         <p className="warm" data-testid="day-tip">{tip}</p>
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}

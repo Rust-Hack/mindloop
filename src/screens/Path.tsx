@@ -41,7 +41,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
     <main className="screen path">
       <Head label="Мой путь" onBack={onBack} />
 
-      <section className="path-block" data-testid="path-week" aria-labelledby="week-title">
+      <section className="path-block scene-card" data-testid="path-week" aria-labelledby="week-title">
         <h2 id="week-title">За семь дней</h2>
         <WeekDots today={today()} played={new Set(Object.keys(save.days))} />
         <p className="lead small">{week.lines.join(' ')}</p>

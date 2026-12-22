@@ -9,7 +9,7 @@ export function WeekDots({ today, played }: { today: string; played: Set<string>
     <ol className="week" aria-label="Последние 7 дней">
       {days.map((d) => (
         <li key={d} className={`${played.has(d) ? 'on' : ''} ${d === today ? 'now' : ''}`}>
-          <span className="dot" aria-label={played.has(d) ? 'сыграно' : d === today ? 'сегодня, ещё не сыграно' : 'не сыграно'} />
+          <span className="dot" role="img" aria-label={played.has(d) ? 'сыграно' : d === today ? 'сегодня, ещё не сыграно' : 'не сыграно'}>{played.has(d) && <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}</span>
           <span className="wd">{SHORT[weekdayNumber(d)]}</span>
         </li>
       ))}

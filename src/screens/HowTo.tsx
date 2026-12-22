@@ -13,10 +13,11 @@ const cell = (child?: ReactNode) => <div className="ex-cell">{child}</div>
 export const HOWTO: Record<string, HowToInfo> = {
   find: {
     title: 'Найди на месте',
-    line: 'Запомни, где какой значок стоит, потом нажми на место нужного.',
+    line: 'Запомни, где какой значок стоит. Потом они исчезнут: нажми на место нужного.',
     example: (
-      <div className="ex-grid" aria-label="Пример: в одной клетке стоит синий круг">
-        {cell()}{cell(<Glyph id="circle-blue" size={30} />)}{cell()}{cell()}{cell()}{cell(<Glyph id="star-orange" size={30} />)}
+      <div className="ex-two" role="img" aria-label="Пример: сначала видно, где стоят синий круг и оранжевая звезда; потом поле пустое, и надо нажать туда, где была звезда">
+        <figure><div className="ex-grid">{cell()}{cell(<Glyph id="circle-blue" size={30} />)}{cell()}{cell()}{cell()}{cell(<Glyph id="star-orange" size={30} />)}</div><figcaption>Запомни</figcaption></figure>
+        <figure><div className="ex-grid">{cell()}{cell()}{cell()}{cell()}{cell()}<div className="ex-cell target">?</div></div><figcaption>Где была <Glyph id="star-orange" size={22} /></figcaption></figure>
       </div>
     ),
   },

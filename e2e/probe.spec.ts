@@ -165,7 +165,7 @@ test('миграция: данные версии 0.2 в браузере отк
   const raw = await page.evaluate(() => JSON.parse(localStorage.getItem('mindloop.v1') as string))
   expect(raw.schema).toBe(8)
   expect(raw.days['2026-11-30'].tasks.find).toEqual({ correct: 5, total: 6 })
-  expect(raw.seenHowTo).toEqual({ find: true })
+  expect(raw.seenHowTo).toEqual({ find: true, welcome: true }) // знакомство ему не показываем
   expect(raw.training.days).toEqual([1, 3, 5, 6])
   await page.getByRole('button', { name: 'Мой путь' }).click()
   await page.getByTestId('path-more').click()

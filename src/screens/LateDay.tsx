@@ -8,7 +8,7 @@ import { DayResult } from '../ui/DayResult'
 export function LateDay({ day, saved, onHome }: { day: DayRecord; saved: boolean; onHome: () => void }) {
   return (
     <main className="screen howto" data-testid="late-day">
-      <Mascot pose="hero" size={80} className="mascot-result" />
+      <Mascot pose="wink" size={112} className="mascot-result" />
       <h2>Вызов за {dayMonth(day.date)} завершён</h2>
       <DayResult day={day} />
       {!saved && <p className="notice" role="alert">Телефон не сохранил результат: закроешь игру, и он пропадёт.</p>}

@@ -40,7 +40,7 @@ test('два дня подряд: собрал капсулу в вызове �
   await page.getByRole('button', { name: 'Открыть капсулу' }).click()
   // 1 — собрал сам
   await expect(page.getByTestId('capsule-word')).toHaveText(c.pairs[0]!.word)
-  await expect(page.locator('[data-testid=capsule-open] svg')).toHaveCount(0) // сначала только слово
+  await expect(page.locator('[data-testid=capsule-open] svg[role=img]')).toHaveCount(0) // сначала только слово
   await build(page, c.pairs[0]!.glyph)
   await expect(page.getByTestId('capsule-verdict')).toContainText('Точно!')
   await next(page)

@@ -6,6 +6,7 @@ import { Mascot } from '../Mascot'
 import { closeCapsule, getSave, nowMs, openCapsule, patch, setCapsule } from '../state'
 import { feedback } from '../ui/feedback'
 import { Glyph, ShapeMark } from '../ui/Glyph'
+import { CapsuleArt } from '../ui/Scene'
 import { Head } from '../ui/Head'
 
 const VERDICT: Record<Outcome, string> = { built: 'Точно!', hinted: 'Узнал верно!', missed: 'Вот эта пара' }
@@ -18,7 +19,7 @@ function Build({ onCheck, onHint }: { onCheck: (g: string) => void; onHint: () =
   return (
     <>
       <div className="build-preview" data-testid="build-preview" aria-live="polite">
-        {shape && color ? <Glyph id={`${shape}-${color}`} size={96} /> : <span className="build-empty hint">{shape ? 'Теперь цвет' : color ? 'Теперь форма' : 'Здесь появится значок'}</span>}
+        {shape && color ? <CapsuleArt glyph={`${shape}-${color}`} /> : <CapsuleArt>{shape ? 'Теперь цвет' : color ? 'Теперь форма' : 'Собери значок'}</CapsuleArt>}
       </div>
       <p className="build-name" aria-hidden="true">Форма</p>
       <div className="build-row shapes" role="group" aria-label="Форма">
@@ -57,8 +58,8 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
     const offer = s.capsuleSize === CAPSULE.size && !s.capsuleAsked && readyForBig(s.capsules)
     return (
       <main className="screen" data-testid="capsule-result">
-        <div className="score">
-          <Mascot pose={sum.built + sum.hinted > 0 ? 'wink' : 'oops'} size={64} className="mascot-result" />
+        <div className="score scene-card">
+          <Mascot pose={sum.built === sum.size ? 'win' : sum.built + sum.hinted > 0 ? 'capsule' : 'oops'} size={96} className="mascot-result" />
           <div>
             <h2>Собрал сам</h2>
             <p className="total" data-testid="capsule-built">{sum.built} из {sum.size}</p>
@@ -123,7 +124,7 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
         {a ? (
           <div className="capsule-verdict" role="status" data-testid="capsule-verdict">
             <h2>{VERDICT[outcomeOf(pair, a)]}</h2>
-            <Glyph id={pair.glyph} size={96} />
+            <CapsuleArt glyph={pair.glyph} />
             <p className="hint">{glyphName(pair.glyph)}</p>
             {part && a.glyph && <p>Твой ответ — {glyphName(a.glyph)}. {part}</p>}
             {!part && a.glyph && a.glyph !== pair.glyph && <p>Твой ответ — {glyphName(a.glyph)}.</p>}
@@ -143,7 +144,7 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
         ) : (
           <>
             <p className="hint">Представь значок. Какой он был? Не спеши, времени сколько угодно.</p>
-            <div className="build-preview"><span className="build-empty big" aria-hidden="true">?</span></div>
+            <CapsuleArt><span aria-hidden="true">?</span></CapsuleArt>
             <div className="foot">
             <button className="btn" onClick={() => setBuilding(true)}>Собрать значок</button>
             <button className="btn secondary" onClick={() => save(askHint(c))}>Показать варианты</button>

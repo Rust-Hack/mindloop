@@ -26,6 +26,7 @@ async function telegram(page: Page) {
 
 test('копия в облаке: включил, телефон сменился — прогресс предлагают вернуть и возвращают', async ({ page }) => {
   await telegram(page)
+  await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
   const key = 'mindloop.v1'
   await page.getByTestId('settings-open').click()
   await page.getByTestId('set-sound').click()

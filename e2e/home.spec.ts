@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { exitAndResume, open, playDay, watchErrors } from './helpers.ts'
+import { findTaken, exitAndResume, open, playDay, watchErrors } from './helpers.ts'
 
 test('«Сегодня» открывается без ошибок, без Telegram; видно сложность дня', async ({ page }) => {
   const errors = watchErrors(page)
@@ -9,10 +9,10 @@ test('«Сегодня» открывается без ошибок, без Tele
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
   await expect(page.getByText('Три задания и капсула, около 4 минут')).toBeVisible()
   // новичку — что будет, а не пустая неделя и нули
-  await expect(page.getByTestId('first-note')).toHaveText('Три задания сегодня. Завтра проверим, что ты запомнишь.')
+  await expect(page.getByTestId('first-note')).toHaveText('Завтра попробуешь вспомнить значки из капсулы.')
   await expect(page.getByTestId('streak')).toHaveCount(0)
   await expect(page.getByTestId('capsule-card')).toHaveCount(0)
-  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, набор средний')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, уровень средний')
   const play = page.getByRole('button', { name: 'Играть' })
   await expect(play).toBeVisible()
   expect((await play.boundingBox())?.height).toBeGreaterThanOrEqual(44)
@@ -68,7 +68,7 @@ test('второй выход в другом шаге: «Продолжить»
   for (let k = 0; k < 3; k++) {
     await expect(grid).toBeVisible()
     await grid.locator('button').nth(Number(await grid.getAttribute('data-answer'))).click()
-    await expect(grid).toHaveCount(0)
+    await findTaken(page, k + 1)
   }
   await expect(grid).toBeVisible()
   await exitAndResume(page, 3)
@@ -82,7 +82,7 @@ test('полночь: начатый вызов доигрывается под 
   await playDay(page, '2026-12-01', { midnightAfterFind: { at: 2, next: '2026-12-02' }, noSummary: true })
   await expect(page.getByTestId('late-day')).toContainText('Вызов за 1 декабря завершён')
   await page.getByRole('button', { name: 'Перейти к сегодняшнему дню' }).click()
-  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, набор средний')
+  await expect(page.getByTestId('level')).toHaveText('Сегодня среда, уровень средний')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible() // новый день ещё не сыгран
   const saved = await page.evaluate(() => window.mindloop!.save())
   expect(Object.keys(saved.days)).toEqual(['2026-12-01'])
@@ -134,6 +134,7 @@ test('закрытое хранилище: игра открывается и ч
     Object.defineProperty(window, 'localStorage', { get() { throw new Error('закрыто') } })
   })
   await page.goto('./')
+  await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
   await expect(page.getByRole('alert')).toContainText('Прогресс не сохраняется в этом браузере')
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()

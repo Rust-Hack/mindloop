@@ -16,7 +16,7 @@ export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
   const no = () => { declineFriends(); onDone(false) }
   return (
     <main className="screen consent" data-testid="consent">
-      <Mascot pose="hero" size={80} className="consent-hero" />
+      <Mascot pose="friends" size={144} className="consent-hero" />
       <h2>Друзья</h2>
       <ul className="facts-list">
         <li><b>Что увидят:</b> имя, квадраты и процент за вызов дня, серию.</li>

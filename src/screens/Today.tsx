@@ -4,7 +4,6 @@ import { dayMonth, plural, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks, wasBroken } from '../storage'
-import { Mascot } from '../Mascot'
 import { capsuleWaits, dropOld, getFriends, getOld, getProgress, getSave, getStreak, patch, saveLost, TEST, today, yesterdayRecord } from '../state'
 import { setSoundEnabled } from '../sound'
 import { pendingInvite, skipInvite } from '../social'
@@ -32,7 +31,7 @@ function SoundIcon({ on }: { on: boolean }) {
   )
 }
 
-export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: Miss) => void }) {
+export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void; onReview: (m: Miss) => void; /** Вызов только что пройден: итог празднуем один раз. */ fresh?: boolean }) {
   /** Копия из облака грузится: играть пока не даём, иначе ответы пропали бы под ней. */
   const [loading, setLoading] = useState(false)
   const save = getSave()
@@ -57,7 +56,6 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
   return (
     <main className="screen today">
       <header className="top">
-        <Mascot pose="hero" size={48} className="top-hero" />
         <h1>Mindloop</h1>
         <button className="icon-btn first" onClick={toggleSound} aria-pressed={save.soundOn} aria-label={save.soundOn ? 'Звук включён, выключить' : 'Звук выключен, включить'}>
           <SoundIcon on={save.soundOn} />
@@ -82,23 +80,23 @@ export function Today({ go, onReview }: { go: (r: Route) => void; onReview: (m: 
         </div>
       )}
 
-      {done && <Summary day={done} onReview={onReview} quiet={waitsCapsule} />}
+      {done && <Summary day={done} onReview={onReview} quiet={waitsCapsule} fresh={fresh} />}
       {waitsCapsule && <CapsuleCard go={go} playLabel={done ? null : playLabel} />}
 
-      <section className="hero" aria-labelledby="day-title">
+      <section className={done || waitsCapsule ? 'hero' : 'hero scene-card'} aria-labelledby="day-title">
         {done ? <h2 id="day-title" className="week-title">Последние семь дней</h2> : (
           <div className="hero-top">
             <div>
               <h2 id="day-title">Вызов дня</h2>
               <p>Три задания и капсула, около 4 минут</p>
-              <p className="hint" data-testid="level">Сегодня {weekdayName(date)}, набор {difficultyLabel(date)}</p>
+              <p className="hint" data-testid="level">Сегодня {weekdayName(date)}, уровень {difficultyLabel(date)}</p>
             </div>
-            <Cover date={date} />
+            {!waitsCapsule && <Cover date={date} pose={newbie ? 'hello' : 'hero'} />}
           </div>
         )}
-        {newbie ? <p data-testid="first-note">Три задания сегодня. Завтра проверим, что ты запомнишь.</p> : (
+        {newbie ? <p data-testid="first-note">Завтра попробуешь вспомнить значки из капсулы.</p> : (
           <>
-            <WeekDots today={date} played={played} />
+            <div className={fresh ? 'fresh' : undefined}><WeekDots today={date} played={played} /></div>
             <p className="streak" data-testid="streak">{streakText(streak)}</p>
           </>
         )}

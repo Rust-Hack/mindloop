@@ -140,6 +140,7 @@ export function tensOptions(answer: number, r: Rng): number[] {
   return shuffle([t, t2].flatMap((x) => [x * 10 + u, x * 10 + u2]), r)
 }
 
+const sameProblem = (a: CountProblem, b: CountProblem | undefined): boolean => !!b && a.terms.join() === b.terms.join() && a.ops.join() === b.ops.join()
 export function genCount(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.count, gen: CountGen = 1): CountSet {
   const r = rngFor(date, 'count')
   const ro = rngFor(date, 'count-options') // своя последовательность: сами примеры от вида вариантов не меняются
@@ -171,6 +172,11 @@ export function genCount(date: string, L: number = levelForDate(date), rn: numbe
     const options = shuffle(opts, r)
     problems.push({ terms, ops, answer: acc, options: gen === 2 && L >= 6 ? tensOptions(acc, ro) : options })
   }
+  // Тренировка: тот же пример два раза подряд выглядит как сбой — берём другой. Вызов дня (gen 1) не трогаем: он одинаковый у всех.
+  if (gen === 2) problems.forEach((p, k) => {
+    const near = [problems[k - 1], problems[k + 1]]
+    if (sameProblem(p, near[0])) problems[k] = genCount(`${date}·${k}`, L, rn, gen).problems.find((x) => !near.some((y) => sameProblem(x, y))) ?? p
+  })
   return { seconds, problems }
 }
 

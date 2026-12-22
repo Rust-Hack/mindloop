@@ -18,7 +18,7 @@ export function DayResult({ day, hero }: { /** Герой рядом со счё
         </div>
       </div>
       <ul className="parts" data-testid="day-parts" aria-label={partsLine(day)}>
-        {parts.map(({ name, r }) => <li key={name}><b>{r.correct} из {r.total}</b><span>{name}</span></li>)}
+        {parts.map(({ name, r }) => <li key={name}><b>{r.correct} из {r.total}</b><span>{name}</span><i className="meter" aria-hidden="true"><i style={{ width: `${Math.round((r.correct / Math.max(1, r.total)) * 100)}%` }} /></i></li>)}
       </ul>
     </>
   )

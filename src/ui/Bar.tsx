@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useBack } from './back'
+import { Icon } from './Icon'
 import { Modal } from './Modal'
 import { hold } from './pause'
 
@@ -19,9 +20,9 @@ export function Bar({ label, steps, current, onExit, what = 'вызова', note
   return (
     <>
       <header className="bar">
-        <button className="link" onClick={() => setOpen('exit')}>Выйти</button>
+        <button className="icon-btn" aria-label="Выйти" onClick={() => setOpen('exit')}><Icon id="close" /></button>
         <span className="bar-label">{label}</span>
-        {pause && <button className="link bar-pause" onClick={() => setOpen('pause')}>Пауза</button>}
+        {pause && <button className="icon-btn bar-pause" aria-label="Пауза" onClick={() => setOpen('pause')}><Icon id="pause" /></button>}
       </header>
       <ol className="steps" aria-label={`Шаг ${current + 1} из ${steps}`}>
         {Array.from({ length: steps }, (_, i) => <li key={i} className={i < current ? 'done' : i === current ? 'now' : ''} />)}

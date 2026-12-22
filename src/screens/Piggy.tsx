@@ -18,6 +18,7 @@ import { cardsWord } from './cards-text'
 import { Context, Extra, Face, Flag } from './piggy/Face'
 import { Lesson } from './piggy/Lesson'
 import { Practice } from './piggy/Practice'
+import { Scene } from '../ui/Scene'
 import { Head } from '../ui/Head'
 
 /** Плановое повторение: вспоминание или выбор из 4. */
@@ -276,8 +277,8 @@ export function Piggy({ onExit }: { onExit: () => void }) {
     return (
       <main className="screen piggy" data-testid="piggy-done">
         <Head label="Копилка" onBack={hub} />
-        <section className="result-card">
-          <Mascot pose={share >= GOOD_SHARE ? 'wink' : 'oops'} size={80} className="mascot-result" />
+        <section className="result-card scene-card">
+          <Mascot pose={share >= GOOD_SHARE ? 'wink' : 'oops'} size={112} className="mascot-result" />
           <h2>{title}</h2>
           {d.revDone > 0 && <p className="vs" data-testid="piggy-summary">Повторений: {d.revDone}, вспомнил {d.revOk}</p>}
           {!onlyRepeat && t.met > 0 && (
@@ -346,7 +347,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
     <>
       {newDay && <p className="notice" role="status" data-testid="piggy-newday">Начался новый день. Карточки обновились.</p>}
       {sets.length > 0 && (
-        <div className="today-box" data-testid="piggy-counts">
+        <div className={first ? 'today-box' : 'today-box scene-card'} data-testid="piggy-counts">
           <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
           <p className="hint small">{dayText}</p>
           {recalled > 0 && <p className="hint small" data-testid="piggy-recalled">Вспомнил сам после перерыва: {recalled}</p>}
@@ -373,7 +374,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   return (
     <main className="screen piggy" data-testid="piggy-hub">
       <Head label="Копилка" onBack={onExit} />
-      {first ? <p className="lead small">Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p> : !pickFirst && daily}
+      {first ? <Scene pose="cards" title="Вспоминай сам"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && daily}
 
       <h3 className="sub" ref={what}>Что учить</h3>
       <ul className="sets" aria-label="Наборы">

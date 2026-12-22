@@ -265,6 +265,7 @@ test.describe('Копилка', () => {
 
   test('телефон не сохраняет: честно говорим, урок при этом идёт дальше', async ({ page }) => {
     await page.goto('./')
+    await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
     await openPiggy(page)
     await page.getByTestId('set-words').click()
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new Error('нет места') } })

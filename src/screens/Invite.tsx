@@ -44,7 +44,7 @@ export function Invite({ onDone }: { onDone: (to: 'today' | 'friends') => void }
   return (
     <main className="screen consent" data-testid="invite">
       {head}
-      <Mascot pose="hero" size={80} className="consent-hero" />
+      <Mascot pose="friends" size={144} className="consent-hero" />
       <h2>Добавить друга?</h2>
       <p>Вы будете видеть имена друг друга, результат вызова дня и серию. Капсулы, тренировки, Копилка и итоги теста останутся личными.</p>
       {first && <p className="hint">Вместе с этим включатся друзья в игре: результаты пойдут с сегодняшнего дня, прошлые дни не отправим. Выключить и удалить себя можно в «Друзьях».</p>}

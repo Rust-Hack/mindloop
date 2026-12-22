@@ -187,3 +187,18 @@ describe('«Счёт»: варианты для тренировки', () => {
     expect(genCount('2026-12-25')).toEqual(genCount('2026-12-25', levelForDate('2026-12-25'), CONFIG.rounds.count, 1))
   })
 })
+
+it('«Счёт» в тренировке: один и тот же пример не идёт два раза подряд; вызов дня прежний', () => {
+  const text = (p: { terms: number[]; ops: string[] }) => `${p.terms.join()}|${p.ops.join()}`
+  const twins: string[] = []
+  let day = 0
+  for (const level of [1, 4, 6]) for (let i = 0; i < 1500; i++) {
+    const at = (gen: 1 | 2) => genCount(`s${i}`, level, 10, gen).problems.map(text)
+    const [a, b] = [at(1), at(2)]
+    if (b.some((x, k) => k > 0 && x === b[k - 1])) twins.push(`${level}:${i}`)
+    if (a.some((x, k) => k > 0 && x === a[k - 1])) day++
+    else expect(b).toEqual(a) // замена касается только повтора
+  }
+  expect(twins).toEqual([])
+  expect(day).toBeGreaterThan(0) // повтор в старом наборе встречается: проверка не пустая
+})

@@ -101,8 +101,8 @@ export function Friends({ onBack }: { onBack: () => void }) {
         <>
           <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока ты один в списке' : summaryLine({ day: load.day, played, total }, load.day)}</p>
           {alone && (
-            <div className="friends-empty" data-testid="friends-empty">
-              <Mascot pose="hero" size={88} />
+            <div className="friends-empty scene-card" data-testid="friends-empty">
+              <Mascot pose="friends" size={144} />
               <p>Позови друга: вы увидите результаты друг друга. Сравниваем только вызов дня, он одинаковый у всех.</p>
             </div>
           )}
@@ -127,7 +127,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
         </>
       )}
 
-      <button className="btn" onClick={() => void invite()}>Пригласить в друзья</button>
+      <button className={editing || confirm || target ? 'btn secondary' : 'btn'} onClick={() => void invite()}>Пригласить в друзья</button>
       <p className="hint status" role="status">{msg}</p>
 
       {(chat || otherChats.length > 0) && (
