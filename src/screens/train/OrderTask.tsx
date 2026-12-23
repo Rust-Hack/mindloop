@@ -26,7 +26,7 @@ export function OrderTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
     if (step >= (r?.seq.length ?? 0) * 2) setPhase('input')
     else setStep(step + 1)
   })
-  useCountdown(phase === 'result', 1000 * pace, i, () => {
+  useCountdown(phase === 'result', (ok ? 1000 : 2200) * pace, i, () => {
     if (i + 1 >= set.rounds.length) onDone()
     else { setI(i + 1); setTaps([]); setOk(true); setStep(0); answered.current = false; setPhase('show') }
   })
@@ -46,7 +46,7 @@ export function OrderTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
       setPhase('result')
     }
   }
-  const hint = phase === 'show' ? 'Смотри и запоминай порядок' : phase === 'input' ? (r.reverse ? 'Теперь нажми в обратном порядке: с последней' : 'Теперь нажми в том же порядке') : ok ? 'Верно' : 'Не тот порядок'
+  const hint = phase === 'show' ? 'Смотри и запоминай порядок' : phase === 'input' ? (r.reverse ? 'Теперь нажми в обратном порядке: с последней' : 'Теперь нажми в том же порядке') : ok ? 'Верно' : 'Не так. Вот верный порядок'
   return (
     <div className="task center" data-testid="order" data-answer={TEST && phase === 'input' ? r.expect.join(',') : undefined}>
       <TaskTop n={i + 1} of={set.rounds.length} note={r.reverse ? 'в обратном порядке' : 'в прямом порядке'} />

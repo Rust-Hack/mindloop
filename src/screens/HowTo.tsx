@@ -37,21 +37,22 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
   shift: {
     title: 'Смена правил',
-    line: 'Сверху написано правило: по цвету или по форме. Нажми образец, который подходит карточке по этому правилу. Правило будет меняться.',
+    line: 'Посмотри на фигуру в центре. Сверху написано, что искать внизу: такой же цвет или такую же форму. Это будет меняться, поглядывай наверх.',
     example: (
-      <div className="ex-shift" aria-label="Пример: карточка — красный круг; по цвету подходит красный квадрат, по форме — синий круг">
-        <Glyph id="circle-red" size={48} /><span>→</span><Glyph id="square-red" size={36} /><span className="hint">по цвету</span>
+      <div className="ex-shift" role="img" aria-label="Пример: в центре красный круг; такой же цвет у красного квадрата, такая же форма у синего круга">
+        <Glyph id="circle-red" size={56} />
+        <div className="ex-rules"><span>такой же цвет</span><Glyph id="square-red" size={36} /><span>такая же форма</span><Glyph id="circle-blue" size={36} /></div>
       </div>
     ),
   },
   next: {
     title: 'Что дальше',
-    line: 'В ряду есть закономерность. Найди её и выбери, что идёт следом. Времени много, торопиться не надо.',
+    line: 'Ряд меняется по одному правилу. Догадайся по какому и выбери снизу, что встанет вместо вопроса. Время не идёт.',
     example: <div className="ex-sum">2, 4, 6, 8, <b>?</b></div>,
   },
   order: {
     title: 'Повтори порядок',
-    line: 'Клетки загораются по одной. Запомни порядок и нажми их так же. Иногда нужно нажимать с последней, это будет написано.',
+    line: 'Клетки загораются по одной. Запомни, какая за какой, и нажми их в том же порядке. Если написано «в обратном», начни с последней.',
     example: (
       <div className="ex-grid" aria-label="Пример: клетки загораются по одной">
         {cell()}{cell(<span className="ex-lit" />)}{cell()}{cell(<span className="ex-lit dim" />)}{cell()}{cell()}{cell()}{cell()}{cell()}
@@ -60,12 +61,12 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
   palace: {
     title: 'Дворец',
-    line: 'Пройди по знакомому маршруту: дверь, прихожая, кухня… В каждом месте представь предмет. Через минуту вспомни, что где лежало.',
+    line: 'Идёшь по дому: дверь, прихожая, кухня… В каждом месте лежит предмет, представь его там. Потом минута примеров, и я спрошу, что где было.',
     example: <div className="ex-pair"><b>кухня</b><span>—</span><b>зонт</b></div>,
   },
   back: {
     title: 'Числа назад',
-    line: 'Цифры появляются по одной. Потом нажми их в обратном порядке: сначала последнюю. Ряд растёт, пока не ошибёшься дважды.',
+    line: 'Цифры появляются по одной, пока только смотри. Потом нажми их с конца: сначала последнюю. Ряд растёт, пока не ошибёшься дважды.',
     example: <div className="ex-sum">3 · 7 · 1 → <b>1 · 7 · 3</b></div>,
   },
   capsule: {
@@ -90,7 +91,7 @@ function probeInfo(keyName: string, index: number): HowToInfo | undefined {
     const p = STOP_PAIRS[index % STOP_PAIRS.length] as { go: string; stop: string }
     return {
       title: 'Стоп-сигнал',
-      line: `Появляются значки по одному. ${stopPrompt(p)}.`,
+      line: `Значки появляются по одному. ${stopPrompt(p)}: ничего не нажимай, он исчезнет сам.`,
       example: <div className="ex-pair"><Glyph id={p.go} size={44} /><span>жми</span><Glyph id={p.stop} size={44} /><span>нет</span></div>,
     }
   }

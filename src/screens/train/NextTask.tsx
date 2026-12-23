@@ -35,7 +35,7 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone, onMis
   return (
     <div className="task center" data-testid="next" data-answer={TEST && picked === null ? it.answer : undefined}>
       <TaskTop n={i + 1} of={set.items.length} />
-      <p className="prompt">Что дальше?</p>
+      <p className="prompt">{it.kind === 'num' ? 'Какое число дальше?' : 'Какая фигура дальше?'}</p>
       <ol className="seq" aria-label="Ряд">
         {it.shown.map((v, k) => <li key={k} className={it.kind === 'num' ? 'seq-num' : 'seq-glyph'} aria-label={it.kind === 'glyph' ? glyphName(v) : undefined}>{show(v, 36)}</li>)}
         <li className="seq-gap" aria-label="Пропуск">?</li>

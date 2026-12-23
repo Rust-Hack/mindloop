@@ -58,10 +58,10 @@ export function BackTask({ index, onDone }: { index: number; onDone: (r: BackRes
   return (
     <div className="task center" data-testid="back" data-answer={TEST && phase === 'input' ? expect.join(',') : undefined}>
       <p className="prompt">Цифр: {st.len}. Ошибок: {st.errors} из 2</p>
-      <p className="hint" aria-live="polite">{phase === 'show' ? 'Запоминай цифры' : phase === 'input' ? 'Нажми цифры в обратном порядке: с последней' : ok ? 'Верно' : 'Не так'}</p>
+      <p className="hint" aria-live="polite">{phase === 'show' ? 'Запоминай, пока не нажимай' : phase === 'input' ? 'Теперь нажми, начиная с последней' : ok ? 'Верно' : 'Не так'}</p>
       <div className="digit-show" aria-live="off">{shownDigit ?? ''}</div>
       <p className="digit-taps" aria-label="Нажато">{taps.join(' ')}</p>
-      <div className="digit-pad">
+      <div className={`digit-pad ${phase === 'show' ? 'wait' : ''}`}>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => (
           <button key={d} className="opt" data-digit={d} disabled={phase !== 'input'} onClick={() => tap(d)}>{d}</button>
         ))}

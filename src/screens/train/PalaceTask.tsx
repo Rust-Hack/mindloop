@@ -86,7 +86,7 @@ export function PalaceTask({ seed, level, onAnswer, onDone, saved, onSave, trial
           {set.places.map((p, k) => <li key={p} className={k === i ? 'now' : k < i ? 'done' : ''}>{p}</li>)}
         </ol>
         <div className="timer run" style={{ animationDuration: `${showMs}ms` }} key={i} />
-        <button className="btn secondary" onClick={next}>Дальше</button>
+        <button className="btn secondary" onClick={next}>{i + 1 < places ? 'Следующее место' : 'Запомнил'}</button>
       </div>
     )
   }
@@ -94,7 +94,7 @@ export function PalaceTask({ seed, level, onAnswer, onDone, saved, onSave, trial
     return (
       <div className="task center" data-testid="palace-wait">
         <p className="palace-back" data-testid="palace-back" aria-live="off">Дворец вернётся через {mmss(left)}</p>
-        <p className="hint">Пока решай примеры: так предметы не повторишь про себя. Эти примеры в уровень не идут.</p>
+        <p className="hint">Предметы спрошу потом. Пока примеры, на уровень они не влияют.</p>
         <CountTask quiet date={`${seed}:wait`} level={4} rounds={60} startAt={0} onAnswer={() => {}} onDone={() => {}} />
       </div>
     )
@@ -112,7 +112,7 @@ export function PalaceTask({ seed, level, onAnswer, onDone, saved, onSave, trial
   }
   return (
     <div className="task center" data-testid="palace-q" data-answer={TEST && picked === null ? q.answer : undefined}>
-      <p className="prompt">Что лежало на месте «{q.place}»? ({i + 1} из {set.questions.length})</p>
+      <p className="prompt"><span>{i + 1} из {set.questions.length}. Что было здесь: <b>{q.place}</b>?</span></p>
       <div className="opts2">
         {q.options.map((o) => {
           const cls = picked === null ? '' : o === q.answer ? 'good' : o === picked ? 'bad' : ''

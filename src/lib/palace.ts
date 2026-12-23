@@ -17,7 +17,7 @@ export function genPalace(seed: string, L: number): PalaceSet {
   const r = rngFor(seed, 'palace')
   const n = palaceLength(L)
   const places = PLACES.slice(0, n)
-  const pool = shuffle(WORDS, r)
+  const pool = shuffle(WORDS.filter((w) => !PLACES.includes(w)), r) // «дверь» — место: предметом она запутает
   const items = pool.slice(0, n)
   const spare = pool.slice(n)
   const questions = places.map((place, i) => {

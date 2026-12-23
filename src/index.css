@@ -209,7 +209,8 @@ p { margin: 0; }
 .rule-pill.changed { border-color: var(--accent); }
 .shift-card { background: var(--card); border-radius: 16px; padding: 16px 28px; display: flex; justify-content: center; }
 .shift-opts { width: 100%; max-width: 360px; }
-.ex-shift { display: flex; align-items: center; gap: 12px; font-size: 24px; }
+.ex-shift { display: flex; align-items: center; justify-content: center; gap: 24px; }
+.ex-rules { display: grid; grid-template-columns: auto auto; align-items: center; gap: 10px 12px; font-size: 16px; }
 .ex-lit { width: 28px; height: 28px; border-radius: 6px; background: var(--accent); display: block; }
 .ex-lit.dim { opacity: 0.45; }
 
@@ -243,6 +244,8 @@ p { margin: 0; }
 .digit-taps { font-size: 24px; min-height: 32px; letter-spacing: 4px; }
 .digit-pad { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; width: 100%; max-width: 360px; }
 .digit-pad .opt { min-height: 56px; font-size: 24px; }
+.rule-target { display: flex; }
+.digit-pad.wait { opacity: .45; }
 
 
 .seq { gap: 6px; }
@@ -603,7 +606,7 @@ button.fit-row { cursor: pointer; }
   .hero { padding: 12px; gap: 8px; }
   .tiles { gap: 8px; }
   .tiles .nav-row { min-height: 88px; padding: 10px 12px; gap: 4px; }
-  .rule-grid { max-width: 252px; }
+  .rule-grid { max-width: 236px; }
 }
 @media (max-width: 340px) { .cover { display: none; } }
 @media (prefers-reduced-motion: no-preference) {

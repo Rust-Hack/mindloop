@@ -94,6 +94,9 @@ describe('«Повтори порядок»', () => {
 })
 
 describe('«Дворец»', () => {
+  it('место маршрута не бывает предметом: «дверь» у двери путает', () => {
+    for (let k = 0; k < 300; k++) for (const q of genPalace(`p${k}`, 20).questions) expect(PLACES.filter((x) => q.options.includes(x))).toEqual([])
+  })
   it('длина маршрута 5 / 7 / 10, предметы разные, верный ответ среди вариантов', () => {
     expect(palaceLength(1)).toBe(5)
     expect(palaceLength(10)).toBe(7)

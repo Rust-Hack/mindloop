@@ -42,7 +42,7 @@ export function StopTask({ index, count, onDone }: { index: number; count?: numb
       <div className="stop-stage" data-go={TEST && shown && go !== null ? String(go) : undefined} aria-live="off">
         {shown && go !== null ? <Glyph id={go ? set.pair.go : set.pair.stop} size={120} /> : null}
       </div>
-      <button className="btn stop-btn" onClick={tap} data-testid="stop-btn">Жми</button>
+      <button className="btn stop-btn" onClick={tap} data-testid="stop-btn">Нажать</button>
     </div>
   )
 }

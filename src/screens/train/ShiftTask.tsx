@@ -36,7 +36,7 @@ export function ShiftTask({ seed, level, rounds, startAt, onAnswer, onDone }: Ta
     <div className="task center" data-testid="shift" data-answer={TEST && picked === null ? c.answer : undefined}>
       <TaskTop n={i + 1} of={set.cards.length} timer={{ on: picked === null, ms: set.seconds * 1000, key: `${i}-${picked === null}` }} />
       <p className={`rule-pill ${changed ? 'changed' : ''}`} data-testid="shift-rule" aria-live="polite">
-        Сейчас по {c.rule === 'color' ? 'цвету' : 'форме'}{changed ? ' — правило сменилось' : ''}
+        {changed ? 'Теперь ' : 'Найди '}{c.rule === 'color' ? 'такой же цвет' : 'такую же форму'}
       </p>
       <div className="shift-card"><Glyph id={c.card} size={96} /></div>
       <p className="hint late" role="status">{picked === 'time' ? 'Время вышло' : ''}</p>
