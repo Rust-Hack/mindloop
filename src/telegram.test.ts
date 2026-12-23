@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { chatInstance, cloudGet, cloudSet, haptic, initTelegram, inTelegram, isTelegramUrl, share, tgFirstName } from './telegram'
+import { homeIcon, chatInstance, cloudGet, cloudSet, haptic, initTelegram, inTelegram, isTelegramUrl, share, tgFirstName } from './telegram'
 
 describe('обёртка Telegram вне Telegram', () => {
   it('узнаёт Telegram по tgWebAppData', () => {
@@ -43,5 +43,21 @@ describe('облако Telegram и параметры', () => {
     expect(await cloudGet('mindloop_me')).toBeNull()
     expect(() => cloudSet('k', 'v')).not.toThrow()
     vi.unstubAllGlobals()
+  })
+})
+
+describe('значок на экран телефона', () => {
+  const ask = (app: object | null) => {
+    vi.stubGlobal('window', app ? { Telegram: { WebApp: app } } : {})
+    let r: boolean | undefined
+    homeIcon((x) => { r = x })
+    vi.unstubAllGlobals()
+    return r
+  }
+  const tg = (status: string, v8 = true) => ({ isVersionAtLeast: () => v8, addToHomeScreen: () => {}, checkHomeScreenStatus: (cb: (s: string) => void) => cb(status) })
+  it('предлагаем, только если телефон умеет и значка ещё нет', () => {
+    expect(ask(null)).toBe(false)
+    expect(ask(tg('missed', false))).toBe(false)
+    expect(['missed', 'unknown', 'added', 'unsupported'].map((x) => ask(tg(x)))).toEqual([true, true, false, false])
   })
 })

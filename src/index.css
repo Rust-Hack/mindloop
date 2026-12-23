@@ -587,7 +587,7 @@ button.fit-row { cursor: pointer; }
 .fsq i[data-c='r'] { background: #e5484d; }
 
 .part { border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); padding: 0 12px; }
-.part summary { min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.part summary { min-height: 48px; padding: 8px 0; line-height: 1.35; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; cursor: pointer; list-style: none; }
 .part summary::-webkit-details-marker { display: none; }
 .part summary::after { content: '+'; font-size: 24px; font-weight: 400; color: var(--accent); }
 .part[open] summary::after { content: '−'; }
@@ -816,3 +816,29 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .summary .two { align-items: stretch; margin-top: 4px; }
 .summary .two .btn { margin: 0; padding-inline: 8px; }
+
+/* Полировка 1.8: строки без одиноких слов, вопрос рядом с полем */
+p, .hint { text-wrap: pretty; }
+.howto .lead, .scene-card .warm, .task.center p, .consent > .hint { text-wrap: balance; }
+.howto .lead { white-space: pre-line; }
+.task:has(> .find-grid) > .prompt { justify-content: center; text-align: center; min-height: 44px; }
+.ask-glyph { display: flex; }
+.blink > .prompt { margin-top: auto; min-height: 32px; }
+.blink > .blink-field { margin: 0 auto; }
+.blink > .blink-foot { margin-bottom: auto; }
+.task[data-testid='capsule-forecast'] > :first-child { margin-top: auto; }
+.note { width: 100%; padding: 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; line-height: 1.35; resize: none; }
+.note:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
+
+.blink > .prompt.off { opacity: 0; }
+.blink-ask { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 18px; }
+@media (max-width: 340px) {
+  .expr { font-size: 34px; }
+  .example { padding: 16px 12px; max-width: 100%; }
+  .play .btn { padding-inline: 8px; }
+}
+@media (max-height: 600px) {
+  .welcome-hero img { width: 104px; height: 104px; }
+  .welcome-steps { margin: 0; }
+  .welcome-steps .tile { width: 48px; height: 48px; }
+}

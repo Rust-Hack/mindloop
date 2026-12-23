@@ -312,7 +312,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         <ol className="steps" aria-label={`Блок ${s.block + 1} из ${s.plan.length}`}>
           {s.plan.map((_, i) => <li key={i} className={i < s.block ? 'done' : i === s.block ? 'now' : ''} />)}
         </ol>
-        {prev && <p className="notice" data-testid="prev-block">Пауза. Прошлый блок: {TITLE[prev.task]}, верных {pct(prev.correct, prev.total)}.</p>}
+        {prev && <p className="notice" data-testid="prev-block">{note?.task === prev.task ? 'Пауза. Передохни, время не идёт.' : `Пауза. Прошлый блок: ${TITLE[prev.task]}, верных ${pct(prev.correct, prev.total)}.`}</p>}
         {note && <p className="ladder-note" data-testid="ladder-note">{TITLE[note.task]}: {note.text}</p>}
         <section className="block-card">
           <p className="hint" data-testid="block-count">Блок {s.block + 1} из {s.plan.length}</p>

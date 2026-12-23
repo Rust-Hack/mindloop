@@ -40,7 +40,7 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone, swap 
     <div className="task">
       <TaskTop n={round + 1} of={set.rounds.length} timer={{ on: phase === 'show', ms: set.showMs * speed, key: `${round}-${phase === 'show'}` }} />
       <p className="prompt" aria-live="polite">
-        {phase === 'show' ? 'Запоминай, где что стоит' : <><span>Где был <b>{glyphName(r.ask)}</b>?</span><Glyph id={r.ask} size={32} /></>}
+        {phase === 'show' ? 'Запомни, где что стоит' : <><span>Где был этот значок?</span><span className="ask-glyph" role="img" aria-label={glyphName(r.ask)}><Glyph id={r.ask} size={36} /></span></>}
       </p>
       <div
         className="find-grid"

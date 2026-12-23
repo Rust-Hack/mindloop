@@ -46,12 +46,12 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
     return (
       <div className="task center" data-testid="capsule-forecast">
         <Mascot pose="capsule" size={128} />
-        <h2>Сколько соберёшь завтра?</h2>
+        <h2>Сколько значков вспомнишь завтра?</h2>
         <div className="forecast">
           {Array.from({ length: pairs.length + 1 }, (_, n) => <button key={n} className="opt" data-forecast={n} onClick={() => choose(n)}>{n}</button>)}
         </div>
         <button className="link" onClick={() => choose(null)}>Без прогноза</button>
-        <p className="hint">Прогноз видишь только ты. Баллов за него нет.</p>
+        <p className="hint">Это догадка для себя: на счёт дня не влияет.</p>
       </div>
     )
   }

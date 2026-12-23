@@ -21,7 +21,7 @@ export function trainStats(blocks: SetRecord[], levels: Record<string, number>, 
   return order.flatMap((task) => {
     // «Где мигнуло» по прежним правилам с новым не складываем
     const rows = blocks.filter((b) => b.task === task && (task !== 'blink' || b.gen === BLINK_GEN))
-    const fit = rows.findLast((b) => b.fit)
+    const fit = rows.filter((b) => b.fit).pop()
     const first = fit ?? rows[0]
     if (!first) return []
     const lastDate = rows.reduce((m, r) => (r.date > m ? r.date : m), '')

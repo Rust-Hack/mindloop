@@ -22,6 +22,10 @@ interface TgWebApp {
   expand(): void
   disableVerticalSwipes?: () => void
   requestFullscreen?: () => void
+  initData?: string
+  requestWriteAccess?: (cb: (ok: boolean) => void) => void
+  addToHomeScreen?: () => void
+  checkHomeScreenStatus?: (cb: (status: string) => void) => void
   openTelegramLink?: (url: string) => void
   setHeaderColor?: (c: string) => void
   setBackgroundColor?: (c: string) => void
@@ -54,6 +58,27 @@ function app(): TgWebApp | null {
 }
 
 export const inTelegram = (): boolean => app() !== null
+
+export const platform = (): string => (app()?.platform ?? 'web').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20)
+/** Подписанная Telegram строка: по ней сервер узнаёт, кто открыл игру. */
+export const initData = (): string => app()?.initData ?? ''
+/** Telegram сам спрашивает, можно ли боту писать. Уже можно — окна нет. */
+export const askWrite = (): Promise<boolean> => new Promise((done) => {
+  const a = app()
+  if (!a?.requestWriteAccess) return done(false)
+  try { a.requestWriteAccess((ok) => done(ok === true)) } catch { done(false) }
+})
+
+/** Можно ли поставить значок игры на главный экран телефона (Bot API 8.0). `unknown` — можно, но стоит ли уже, телефон не знает. */
+export function homeIcon(cb: (canAdd: boolean) => void): void {
+  const a = app()
+  if (!a?.addToHomeScreen || !a.checkHomeScreenStatus || !(a.isVersionAtLeast?.('8.0') ?? false)) return cb(false)
+  try { a.checkHomeScreenStatus((s) => cb(s === 'missed' || s === 'unknown')) } catch { cb(false) }
+}
+/** Telegram сам спросит подтверждение. */
+export function addHomeIcon(): void {
+  try { app()?.addToHomeScreen?.() } catch { /* старый клиент */ }
+}
 
 /** `late` — скрипт догрузился, когда ждать уже перестали. */
 function loadScript(late: () => void): Promise<void> {

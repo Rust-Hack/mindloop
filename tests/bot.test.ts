@@ -1,22 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.ts'
-import { ABOUT, APP, BUTTONS, INVITE, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
+import { streakText, ABOUT, APP, BUTTONS, INVITE, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
 
-const env = { token: '1:test', supabaseUrl: 'https://x.supabase.co' }
+const env = { token: '1:test', supabaseUrl: 'https://x.supabase.co', dbKey: 'service' }
 const URL_ = 'https://x.supabase.co/functions/v1/mindloop-bot'
 interface Call { method: string; body: Record<string, unknown> }
 /** Поддельный Telegram: запоминает вызовы, `bad` — какие методы и с каким кодом отказать. */
-function fake(bad: Record<string, number> = {}, username = 'mindloop_brain_bot') {
+function fake(bad: Record<string, number> = {}, username = 'mindloop_brain_bot', base: Record<string, unknown> = { mindloop_remind_off: 'off', mindloop_remind_set: 'on' }) {
   const calls: Call[] = []
+  const db: Call[] = []
   const f = async (url: string, init: RequestInit): Promise<Response> => {
     const method = url.split('/').pop() as string
+    if (method in base) { db.push({ method, body: JSON.parse(init.body as string) as Record<string, unknown> }); return new Response(JSON.stringify(base[method]), { status: bad[method] ?? 200 }) }
     calls.push({ method, body: JSON.parse(init.body as string) as Record<string, unknown> })
     if (bad[method] === 0) throw new Error('нет сети')
     const code = bad[method] ?? 200
     return new Response(JSON.stringify({ ok: code === 200, result: method === 'getMe' ? { username } : {} }), { status: code })
   }
-  return { calls, f }
+  return { calls, db, f }
 }
 let id = 0
 const msg = (text: string | undefined, chat: Record<string, unknown> = { id: 7, type: 'private' }) => ({ update_id: ++id, message: { text, chat, from: { id: 7 } } })
@@ -124,4 +126,71 @@ it('тексты: влезают в Telegram, теги закрыты, карт�
   for (const t of Object.values(TEXTS)) { expect(t.length).toBeLessThan(4096); expect(t.replace(/<b>[^<]*<\/b>/g, '')).not.toMatch(/[<>&]/) }
   const name = PHOTO.replace('https://rust-hack.github.io/mindloop/', '').replace(/\?.*/, '')
   expect(readFileSync(`public/${name}`).length).toBeLessThan(5_000_000)
+})
+
+describe('напоминания', () => {
+  const NOW = Date.UTC(2026, 11, 23, 16)
+  const hmac = async (key: string | Uint8Array<ArrayBuffer>, text: string) => {
+    const k = await crypto.subtle.importKey('raw', typeof key === 'string' ? new TextEncoder().encode(key) : key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    return new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)))
+  }
+  const signed = async (token = env.token, at = NOW) => {
+    const q = new URLSearchParams({ user: JSON.stringify({ id: 42, first_name: 'Аня & К' }), auth_date: String(at / 1000), signature: 'x' })
+    const check = [...q].map(([k, v]) => `${k}=${v}`).sort().join('\n')
+    q.set('hash', [...(await hmac(await hmac('WebAppData', token), check))].map((b) => b.toString(16).padStart(2, '0')).join(''))
+    return q.toString()
+  }
+  const game = async (body: object, f: (u: string, i: RequestInit) => Promise<Response>) => {
+    const r = await handle(new Request(`${URL_}?game=1`, { method: 'POST', body: JSON.stringify(body) }), env, f, NOW)
+    expect(r.headers.get('Access-Control-Allow-Origin')).toBe(new URL(CONFIG.link).origin)
+    return ((await r.json()) as { status: string }).status
+  }
+  it('игра включает, обновляет и выключает; номер берём только из подписи Telegram', async () => {
+    const t = fake()
+    const initData = await signed()
+    expect(await game({ initData, act: 'on', played: '2026-12-23', streak: 4, capsule: '2026-12-23', p_tg: 1 }, t.f)).toBe('on')
+    expect(await game({ initData, act: 'state', played: 'чушь', streak: 1.5, capsule: null }, t.f)).toBe('on')
+    expect(await game({ initData, act: 'off' }, t.f)).toBe('off')
+    expect(t.db.map((c) => c.body)).toEqual([
+      { p_tg: 42, p_turn_on: true, p_played: '2026-12-23', p_streak: 4, p_capsule: '2026-12-23' },
+      { p_tg: 42, p_turn_on: false, p_played: null, p_streak: 0, p_capsule: null }, { p_tg: 42 },
+    ])
+    expect(t.calls).toEqual([])
+  })
+  it('подделка, старая подпись, мусор — отказ, базу не трогаем; база молчит — fail', async () => {
+    const t = fake()
+    const good = await signed()
+    for (const initData of [await signed('2:other'), await signed(env.token, NOW - 49 * 3_600_000), good.replace('42', '43'), '', undefined]) expect(await game({ initData, act: 'on' }, t.f)).toBe('denied')
+    expect(await handle(new Request(`${URL_}?game=1`, { method: 'POST', body: 'мусор' }), env, t.f, NOW).then((r) => r.json())).toEqual({ status: 'denied' })
+    expect(t.db).toEqual([])
+    expect(await game({ initData: good, act: 'on' }, fake({ mindloop_remind_set: 500 }).f)).toBe('fail')
+  })
+  const tick = (f: (u: string, i: RequestInit) => Promise<Response>, waits: number[] = []) =>
+    handle(new Request(`${URL_}?tick=1`, { method: 'POST', body: '{}' }), env, f, NOW, async (ms) => { waits.push(ms) }).then((r) => r.json())
+  it('расписание: пишет тем, кого назвала база; закрыл бота — выключаем', async () => {
+    const t = fake({}, undefined, { mindloop_remind_due: [{ tg_id: 1, what: 'capsule', streak: 0 }, { tg_id: 2, what: 'streak', streak: 21 }], mindloop_remind_off: 'off' })
+    expect(await tick(t.f)).toEqual({ status: 'ok', sent: 2 })
+    expect(t.calls.map((c) => [c.body.chat_id, c.body.text])).toEqual([[1, TEXTS.capsule], [2, streakText(21)]])
+    const b = fake({ sendMessage: 403 }, undefined, { mindloop_remind_due: [{ tg_id: 1, what: 'capsule', streak: 0 }], mindloop_remind_off: 'off' })
+    expect(await tick(b.f)).toEqual({ status: 'ok', sent: 0 })
+    expect(b.db[1]).toEqual({ method: 'mindloop_remind_off', body: { p_tg: 1 } })
+  })
+  it('много людей — по 25 в секунду; Telegram просит подождать — останавливаемся; базы нет — тихо', async () => {
+    const mindloop_remind_due = Array.from({ length: 60 }, (_, i) => ({ tg_id: i + 1, what: 'capsule', streak: 0 }))
+    const waits: number[] = []
+    expect(await tick(fake({}, undefined, { mindloop_remind_due }).f, waits)).toEqual({ status: 'ok', sent: 60 })
+    expect(waits).toEqual([1000, 1000])
+    const slow = fake({ sendMessage: 429 }, undefined, { mindloop_remind_due })
+    await tick(slow.f)
+    expect(slow.calls).toHaveLength(25)
+    expect(await tick(fake({ mindloop_remind_due: 500 }, undefined, { mindloop_remind_due: 'x' }).f)).toEqual({ status: 'ok', sent: 0 })
+  })
+  it('/stop: выключили — говорим; база молчит — просим повторить', async () => {
+    const t = fake({ mindloop_remind_off: 500 })
+    await post(msg('/stop'), t.f)
+    expect(t.calls[0]?.body.text).toBe(TEXTS.stopFail)
+  })
+  it('склонение дней', () => {
+    expect([1, 2, 5, 11, 21, 22, 112].map((n) => streakText(n).split('.')[0])).toEqual(['Серия — 1 день', 'Серия — 2 дня', 'Серия — 5 дней', 'Серия — 11 дней', 'Серия — 21 день', 'Серия — 22 дня', 'Серия — 112 дней'])
+  })
 })

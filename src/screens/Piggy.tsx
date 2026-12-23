@@ -377,6 +377,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
       {first ? <Scene pose="cards" title="Вспоминай сам"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && daily}
 
       <h3 className="sub" ref={what}>Что учить</h3>
+      {sets.length === 0 && <p className="hint small">Выбери один набор или сразу оба. Поменять можно в любой день.</p>}
       <ul className="sets" aria-label="Наборы">
         {SET_IDS.map((s) => {
           const n = recalledCount(save.cards, s)
@@ -391,7 +392,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
           )
         })}
       </ul>
-      <p className="hint small">{sets.length === 0 ? 'Выбери набор. Можно оба сразу, переключать можно в любой день.' : 'Можно выбрать оба набора сразу; нажми ещё раз, чтобы убрать.'}</p>
+      {sets.length > 0 && <p className="hint small">Можно выбрать оба набора сразу; нажми ещё раз, чтобы убрать.</p>}
 
       {pickFirst && daily}
     </main>

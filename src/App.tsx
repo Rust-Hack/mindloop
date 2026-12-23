@@ -19,9 +19,11 @@ import { Today, type Route } from './screens/Today'
 import { getFriends, getOld, getProgress, getSave, getTick, hasConflict, isFresh, patch, refresh, subscribe, TEST, today, WELCOME } from './state'
 import { setSoundEnabled } from './sound'
 import { sync } from './social'
+import { setScreen } from './report'
 import { wasBroken } from './storage'
 import { haptic, setHapticEnabled, takeLearn } from './telegram'
 import { Welcome } from './screens/Welcome'
+import { NEWS_KEY } from './lib/news'
 import { pendingInvite } from './social'
 import { copyOffer } from './backup'
 import { sfx } from './sound'
@@ -56,7 +58,8 @@ function newcomer(): boolean {
   if (TEST && !WELCOME) return false
   return !s.seenHowTo.welcome && isFresh() && !getProgress() && !getOld() && !pendingInvite() && !copyOffer() && !wasBroken()
 }
-const met = () => patch({ seenHowTo: { ...getSave().seenHowTo, welcome: true } })
+/** Познакомились: начал с этой версии, поэтому «Что нового» ему уже не нужно. */
+const met = () => patch({ seenHowTo: { ...getSave().seenHowTo, welcome: true, ...(isFresh() ? { [NEWS_KEY]: true } : {}) } })
 
 export default function App() {
   useSyncExternalStore(subscribe, getTick)
@@ -114,6 +117,7 @@ export default function App() {
   const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
   // Новый экран открывается сверху; только из разбора возвращаемся туда, где были.
   useLayoutEffect(() => { globalThis.scrollTo(0, scrollBack.current ?? 0); scrollBack.current = null }, [route])
+  useEffect(() => setScreen(route), [route])
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />

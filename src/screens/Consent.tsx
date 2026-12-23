@@ -19,10 +19,10 @@ export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
       <Mascot pose="friends" size={144} className="consent-hero" />
       <h2>Друзья</h2>
       <ul className="facts-list">
-        <li><b>Что увидят:</b> имя, квадраты и процент за вызов дня, серию.</li>
+        <li><b>Что увидят:</b> имя, серию, процент верных ответов и цветные отметки за вызов дня.</li>
         <li><b>Кто:</b> только друзья, которых добавишь сам.</li>
         <li><b>С какого дня:</b> с сегодняшнего. Прошлые дни не отправляем.</li>
-        <li><b>Останется у тебя:</b> пары на завтра, тренировки и «Копилка».</li>
+        <li><b>Останется у тебя:</b> капсула, тренировки и «Копилка».</li>
       </ul>
       {chat && (
         <label className="check">
@@ -33,7 +33,7 @@ export function Consent({ onDone }: { onDone: (enabled: boolean) => void }) {
       <p className="hint">Выключить и удалить себя можно в «Друзьях».</p>
       <div className="foot">
       {fail && <p role="alert">Telegram не ответил. Попробуй ещё раз.</p>}
-      <button className="btn" onClick={() => void yes()} disabled={busy}>{busy ? 'Включаю…' : 'Включить'}</button>
+      <button className="btn" onClick={() => void yes()} disabled={busy}>{busy ? 'Включаю…' : 'Включить друзей'}</button>
       <button className="btn secondary" onClick={no} disabled={busy}>Не сейчас</button>
       </div>
     </main>

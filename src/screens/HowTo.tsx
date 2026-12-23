@@ -13,7 +13,7 @@ const cell = (child?: ReactNode) => <div className="ex-cell">{child}</div>
 export const HOWTO: Record<string, HowToInfo> = {
   find: {
     title: 'Найди на месте',
-    line: 'Запомни, где какой значок стоит. Потом они исчезнут: нажми на место нужного.',
+    line: 'Запомни, где стоит каждый значок. Потом они исчезнут. Я покажу один, а ты нажмёшь на клетку, где он был.',
     example: (
       <div className="ex-two" role="img" aria-label="Пример: сначала видно, где стоят синий круг и оранжевая звезда; потом поле пустое, и надо нажать туда, где была звезда">
         <figure><div className="ex-grid">{cell()}{cell(<Glyph id="circle-blue" size={30} />)}{cell()}{cell()}{cell()}{cell(<Glyph id="star-orange" size={30} />)}</div><figcaption>Запомни</figcaption></figure>
@@ -23,7 +23,7 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
   blink: {
     title: 'Где мигнуло',
-    line: 'Смотри в центр. На миг появятся знак и кольца вокруг. Потом ответь на два вопроса: какой был знак и где стояло кольцо с прорезью сверху.',
+    line: 'Смотри в центр. На миг появятся плюс или крест, а вокруг кольца.\nЛови двоих: знак и кольцо с прорезью сверху, оно выделено в примере. Потом спрошу, какой был знак и где стояло кольцо.',
     example: (
       <div className="ex-blink" role="img" aria-label="Пример: в центре плюс, слева кольцо с прорезью сверху — его и ищем, справа прорезь сбоку">
         <span className="hit"><Ring gap={0} size={44} /></span><Sign id="plus" size={44} /><Ring gap={1} size={44} />
@@ -71,7 +71,7 @@ export const HOWTO: Record<string, HowToInfo> = {
   },
   capsule: {
     title: 'Капсула на завтра',
-    line: 'Три слова, у каждого свой значок. Сегодня придумай к ним картинку в голове, а завтра собери значки по памяти. Время не идёт.',
+    line: 'Запомни три пары: слово и значок. Придумай сценку, которая их связывает. Завтра попробуешь собрать значки по памяти. Время не идёт.',
     example: (
       <div className="ex-pair"><b>маяк</b><span>—</span><Glyph id="star-blue" size={44} /></div>
     ),

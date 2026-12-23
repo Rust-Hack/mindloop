@@ -7,7 +7,7 @@ export function Modal({ onClose, testId, children }: { onClose: () => void; test
   useEffect(() => { close.current = onClose })
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
-    const buttons = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
+    const buttons = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea') ?? [])]
     box.current?.focus()
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { close.current(); return }

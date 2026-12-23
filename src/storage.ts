@@ -61,12 +61,14 @@ export interface SaveData {
   hapticOn: boolean
   backup: { id: string } | null
   backupAsked: boolean
+  /** Версия 1.8: напоминания бота включены (сам список — на сервере). */
+  remind: boolean
 }
 
 export const emptySave = (): SaveData => ({
   v: 1, schema: SCHEMA, days: {}, progress: null, old: null, soundOn: true, seenHowTo: {},
   training: emptyTraining(), cards: [], piggy: emptyPiggy(), probes: [], capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false, misses: [], friends: emptyFriends(), pilot: null,
-  hapticOn: true, backup: null, backupAsked: false,
+  hapticOn: true, backup: null, backupAsked: false, remind: false,
 })
 
 let memory: SaveData | null = null
@@ -407,6 +409,7 @@ function parse(raw: string | null): SaveData | null {
       hapticOn: x.hapticOn !== false,
       backup: isObj(x.backup) && typeof x.backup.id === 'string' && x.backup.id ? { id: x.backup.id } : null,
       backupAsked: x.backupAsked === true,
+      remind: x.remind === true,
     }
   } catch {
     return null
@@ -416,7 +419,7 @@ function parse(raw: string | null): SaveData | null {
 /** Разобрать чужой текст сохранения (копию из облака) теми же правилами. */
 export const readSave = (raw: string): SaveData | null => parse(raw)
 
-const clone = (s: SaveData): SaveData => structuredClone(s)
+const clone = (s: SaveData): SaveData => JSON.parse(JSON.stringify(s)) as SaveData // structuredClone нет на iOS до 15.4
 
 export function loadSave(): SaveData {
   if (persist) {

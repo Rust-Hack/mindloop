@@ -80,7 +80,7 @@ export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDo
   return (
     <div className="task blink" data-testid="blink" data-phase={phase} data-answer={TEST && (phase === 'sign' || phase === 'place') ? `${r.sign}:${r.dir}` : undefined}>
       <TaskTop n={round + 1} of={set.rounds.length} />
-      <p className="prompt" role="status">{line}</p>
+      <p className={phase === 'sign' ? 'prompt off' : 'prompt'} role="status">{line}</p>
       <div className="blink-field">
         <div className="blink-center">
           {phase === 'intro' && <span className="blink-dot" />}
@@ -98,14 +98,19 @@ export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDo
             </button>
           )
         })}
-      </div>
-      {/* Низ всегда одной высоты: пока смотрим — что ловить, потом ответ про знак, потом образец кольца. */}
-      <div className="blink-foot">
-        {phase === 'sign' ? (
-          <div className="opts2 blink-signs">
-            {SIGNS.map((id) => <button key={id} className="opt" data-sign={id} onClick={() => pickSign(id)}><Sign id={id} size={32} />{SIGN_NAME[id]}</button>)}
+        {/* Вопрос про знак — там же, где он мигнул, вместе с ответами: глаз никуда не бежит. */}
+        {phase === 'sign' && (
+          <div className="blink-ask">
+            <p aria-hidden="true">{line}</p>
+            <div className="opts2 blink-signs">
+              {SIGNS.map((id) => <button key={id} className="opt" data-sign={id} onClick={() => pickSign(id)}><Sign id={id} size={32} />{SIGN_NAME[id]}</button>)}
+            </div>
           </div>
-        ) : phase === 'place' ? <p className="blink-key"><span className="hit"><Ring gap={GAP_UP} size={32} /></span>Нажми на его место</p>
+        )}
+      </div>
+      {/* Низ всегда одной высоты: пока смотрим — что ловить, потом образец кольца. */}
+      <div className="blink-foot">
+        {phase === 'sign' ? null : phase === 'place' ? <p className="blink-key"><span className="hit"><Ring gap={GAP_UP} size={32} /></span>Нажми на его место</p>
           : phase !== 'result' ? <p className="blink-key"><span>Поймай знак в центре и кольцо</span><span className="hit"><Ring gap={GAP_UP} size={32} /></span></p> : null}
       </div>
     </div>

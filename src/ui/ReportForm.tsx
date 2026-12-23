@@ -1,0 +1,29 @@
+import { useState } from 'react'
+import { NOTE_MAX } from '../lib/report'
+import { sendNote } from '../report'
+import { Modal } from './Modal'
+
+const FAIL = { full: 'Сегодня пришло очень много сообщений. Попробуй завтра.', fail: 'Не отправилось: нет связи. Текст на месте, попробуй ещё раз.' }
+
+/** «Написать о проблеме»: текст и одна кнопка. Не отправилось — написанное остаётся. */
+export function ReportForm({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [st, setSt] = useState<'' | 'busy' | 'ok' | 'full' | 'fail'>('')
+  if (st === 'ok') return (
+    <Modal onClose={onClose} testId="report-dialog">
+      <h2 id="exit-title">Спасибо!</h2>
+      <p>Сообщение дошло. Разберёмся и поправим.</p>
+      <button className="btn" onClick={onClose}>Закрыть</button>
+    </Modal>
+  )
+  return (
+    <Modal onClose={onClose} testId="report-dialog">
+      <h2 id="exit-title">Что не так?</h2>
+      <textarea className="note" aria-label="Что случилось" placeholder="Что ты делал и что пошло не так" rows={4} maxLength={NOTE_MAX} value={text} onChange={(e) => setText(e.target.value)} />
+      <p className="hint small">Придёт только текст, версия игры и вид телефона. Имени и номера мы не увидим, поэтому ответить не сможем.</p>
+      {(st === 'full' || st === 'fail') && <p role="alert">{FAIL[st]}</p>}
+      <button className="btn" disabled={st === 'busy' || text.trim() === ''} onClick={() => { setSt('busy'); void sendNote(text).then(setSt) }}>{st === 'busy' ? 'Отправляю…' : 'Отправить'}</button>
+      <button className="btn secondary" onClick={onClose}>Отмена</button>
+    </Modal>
+  )
+}

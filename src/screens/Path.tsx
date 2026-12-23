@@ -47,7 +47,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
         <p className="lead small">{week.lines.join(' ')}</p>
         {total.points.length >= 4 && (
           <div className="chart-card" data-testid="path-total">
-            <h3>Верных ответов в вызове <span className="hint">{total.weekly ? 'по неделям' : 'по дням'}</span> <b className="last">{lastValue(total.points)}</b></h3>
+            <h3>Верные ответы <span className="hint">{total.weekly ? 'по неделям' : 'по дням'}</span> <b className="last">{lastValue(total.points)}</b></h3>
             <Chart points={total.points} title="Верных ответов в вызове" />
           </div>
         )}
@@ -92,7 +92,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
                   {points.length === 0 ? <p className="hint">Пока нет ответов.</p>
                     : points.length < 4 ? <ul className="chips">{points.map((p) => <li key={p.label}>{p.label}: <b>{Math.round(p.value)}%</b></li>)}</ul>
                     : <Chart points={points} title={`Мои результаты: ${s.title}`} />}
-                  {same && <p className="hint" data-testid="same-level">{sameLevelText(same)}</p>}
+                  {same && <p className="hint" data-testid="same-level">{sameLevelText(same).replace(/ — /g, '\u00a0—\u00a0').replace(/ из /g, '\u00a0из\u00a0')}</p>}
                 </section>
               )
             })}

@@ -18,6 +18,8 @@ const q = new URLSearchParams(globalThis.location?.search ?? '')
 export const TEST = q.get('test') === '1'
 /** Проверка первого знакомства: в тестовом режиме оно само не показывается. */
 export const WELCOME = TEST && q.get('welcome') === '1'
+/** Тестовый режим: `&news=1` — показывать «Что нового» (в остальных проверках его нет). */
+export const NEWS = !TEST || q.get('news') === '1'
 let dateOverride: string | null = TEST && isDateKey(q.get('date')) ? q.get('date') : null
 /** `&persist=1` — тестовый режим с настоящим сохранением (для проверки перезагрузки страницы). */
 export const PERSIST = TEST && q.get('persist') === '1'
@@ -124,8 +126,8 @@ export function applyCopy(next: SaveData): boolean {
 }
 /** Начать с чистого листа: остаются друзья и настройки, прогресса нет. */
 export function eraseProgress(): void {
-  const { friends, soundOn, hapticOn } = save
-  store({ ...emptySave(), friends, soundOn, hapticOn, backupAsked: true })
+  const { friends, soundOn, hapticOn, remind } = save
+  store({ ...emptySave(), friends, soundOn, hapticOn, remind, backupAsked: true })
   emit()
 }
 
@@ -442,7 +444,7 @@ if (TEST) {
     setClock(t) { clock = t; refresh() },
     /** Записать текущее состояние в хранилище (для проверок перезагрузки). */
     setSaved() { writeSave(save) },
-    save: () => structuredClone(save),
+    save: () => JSON.parse(JSON.stringify(save)) as SaveData,
     reset() { save = emptySave(); emit() },
     loadDemo(includeToday = false) {
       const days = demoDays(today(), 12)

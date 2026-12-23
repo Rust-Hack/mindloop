@@ -91,6 +91,7 @@ export interface Client {
   accept(me: Me, code: string): Promise<NetResult<{ status: string; name?: string }>>
   friends(me: Me): Promise<NetResult<FriendsToday>>
   deleteMe(me: Me): Promise<NetResult<string>>
+  report(kind: 'note' | 'error', version: string, screen: string, platform: string, body: string): Promise<NetResult<string>>
 }
 
 export function createClient(cfg: NetConfig): Client {
@@ -109,6 +110,7 @@ export function createClient(cfg: NetConfig): Client {
       return f ? { ok: true, data: f } : { ok: false, error: isObj(r.data) && r.data.status === 'forbidden' ? 'denied' : 'bad' }
     },
     deleteMe: (me) => call('mindloop_delete_me', { p_device: me.device, p_secret: me.secret }),
+    report: (kind, version, screen, platform, body) => call('mindloop_report', { p_kind: kind, p_version: version, p_screen: screen, p_platform: platform, p_body: body }),
   }
 }
 

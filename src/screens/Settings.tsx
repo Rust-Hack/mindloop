@@ -4,11 +4,13 @@ import { copyDays, readHead, restore, state as copy, turnOff, turnOn, type CopyH
 import { RESTORED } from '../lib/copyText'
 import { dayMonth } from '../lib/dates'
 import { eraseProgress, getSave, patch } from '../state'
-import { haptic, hasCloud, inTelegram, setHapticEnabled } from '../telegram'
+import { addHomeIcon, haptic, hasCloud, homeIcon, inTelegram, setHapticEnabled } from '../telegram'
 import { setSoundEnabled } from '../sound'
 import { Head } from '../ui/Head'
 import { Modal } from '../ui/Modal'
 import { Row, Rows } from '../ui/Rows'
+import { canRemind, remindOff, remindOn } from '../remind'
+import { ReportForm } from '../ui/ReportForm'
 
 function Toggle({ title, sub, on, busy, onClick, id }: { title: string; sub?: string; on: boolean; busy?: boolean; onClick: () => void; id: string }) {
   return (
@@ -78,6 +80,15 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
     setErase(false)
     onBack()
   }
+  const [icon, setIcon] = useState(false)
+  useEffect(() => homeIcon(setIcon), [])
+  const [writing, setWriting] = useState(false)
+  const remind = async () => {
+    setBusy(true); setMsg('')
+    const r = save.remind ? ((await remindOff()) ? 'off' : 'fail') : await remindOn()
+    setBusy(false)
+    setMsg(r === 'ok' ? 'Готово. Напомню вечером, если сегодня ещё не играл.' : r === 'off' ? 'Напоминания выключены.' : r === 'no' ? 'Telegram не разрешил боту писать, поэтому напоминания не включились.' : 'Нет связи, ничего не изменилось. Попробуй ещё раз.')
+  }
   const sub = !cloud ? 'Работает, когда игра открыта в Telegram' : !on ? 'Чтобы серия и уровни не пропали вместе с телефоном' : busy ? 'Сохраняю…' : head && !other ? `Последняя — ${dayMonth(head.date)}, ${copyDays(head.days)}` : copy.last === 'fail' ? 'Пока не дошла: нет связи с облаком' : 'Включена'
 
   return (
@@ -87,6 +98,7 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
         <Toggle id="set-sound" title="Звук" on={save.soundOn} onClick={sound} />
         {inTelegram() && <Toggle id="set-haptic" title="Вибрация" on={save.hapticOn} onClick={vibro} />}
         <Toggle id="set-copy" title="Копия в облаке Telegram" sub={sub} on={on} busy={busy || !cloud} onClick={() => void toggle()} />
+        {canRemind() && <Toggle id="set-remind" title="Напоминания" sub="Вечером, около 19:00 по Минску, не чаще раза в день. Не играешь три дня — замолчу" on={save.remind} busy={busy} onClick={() => void remind()} />}
       </Rows>
       {other && (
         <div className="notice" data-testid="copy-other">
@@ -99,11 +111,14 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
       )}
       <p className="hint status" role="status">{msg}</p>
       <Rows>
+        {icon && <Row title="Значок на экран телефона" sub="Открывать игру одним касанием" testId="set-icon" onClick={addHomeIcon} />}
+        <Row title="Написать о проблеме" sub="Что-то сломалось или непонятно" testId="set-report" onClick={() => setWriting(true)} />
         <Row title="Как это работает" testId="set-about" onClick={onAbout} />
         <Row title="Итоги теста за 14 дней" sub="Посмотреть, как идёт игра, по числам" testId="pilot-open" onClick={onPilot} />
       </Rows>
       <button className="link danger" data-testid="erase" onClick={() => setErase(true)}>Начать с чистого листа</button>
       <p className="hint version">Mindloop {CONFIG.version}</p>
+      {writing && <ReportForm onClose={() => setWriting(false)} />}
       {erase && (
         <Modal onClose={() => setErase(false)} testId="erase-dialog">
           <h2 id="exit-title">Стереть прогресс?</h2>

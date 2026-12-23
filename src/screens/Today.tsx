@@ -4,7 +4,8 @@ import { dayMonth, plural, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks, wasBroken } from '../storage'
-import { capsuleWaits, dropOld, getFriends, getOld, getProgress, getSave, getStreak, patch, saveLost, TEST, today, yesterdayRecord } from '../state'
+import { NEWS, capsuleWaits, dropOld, getFriends, getOld, getProgress, getSave, getStreak, patch, saveLost, TEST, today, yesterdayRecord } from '../state'
+import { NEWS_KEY, NEWS_TEXT, hasNews } from '../lib/news'
 import { setSoundEnabled } from '../sound'
 import { pendingInvite, skipInvite } from '../social'
 import { copyDays, copyOffer, dropOffer, restore, state as copyState } from '../backup'
@@ -131,6 +132,13 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
       )}
 
       {news && <p className="notice" data-testid="friends-notice">{news}</p>}
+
+      {NEWS && hasNews(save, date) && (
+        <div className="notice" data-testid="whats-new">
+          <p><b>Что нового.</b> {NEWS_TEXT}</p>
+          <button className="link" onClick={() => patch({ seenHowTo: { ...save.seenHowTo, [NEWS_KEY]: true } })}>Понятно</button>
+        </div>
+      )}
 
       {!done && played.size >= 3 && hasCloud() && !save.backup && !save.backupAsked && (
         <div className="notice" data-testid="copy-hint">

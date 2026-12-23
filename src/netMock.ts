@@ -70,6 +70,7 @@ function handle(fn: string, b: Record<string, unknown>): unknown {
     const p = s.players[id] as MPlayer
     return done({ status: 'ok', name: p.name, invite: p.invite })
   }
+  if (fn === 'mindloop_report') return 'ok'
   const bad = auth()
   if (bad) return fn === 'mindloop_friends_today' || fn === 'mindloop_accept_invite' ? { status: bad } : bad
   if (fn === 'mindloop_submit') {

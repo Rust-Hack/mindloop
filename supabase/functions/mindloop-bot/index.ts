@@ -1,7 +1,9 @@
 // Ответы бота Mindloop в личном чате: /start (картинка), /help, /invite, /privacy, /stop и подсказка на любой другой текст.
 // Supabase Edge Function «mindloop-bot», один файл: его целиком вставляют в редактор функций, его же гоняет tests/bot.test.ts.
-// Только отвечает: сам никому не пишет, в базу не ходит, сообщения не сохраняет и не логирует.
-// Единственный секрет — MINDLOOP_BOT_TOKEN (кладёт владелец: Edge Functions → Secrets). Секрет вебхука выводится из него.
+// Сам пишет только тем, кто включил напоминания в игре: не чаще раза в день (кому и когда — решает база, mindloop-2.sql).
+// Сообщения не сохраняет и не логирует. Секрет MINDLOOP_BOT_TOKEN кладёт владелец (Edge Functions → Secrets), секрет вебхука выводится из него;
+// ключ базы SUPABASE_SERVICE_ROLE_KEY функция получает от Supabase сама.
+// Адреса: POST — Telegram; POST ?game=1 — игра (подпись Telegram внутри); POST ?tick=1 — расписание.
 // Включение: открыть адрес функции с ?setup=1. Пока токена нет — «not_configured».
 
 export const APP = 'https://t.me/mindloop_brain_bot?startapp'
@@ -15,9 +17,17 @@ export const TEXTS = {
   start: 'В <b>Mindloop</b> каждый день три задания на память, внимание и счёт. Один вызов занимает около 4 минут.\n\nСегодня спрячь три значка в капсулу. Завтра попробуй их вспомнить.',
   help: '<b>Вызов дня.</b> Нажми «Играть» и пройди три задания. Сегодня они у всех одинаковые, поэтому можно сравнить результаты с друзьями.\n\n<b>Капсула.</b> Спрячь три значка сегодня и попробуй вспомнить их завтра.\n\n<b>Копилка.</b> Открой карточку со словом или столицей, ответь про себя и нажми «Показать ответ».\n\nСвои результаты найдёшь в разделе «Мой путь».',
   invite: 'Отправь другу ссылку на игру. Сегодня у вас будут одинаковые задания, и результаты можно сравнить.',
-  privacy: 'Бот отвечает на сообщения в личном чате и не сохраняет их. Прогресс и карточки хранятся на твоём устройстве. Включишь копию в «Настройках» — она ляжет ещё и в твоё личное облако Telegram.\n\nЕсли подключишь друзей, на сервер уйдут имя, номер игрока, серия и результат вызова. Если отдельно включишь показ в чате — ещё и номер чата.\n\nИтоги теста ты проверяешь и отправляешь сам.',
-  stop: 'Mindloop отвечает, только когда ты ему пишешь. Напоминаний и рассылок сейчас нет.',
+  privacy: 'Бот отвечает на сообщения в личном чате и не сохраняет их. Прогресс и карточки хранятся на твоём устройстве. Включишь копию в «Настройках» — она ляжет ещё и в твоё личное облако Telegram.\n\nЕсли подключишь друзей, на сервер уйдут имя, номер игрока, серия и результат вызова. Если отдельно включишь показ в чате — ещё и номер чата.\n\nВключишь напоминания — сохраним твой номер в Telegram, день последней игры, серию и день капсулы. Выключишь — удалим.\n\nЕсли напишешь о проблеме из игры или в ней случится ошибка, придёт текст, версия и экран, без имени и номера. Итоги теста ты проверяешь и отправляешь сам.',
+  stop: 'Напоминания выключены. Включить их снова можно в игре: «Настройки» → «Напоминания».',
+  stopFail: 'Сейчас не получилось выключить напоминания. Отправь /stop ещё раз через минуту.',
+  capsule: 'Твоя капсула ждёт. Попробуешь вспомнить, что в ней?\n\nВыключить напоминания: /stop',
   other: 'Чтобы сыграть, нажми «Играть». Правила и Копилка — в /help.',
+}
+/** Напоминание о серии: число дней подставляем со склонением. */
+export function streakText(n: number): string {
+  const d = n % 10, h = n % 100
+  const w = h > 10 && h < 15 ? 'дней' : d === 1 ? 'день' : d > 1 && d < 5 ? 'дня' : 'дней'
+  return `Серия — ${n} ${w}. Сегодняшний вызов ещё не сыгран, он занимает около 4 минут.\n\nВыключить напоминания: /stop`
 }
 /** Тексты профиля: длинный виден в пустом чате, короткий — в профиле бота. */
 export const ABOUT = {
@@ -34,15 +44,17 @@ export const BUTTONS: Record<keyof typeof TEXTS, Button[]> = {
   invite: [{ text: 'Выбрать чат', url: SHARE }],
   privacy: [],
   stop: [],
+  stopFail: [],
+  capsule: [{ text: 'Открыть игру', url: APP }],
   other: [PLAY],
 }
 const keys = (k: keyof typeof TEXTS) => (BUTTONS[k].length > 0 ? { reply_markup: { inline_keyboard: BUTTONS[k].map((b) => [b]) } } : {})
 const COMMANDS = [
   { command: 'start', description: 'Начать' }, { command: 'help', description: 'Как играть' },
-  { command: 'invite', description: 'Позвать друга' }, { command: 'privacy', description: 'Данные и приватность' },
+  { command: 'invite', description: 'Позвать друга' }, { command: 'privacy', description: 'Данные и приватность' }, { command: 'stop', description: 'Выключить напоминания' },
 ]
 
-export interface Env { token: string; supabaseUrl: string }
+export interface Env { token: string; supabaseUrl: string; /** Ключ базы: с ним видны только функции напоминаний. */ dbKey?: string }
 type Fetch = (url: string, init: RequestInit) => Promise<Response>
 interface Message { text?: unknown; chat?: { id?: unknown; type?: unknown }; from?: { is_bot?: unknown } }
 
@@ -71,6 +83,18 @@ async function tg(env: Env, method: string, body: object, f: Fetch): Promise<{ o
     return { ok: false, code: 0 }
   }
 }
+/** Вызов функции базы. null — база не ответила. */
+async function db<T>(env: Env, fn: string, body: object, f: Fetch): Promise<T | null> {
+  if (!env.dbKey) return null
+  try {
+    const headers: Record<string, string> = { apikey: env.dbKey, 'Content-Type': 'application/json' }
+    if (env.dbKey.startsWith('eyJ')) headers.Authorization = `Bearer ${env.dbKey}`
+    const r = await f(`${env.supabaseUrl.replace(/\/+$/, '')}/rest/v1/rpc/${fn}`, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(7000) })
+    return r.ok ? ((await r.json()) as T) : null
+  } catch {
+    return null
+  }
+}
 const say = (env: Env, chat: number, k: keyof typeof TEXTS, f: Fetch) =>
   tg(env, 'sendMessage', { chat_id: chat, text: TEXTS[k], parse_mode: 'HTML', link_preview_options: { is_disabled: true }, ...keys(k) }, f)
 
@@ -93,12 +117,69 @@ async function onMessage(m: Message, env: Env, f: Fetch, now: number): Promise<v
     if (!r.ok && ![0, 403, 429].includes(r.code)) await say(env, chat, 'start', f)
     return
   }
-  if (cmd === 'help' || cmd === 'invite' || cmd === 'privacy' || cmd === 'stop') { await say(env, chat, cmd, f); return }
+  if (cmd === 'stop') { await say(env, chat, (await db(env, 'mindloop_remind_off', { p_tg: chat }, f)) === 'off' ? 'stop' : 'stopFail', f); return }
+  if (cmd === 'help' || cmd === 'invite' || cmd === 'privacy') { await say(env, chat, cmd, f); return }
   if (typeof m.text !== 'string') return // фото, стикеры, голосовые пропускаем
   if (now - (hinted.get(chat) ?? -HINT_MS) < HINT_MS) return
   if (hinted.size > 5000) hinted.clear()
   hinted.set(chat, now)
   await say(env, chat, 'other', f)
+}
+
+const hmac = async (key: Uint8Array<ArrayBuffer>, text: string): Promise<Uint8Array<ArrayBuffer>> => {
+  const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)))
+}
+const SIGNED_FOR_MS = 48 * 3_600_000
+/** Кто открыл игру: номер из строки, подписанной Telegram. null — подпись не сошлась или старше двух суток. */
+export async function userOf(initData: unknown, token: string, now: number): Promise<number | null> {
+  if (typeof initData !== 'string' || initData.length > 8000) return null
+  const q = new URLSearchParams(initData)
+  const hash = q.get('hash')
+  q.delete('hash')
+  const check = [...q].map(([k, v]) => `${k}=${v}`).sort().join('\n')
+  const sig = await hmac(await hmac(new TextEncoder().encode('WebAppData'), token), check)
+  if (!same(hash, [...sig].map((b) => b.toString(16).padStart(2, '0')).join(''))) return null
+  const age = now - Number(q.get('auth_date')) * 1000
+  if (!(age > -300_000 && age < SIGNED_FOR_MS)) return null
+  try {
+    const id = (JSON.parse(q.get('user') ?? 'null') as { id?: unknown } | null)?.id
+    return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null
+  } catch { return null }
+}
+
+const CORS = { 'Access-Control-Allow-Origin': new URL(GAME).origin, Vary: 'Origin' }
+const day = (x: unknown): string | null => (typeof x === 'string' && /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x) ? x : null)
+/** Игра включает, обновляет или выключает напоминания. Ответ: {status: on / off / denied / fail}. */
+async function onGame(req: Request, env: Env, f: Fetch, now: number): Promise<Response> {
+  const answer = (status: string) => new Response(JSON.stringify({ status }), { headers: { 'Content-Type': 'application/json', ...CORS } })
+  let b: Record<string, unknown>
+  try { b = ((await req.json()) ?? {}) as Record<string, unknown> } catch { return answer('denied') }
+  const user = await userOf(b.initData, env.token, now)
+  if (user === null) return answer('denied')
+  const r = b.act === 'off' ? await db<string>(env, 'mindloop_remind_off', { p_tg: user }, f)
+    : await db<string>(env, 'mindloop_remind_set', { p_tg: user, p_turn_on: b.act === 'on', p_played: day(b.played), p_streak: typeof b.streak === 'number' && Number.isInteger(b.streak) ? Math.max(0, Math.min(3650, b.streak)) : 0, p_capsule: day(b.capsule) }, f)
+  return answer(r === 'on' || r === 'off' ? r : 'fail')
+}
+
+const BATCH = 25
+const TICK = 500
+interface Due { tg_id: number; what: string; streak: number }
+/** Расписание: база говорит, кому сегодня ещё не писали. По 25 в секунду — предел Telegram на рассылку 30. */
+async function onTick(env: Env, f: Fetch, wait: (ms: number) => Promise<unknown>): Promise<Response> {
+  const due = (await db<Due[]>(env, 'mindloop_remind_due', { p_max: TICK }, f)) ?? []
+  let sent = 0
+  for (let i = 0; i < due.length; i += BATCH) {
+    if (i > 0) await wait(1000)
+    const codes = await Promise.all(due.slice(i, i + BATCH).map(async (d) => {
+      const r = d.what === 'streak' ? await tg(env, 'sendMessage', { chat_id: d.tg_id, text: streakText(d.streak), ...keys('capsule') }, f) : await say(env, d.tg_id, 'capsule', f)
+      if (r.ok) sent++
+      else if (r.code === 403) await db(env, 'mindloop_remind_off', { p_tg: d.tg_id }, f) // бота закрыли: больше не пишем
+      return r.code
+    }))
+    if (codes.includes(429)) break // просят притормозить: остальным напомним завтра
+  }
+  return json({ status: 'ok', sent })
 }
 
 async function setup(env: Env, f: Fetch, now: number): Promise<Response> {
@@ -121,10 +202,13 @@ async function setup(env: Env, f: Fetch, now: number): Promise<Response> {
   return json({ status: 'ok', commands: commands.ok, menu: menu.ok, description: description.ok, short: short.ok })
 }
 
-export async function handle(req: Request, env: Env, f: Fetch = fetch, now = Date.now()): Promise<Response> {
+export async function handle(req: Request, env: Env, f: Fetch = fetch, now = Date.now(), wait: (ms: number) => Promise<unknown> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<Response> {
   if (!env.token) return json({ status: 'not_configured' })
-  if (req.method === 'GET' && new URL(req.url).searchParams.get('setup') === '1') return setup(env, f, now)
+  const q = new URL(req.url).searchParams
+  if (req.method === 'GET' && q.get('setup') === '1') return setup(env, f, now)
   if (req.method !== 'POST') return json({ status: 'bad_request' }, 405)
+  if (q.get('game') === '1') return onGame(req, env, f, now)
+  if (q.get('tick') === '1') return onTick(env, f, wait)
   if (!same(req.headers.get('x-telegram-bot-api-secret-token'), await webhookSecret(env.token))) return json({ status: 'forbidden' }, 401)
   // Дальше всегда 200: иначе Telegram будет присылать то же самое снова и снова.
   try {
@@ -140,4 +224,4 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch, now = Dat
 
 interface DenoLike { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void }
 const deno = (globalThis as { Deno?: DenoLike }).Deno
-deno?.serve((req) => handle(req, { token: deno.env.get('MINDLOOP_BOT_TOKEN') ?? '', supabaseUrl: deno.env.get('SUPABASE_URL') ?? '' }))
+deno?.serve((req) => handle(req, { token: deno.env.get('MINDLOOP_BOT_TOKEN') ?? '', supabaseUrl: deno.env.get('SUPABASE_URL') ?? '', dbKey: deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '' }))

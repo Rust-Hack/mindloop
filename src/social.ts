@@ -33,6 +33,12 @@ export function client(): Promise<Client | null> {
 
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('')
 
+/** Случайный номер вида uuid v4; `crypto.randomUUID` нет на iOS до 15.4. */
+const newId = (): string => {
+  const h = randomHex(16)
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20)}`
+}
+
 export const defaultName = (): string => cleanName((TEST ? TEST_TGNAME : tgFirstName()) ?? '') || 'Игрок'
 export const chatNow = (): string | null => (TEST ? TEST_CHAT : chatInstance())
 
@@ -166,7 +172,7 @@ async function run(): Promise<void> {
     const r = await c.register(me, f.name || defaultName())
     if (!r.ok) return
     if (r.data.status === 'forbidden') { // чужой секрет на этом номере: заводим нового игрока
-      me = { device: crypto.randomUUID(), secret: randomHex(16) }
+      me = { device: newId(), secret: randomHex(16) }
       f = upd({ device: me.device, secret: me.secret, invite: '' }, false)
       saveCloud()
       return void (await run())
@@ -202,7 +208,7 @@ export async function enableFriends(showInChat = false, auto = false): Promise<b
     const c = await cloudRead(CLOUD_KEY)
     if (!c.ok && hasCloud()) return false // облако молчит: новая личность затёрла бы прежнюю вместе с друзьями
     if (auto && getFriends().on !== null) return true // пока облако отвечало, игрок сам решил
-    f = upd({ ...(parseMe(c.ok ? c.value : null) ?? { device: crypto.randomUUID(), secret: randomHex(16), name: defaultName() }), invite: '' }, false)
+    f = upd({ ...(parseMe(c.ok ? c.value : null) ?? { device: newId(), secret: randomHex(16), name: defaultName() }), invite: '' }, false)
   }
   const chat = showInChat ? chatNow() : null
   upd({ on: true, since: f.since || today(), ...(chat ? { chats: [...new Set([...f.chats, chat])] } : {}) })
