@@ -26,8 +26,37 @@
     <style>
       html { background: #f2f7f6; }
       @media (prefers-color-scheme: dark) { html { background: #0d1c20; } }
-      .boot { position: fixed; inset: 0; margin: auto; border-radius: 24px; }
+      .boot { position: fixed; top: 50%; left: 50%; margin: -88px 0 0 -48px; border-radius: 24px; }
+      .boot-say { position: fixed; top: 50%; left: 16px; right: 16px; margin-top: 24px; text-align: center; font: 17px/1.4 -apple-system, system-ui, Roboto, sans-serif; color: #17302f; }
+      .boot-say button { display: block; width: 100%; max-width: 320px; min-height: 52px; margin: 16px auto 0; border: 0; border-radius: 16px; background: #0b6b68; color: #fff; font: inherit; font-weight: 600; }
+      @media (prefers-color-scheme: dark) { .boot-say { color: #eef7f5; } .boot-say button { background: #7fe0cf; color: #0d1c20; } }
     </style>
+    <script>
+      // Игра не загрузилась или грузится долго: вместо вечной заставки — понятные слова и кнопка. Старый синтаксис нарочно: работает на любом телефоне.
+      (function () {
+        var failed = false
+        function say(text, button) {
+          if (!document.querySelector('.boot')) return // игра уже на экране
+          var box = document.querySelector('.boot-say')
+          if (!box) { box = document.createElement('div'); box.className = 'boot-say'; box.setAttribute('role', 'status'); document.getElementById('root').appendChild(box) }
+          box.textContent = text
+          if (!button) return
+          var b = document.createElement('button')
+          b.textContent = 'Открыть заново'
+          b.onclick = function () { location.reload() }
+          box.appendChild(b)
+        }
+        function fail() { failed = true; say('Игра не загрузилась. Проверь связь и открой её заново. Прогресс на месте.', true) }
+        window.addEventListener('error', function (e) {
+          var t = e.target
+          if (t && t !== window && !(t.tagName === 'SCRIPT' && t.type === 'module')) return
+          if (document.body && document.querySelector('.boot')) fail()
+          else document.addEventListener('DOMContentLoaded', fail)
+        }, true)
+        setTimeout(function () { if (!failed) say('Загружаю игру…') }, 3000)
+        setTimeout(function () { if (!failed) say('Связь медленная, игра ещё загружается. Можно подождать или открыть заново.', true) }, 15000)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"><img class="boot" src="%BASE_URL%apple-touch-icon.png" width="96" height="96" alt="" /></div>

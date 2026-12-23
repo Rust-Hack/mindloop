@@ -227,6 +227,16 @@ describe('приглашение в друзья', () => {
     expect(links()).toBe(1)
   })
 
+  it('база молчит: «Друзья» сдаются после первого же запроса, а не ждут каждый по очереди', async () => {
+    const a = await player('Аня')
+    const g = await launch(a.box, 'Аня')
+    g.st.setFriends({ ...g.st.getFriends(), invite: '' }, false)
+    let asked = 0
+    Object.defineProperty(g.net, 'offline', { get: () => { asked++; return true } })
+    expect(await g.so.loadFriends()).toEqual({ ok: false, error: 'offline' })
+    expect(asked).toBe(1)
+  })
+
   it('два ответа одновременно: у каждого приглашения свой', async () => {
     const [a, c, b] = [await player('Аня'), await player('Вера'), await player('Боря')]
     const g = await launch(b.box, 'Боря', a.code)

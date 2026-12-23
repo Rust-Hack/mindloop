@@ -2,7 +2,7 @@
 // Всё, что идёт в сеть, не мешает игре: ошибка сети — просто «нет связи», повторим при следующем входе.
 import { addDays } from './lib/dates'
 import { NAME_MAX, cleanName, emptyFriends, sharePercent, squaresCode, unsentDays, type FriendsData } from './lib/friends'
-import { createClient, DB, playedCount, type Client, type FriendsToday, type Me, type NetResult } from './net'
+import { createClient, DB, playedCount, type Client, type FriendsToday, type Me, type NetFail, type NetResult } from './net'
 import { streakInfo } from './lib/score'
 import { NET_MODE, TEST, TEST_CHAT, TEST_FRIENDS, TEST_OFFLINE, TEST_TGNAME, getFriends, getSave, setFriends, today } from './state'
 import { chatInstance, cloudGet, cloudRead, cloudSet, hasCloud, inviteFromParam, startParam, tgFirstName } from './telegram'
@@ -156,28 +156,30 @@ async function sendChat(c: Client, me: Me, chat: string): Promise<void> {
   if (r.ok && r.data === 'ok') joined.add(chat)
 }
 
-let syncing: Promise<void> | null = null
+let syncing: Promise<NetFail | null> | null = null
 /** Привести сервер в порядок: регистрация, чат, неотправленные результаты. Безопасно вызывать часто. Приглашений не принимает. */
-export function sync(): Promise<void> {
+export function sync(): Promise<NetFail | null> {
   syncing ??= run().finally(() => { syncing = null })
   return syncing
 }
 
-async function run(): Promise<void> {
+/** Возвращает `offline` или `timeout`, если связи нет: дальше не стучимся, иначе ожидание складывалось бы из всех запросов. */
+const lost = (r: NetResult<unknown>): NetFail | null => (!r.ok && (r.error === 'offline' || r.error === 'timeout') ? r.error : null)
+async function run(): Promise<NetFail | null> {
   const c = await client()
   let f = getFriends()
   let me = meOf(f)
-  if (!c || !me) return
+  if (!c || !me) return null
   if (!f.invite) {
     const r = await c.register(me, f.name || defaultName())
-    if (!r.ok) return
+    if (!r.ok) return lost(r)
     if (r.data.status === 'forbidden') { // чужой секрет на этом номере: заводим нового игрока
       me = { device: newId(), secret: randomHex(16) }
       f = upd({ device: me.device, secret: me.secret, invite: '' }, false)
       saveCloud()
-      return void (await run())
+      return run()
     }
-    if (r.data.status !== 'ok' || !r.data.invite) return
+    if (r.data.status !== 'ok' || !r.data.invite) return null
     f = upd({ invite: r.data.invite, name: r.data.name ?? f.name }, false)
   }
   if (getFriends().nameDue && await sendName(c, me)) saveCloud()
@@ -190,9 +192,11 @@ async function run(): Promise<void> {
     if (share === null) continue
     const streak = streakInfo(Object.keys(save.days), d.date).current
     const r = await c.submit(me, d.date, squaresCode(d), share, streak)
+    if (lost(r)) return lost(r)
     if (r.ok && (r.data === 'ok' || r.data === 'exists' || r.data === 'bad_day' || r.data === 'bad_data')) upd({ sent: [...getFriends().sent, d.date].slice(-14) }, false)
   }
   upd({}) // перерисовать
+  return null
 }
 
 function saveCloud(): void {
@@ -237,7 +241,8 @@ export async function loadFriends(force = true): Promise<LoadResult> {
   const c = await client()
   const me = meOf(getFriends())
   if (!c || !me) return { ok: false, error: 'offline' }
-  await sync()
+  const gone = await sync()
+  if (gone) return { ok: false, error: gone }
   const r = await c.friends(me)
   if (r.ok) {
     upd({ cache: { day: r.data.day, ...playedCount(r.data.rows) }, invite: r.data.invite || getFriends().invite }, false)

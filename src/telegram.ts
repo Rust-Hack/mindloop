@@ -201,9 +201,9 @@ export function haptic(kind: HapticKind = 'light'): void {
 /** `cancel` — человек закрыл системное меню: ничего не копируем и не отправляем. */
 export type ShareResult = 'telegram' | 'native' | 'copy' | 'none' | 'cancel'
 
-/** «Поделиться»: в Telegram — окно выбора чата, иначе системное меню, иначе копирование ссылки. */
 /** Наружу, в чат или буфер, — обычные пробелы: неразрывные нужны только на экране. */
 const outside = (s: string): string => s.replace(/\u00a0/g, ' ')
+/** «Поделиться»: в Telegram — окно выбора чата, иначе системное меню, иначе копирование ссылки. */
 export async function share(url: string, said: string): Promise<ShareResult> {
   const text = outside(said)
   const a = app()

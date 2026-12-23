@@ -18,9 +18,26 @@ const typography = {
   },
 }
 
+/** Стили кладём прямо в страницу: заставка видна сразу, а игра не может открыться без оформления, если файл стилей не дошёл. */
+const inlineCss = {
+  name: 'mindloop-inline-css',
+  apply: 'build' as const,
+  enforce: 'post' as const,
+  generateBundle(_: unknown, bundle: Record<string, { type: string; fileName: string; source?: unknown }>) {
+    const page = bundle['index.html']
+    if (!page) return
+    page.source = String(page.source).replace(/<link rel="stylesheet"[^>]*href="[^"]*\/(assets\/[^"]+\.css)"[^>]*>/g, (link, file: string) => {
+      const css = bundle[file]
+      if (!css || /url\(/.test(String(css.source))) return link
+      delete bundle[file]
+      return `<style>${String(css.source).trim()}</style>`
+    })
+  },
+}
+
 export default defineConfig({
   base: process.env.VITE_BASE ?? '/mindloop/',
-  plugins: [typography, react()],
+  plugins: [typography, react(), inlineCss],
   // Старые телефоны (iPhone с iOS 14–15, старый Android): без этого у них вместо игры остаётся заставка.
   build: { target: ['es2020', 'safari14', 'chrome87'] },
   test: {
