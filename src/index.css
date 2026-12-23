@@ -474,8 +474,11 @@ button.fit-row { cursor: pointer; }
 .blink-spot.good { background: #35c46b; color: #06240f; }
 .blink-spot.bad { background: #e5484d; }
 .blink-spot.bad::after { content: '✕'; color: #fff; font-size: 24px; font-weight: 700; }
-.blink-signs { width: 100%; max-width: 360px; }
-.blink-signs[data-off] { opacity: 0.35; }
+.blink-foot { width: 100%; max-width: 360px; min-height: 72px; display: flex; align-items: center; justify-content: center; }
+.blink-signs { width: 100%; }
+.blink-signs .opt { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.blink-key { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; color: var(--hint); }
+.blink-key .hit { display: flex; flex: none; border-radius: 50%; padding: 6px; background: var(--accent); color: var(--accent-text); }
 .blink-try-end { justify-content: center; }
 .ex-blink { display: flex; align-items: center; gap: 24px; }
 .ex-blink .hit { display: flex; border-radius: 50%; padding: 6px; background: var(--accent); color: var(--accent-text); }
@@ -805,3 +808,8 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 @keyframes burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(0.5); } }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 var(--coral); } 100% { box-shadow: 0 0 0 14px transparent; } }
 @keyframes grow { from { transform: scaleX(0); } }
+
+/* Две кнопки в ряд на итоге дня */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.summary .two { align-items: stretch; margin-top: 4px; }
+.summary .two .btn { margin: 0; padding-inline: 8px; }

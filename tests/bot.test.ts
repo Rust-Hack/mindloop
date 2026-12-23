@@ -99,7 +99,7 @@ describe('включение', () => {
     const r = await setup(t.f)
     expect(r).toEqual({ status: 'ok', commands: true, menu: true, description: true, short: true })
     expect(t.calls.map((c) => c.method)).toEqual(['getMe', 'setWebhook', 'setMyCommands', 'setChatMenuButton', 'setMyDescription', 'setMyShortDescription'])
-    expect(t.calls[3]?.body).toEqual({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: CONFIG.tgAppLink } } })
+    expect(t.calls[3]?.body).toEqual({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: CONFIG.link } } })
     expect(t.calls[1]?.body).toMatchObject({ url: URL_, allowed_updates: ['message'], secret_token: await webhookSecret(env.token) })
     expect(await setup(t.f, env, 1_001_000)).toEqual({ status: 'wait' })
   })

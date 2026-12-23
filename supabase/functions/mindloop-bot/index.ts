@@ -6,6 +6,8 @@
 
 export const APP = 'https://t.me/mindloop_brain_bot?startapp'
 export const PHOTO = 'https://rust-hack.github.io/mindloop/bot/start.jpg?v=2'
+/** Кнопка у поля ввода — прямой адрес игры: со ссылкой t.me игра с неё не запускалась (23.12.2026). */
+export const GAME = 'https://rust-hack.github.io/mindloop/'
 const LEARN = `${APP}=learn`
 export const INVITE = 'Сыграем в Mindloop? У нас будут одинаковые задания на сегодня. Пройдём их примерно за 4 минуты и сравним результаты.'
 export const SHARE = `https://t.me/share/url?url=${encodeURIComponent(APP)}&text=${encodeURIComponent(INVITE)}`
@@ -112,7 +114,7 @@ async function setup(env: Env, f: Fetch, now: number): Promise<Response> {
   if (!r.ok) return json({ status: 'telegram_error', code: r.code })
   const [commands, menu, description, short] = await Promise.all([
     tg(env, 'setMyCommands', { commands: COMMANDS }, f),
-    tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: APP } } }, f),
+    tg(env, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'Играть', web_app: { url: GAME } } }, f),
     tg(env, 'setMyDescription', { description: ABOUT.description }, f),
     tg(env, 'setMyShortDescription', { short_description: ABOUT.short }, f),
   ])

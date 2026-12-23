@@ -20,7 +20,7 @@ import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
 import { ProbeRow, TrainRow } from './TrainCard'
 
-export type Route = 'today' | 'challenge' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite' | 'settings'
+export type Route = 'today' | 'challenge' | 'again' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite' | 'settings'
 
 function SoundIcon({ on }: { on: boolean }) {
   return (
@@ -80,7 +80,7 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
         </div>
       )}
 
-      {done && <Summary day={done} onReview={onReview} quiet={waitsCapsule} fresh={fresh} />}
+      {done && <Summary day={done} onReview={onReview} onAgain={() => go('again')} quiet={waitsCapsule} fresh={fresh} />}
       {waitsCapsule && <CapsuleCard go={go} playLabel={done ? null : playLabel} />}
 
       <section className={done || waitsCapsule ? 'hero' : 'hero scene-card'} aria-labelledby="day-title">

@@ -27,7 +27,7 @@ function tipFor(day: DayRecord): string {
   return weak ? TIPS[weak.id] : ''
 }
 
-export function Summary({ day, onReview, quiet = false, fresh = false }: { fresh?: boolean; /** Главная кнопка экрана — другая. */ quiet?: boolean; day: DayRecord; onReview: (m: Miss) => void }) {
+export function Summary({ day, onReview, onAgain, quiet = false, fresh = false }: { fresh?: boolean; /** Главная кнопка экрана — другая. */ quiet?: boolean; day: DayRecord; onReview: (m: Miss) => void; /** Сыграть три игры ещё раз, без зачёта. */ onAgain: () => void }) {
   const [status, setStatus] = useState<'' | 'copy' | 'none'>('')
   const info = streakInfo(Object.keys(getSave().days), day.date)
   const link = gameLink() // результат — без приглашения в друзья: оно отдельно, в «Друзьях»
@@ -58,7 +58,10 @@ export function Summary({ day, onReview, quiet = false, fresh = false }: { fresh
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}
         {tomorrow && <p className="tomorrow" data-testid="capsule-tomorrow">{tomorrow}</p>}
       </div>
-      <button className={quiet ? 'btn secondary' : 'btn'} onClick={() => void send()}>Поделиться результатом</button>
+      <div className="two">
+        <button className={quiet ? 'btn secondary' : 'btn'} aria-label="Поделиться результатом" onClick={() => void send()}>Поделиться</button>
+        <button className="btn secondary" data-testid="again" onClick={onAgain}>Сыграть ещё</button>
+      </div>
       <p className="hint status" role="status">{status === 'copy' ? 'Скопировал, вставь в чат' : ''}</p>
       {(status === 'none') && <pre className="chat" data-testid="chat-text">{text} {link}</pre>}
     </section>

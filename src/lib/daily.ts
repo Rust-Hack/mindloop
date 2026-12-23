@@ -93,11 +93,11 @@ export const BLINK_GEN = 2
 /** Штриховка после вспышки: без неё помогал бы след в глазу. */
 export const BLINK_MASK_MS = 100
 
-/** Длина вспышки и число колец — Допущение, подобрать на живых игроках. */
+/** Длина вспышки и число колец — Допущение. 23.12.2026 вспышка длиннее на треть с лишним (было 600/300/150): «кольца быстро исчезают». */
 export function genBlink(date: string, L: number = levelForDate(date), rn: number = CONFIG.rounds.blink): BlinkSet {
   const r = rngFor(date, 'blink')
   const dirs = Math.round(atLevel(3, 8, 8, L))
-  const flashMs = Math.round(atLevel(600, 300, 150, L))
+  const flashMs = Math.round(atLevel(800, 420, 220, L))
   const nd = Math.min(dirs - 1, Math.round(atLevel(1, 3, 6, L)))
   const rounds: BlinkRound[] = []
   for (let k = 0; k < rn; k++) {

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { About } from './screens/About'
 import { CapsuleOpen } from './screens/CapsuleOpen'
+import { Again } from './screens/Again'
 import { Challenge } from './screens/Challenge'
 import type { Miss } from './lib/misses'
 import type { DayRecord } from './lib/score'
@@ -116,6 +117,7 @@ export default function App() {
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />
+  else if (route === 'again') screen = <Again onExit={home} />
   else if (route === 'capsule') screen = <CapsuleOpen onExit={home} onPlay={getSave().days[today()] ? undefined : () => go('challenge')} />
   else if (route === 'training') screen = <Training onExit={home} onReview={review} />
   else if (route === 'review' && miss) screen = <Review miss={miss.m} back={miss.from === 'training' ? 'К тренировке' : miss.from === 'path' ? 'К моему пути' : 'К итогу'} onExit={reviewDone} />
