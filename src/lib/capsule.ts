@@ -181,10 +181,10 @@ const NUM = ['ноль', 'одну', 'две', 'три', 'четыре', 'пят
 /** «две», «пять» — сколько пар; `cap` — с большой буквы. */
 export const numWord = (n: number, cap = false): string => { const t = NUM[n] ?? `${n}`; return cap ? t.charAt(0).toUpperCase() + t.slice(1) : t }
 export const pairsWord = (n: number): string => plural(n, 'пару', 'пары', 'пар')
-/** «Завтра откроем три пары. Твой прогноз — две.» */
+/** «Завтра откроем капсулу и вспомним три пары. Твой прогноз — две.» */
 export function tomorrowText(c: Capsule): string {
   const f = c.forecast ?? null
-  return `Завтра откроем ${numWord(c.pairs.length)} ${pairsWord(c.pairs.length)}.${f === null ? '' : ` Твой прогноз — ${f === 1 ? 'одна' : numWord(f)}.`}`
+  return `Завтра откроем капсулу и вспомним ${numWord(c.pairs.length)} ${pairsWord(c.pairs.length)}.${f === null ? '' : ` Твой прогноз — ${f === 1 ? 'одна' : numWord(f)}.`}`
 }
 
 /** «Прогноз — 2. Собрал 2 из 3. Ещё одну узнал с подсказкой.» Три числа всегда сходятся с размером капсулы. */

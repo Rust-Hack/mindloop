@@ -1,6 +1,6 @@
 // После подбора первым идёт принятое задание. План Mindloop 1.3, раздел 1.
 import { expect, test, type Page } from '@playwright/test'
-import { checkScreen, open, watchErrors } from './helpers.ts'
+import { checkScreen, open, watchErrors, texts } from './helpers.ts'
 import { answerSet, goOn, startBlock, withProbe } from './trainhelpers.ts'
 
 const D = '2026-12-22'
@@ -29,7 +29,7 @@ async function pick(page: Page, ids: string[]) {
 async function countFirst(page: Page, skipped = '') {
   await expect(page.getByTestId('fit-trial')).toContainText('Пробуем уровень 15')
   await expect(page.getByTestId('block-intro').getByRole('heading', { level: 2 })).toHaveText('Счёт на лету')
-  const plan = await page.getByTestId('plan').locator('li span').allTextContents()
+  const plan = await texts(page.getByTestId('plan').locator('li span'))
   expect(plan).toHaveLength(2)
   expect(plan[0]).toBe('1. Счёт на лету')
   expect(plan[1]).not.toMatch(/Счёт на лету|Что дальше/)
@@ -139,17 +139,17 @@ test('из полной тренировки: план прежний; зада�
   await page.getByTestId('train-start').click()
   await page.getByTestId('format-full').click()
   const rows = page.getByTestId('plan').locator('li span')
-  let plan = await rows.allTextContents()
+  let plan = await texts(rows)
   // убираем счёт из плана, если он там
   const at = plan.findIndex((x) => x.includes('Счёт на лету'))
-  if (at >= 0) { await page.getByTestId('plan').getByRole('button', { name: /Заменить/ }).nth(at).click(); plan = await rows.allTextContents() }
+  if (at >= 0) { await page.getByTestId('plan').getByRole('button', { name: /Заменить/ }).nth(at).click(); plan = await texts(rows) }
   await page.getByTestId('fit-plan').click()
   await page.getByTestId('fit-pick').locator('[data-task="count"]').click()
   await page.getByRole('button', { name: 'Начать подбор' }).click()
   await answerSet(page, 'count', 8)
   await expect(page.getByTestId('fit-next-text')).toHaveText('Уровень 15 сохраним до следующего занятия со счётом.')
   await page.getByRole('button', { name: 'Вернуться к плану' }).click()
-  expect(await rows.allTextContents()).toEqual(plan)
+  expect(await texts(rows)).toEqual(plan)
   expect((await saved(page)).training.trials).toMatchObject({ count: { q: 15, s: 6 } })
 })
 

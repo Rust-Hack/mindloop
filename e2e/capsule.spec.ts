@@ -28,7 +28,7 @@ test('два дня подряд: собрал капсулу в вызове �
   const errors = watchErrors(page)
   await open(page, D1)
   await playDay(page, D1, { forecast: 2 })
-  await expect(page.getByTestId('capsule-tomorrow')).toHaveText('Завтра откроем три пары. Твой прогноз — две.')
+  await expect(page.getByTestId('capsule-tomorrow')).toHaveText('Завтра откроем капсулу и вспомним три пары. Твой прогноз — две.')
   const c = (await saved(page)).capsule!
   expect(c.pairs).toHaveLength(3)
   expect(c.pairs[0]!.story).toBeTruthy()
@@ -69,7 +69,7 @@ test('два дня подряд: собрал капсулу в вызове �
   const c2 = (await saved(page)).capsule!
   expect(c2.pairs.filter((p) => p.back).map((p) => p.word)).toEqual([c.pairs[2]!.word])
   expect(c2.pairs).toHaveLength(3)
-  await expect(page.getByTestId('capsule-tomorrow')).toHaveText('Завтра откроем три пары.')
+  await expect(page.getByTestId('capsule-tomorrow')).toHaveText('Завтра откроем капсулу и вспомним три пары.')
   await expect(page.getByTestId('streak')).toHaveText('Серия: 2 дня')
   expect(errors).toEqual([])
 })
@@ -226,3 +226,24 @@ for (const scheme of ['light', 'dark'] as const) for (const [w, h] of [[360, 640
     await fits()
   })
 }
+
+for (const [w, h] of [[320, 568], [390, 780]] as const) test(`капсула на ${w}×${h}: слово и капсула стоят на месте от вопроса до ответа, без прокрутки`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h })
+  await open(page, D2)
+  await inject(page, { capsule: capsule(D1) })
+  await page.getByRole('button', { name: 'Открыть капсулу' }).click()
+  const at = () => page.evaluate(() => [...['.pair-word', '.recall-line', '.capsule-art'].map((s) => Math.round(document.querySelector(s)!.getBoundingClientRect().top)), document.documentElement.scrollHeight - window.innerHeight])
+  const was = await at()
+  expect(was[3]).toBe(0)
+  await page.getByRole('button', { name: 'Собрать значок' }).click()
+  expect(await at()).toEqual(was)
+  await page.locator('[data-shape="star"]').click()
+  await page.locator('[data-color="green"]').click()
+  expect(await at()).toEqual(was)
+  await page.getByRole('button', { name: 'Проверить' }).click()
+  await expect(page.getByTestId('capsule-verdict')).toContainText('Вот эта пара')
+  expect(await at()).toEqual(was)
+  await next(page)
+  await page.getByRole('button', { name: 'Показать варианты' }).click()
+  expect(await at()).toEqual(was)
+})

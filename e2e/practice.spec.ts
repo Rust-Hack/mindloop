@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { checkScreen, open, watchErrors } from './helpers.ts'
+import { checkScreen, open, watchErrors, plain } from './helpers.ts'
 import { GLYPH_ROW, ROUNDS, answerSet, beginTraining, goOn, startBlock } from './trainhelpers.ts'
 
 const MON = '2026-12-21'
@@ -182,7 +182,7 @@ test('короткая начинается с того, где недавно �
   await page.getByRole('button', { name: 'Заменить «Счёт на лету»' }).click()
   await expect(rows.first()).not.toContainText('Счёт на лету')
   const group = (x: string) => (/Найди|Повтори|Дворец/.test(x) ? 'память' : /мигнуло|Смена/.test(x) ? 'внимание' : 'мышление')
-  expect(group(await rows.nth(0).innerText())).not.toBe(group(await rows.nth(1).innerText()))
+  expect(group(plain(await rows.nth(0).innerText()))).not.toBe(group(plain(await rows.nth(1).innerText())))
   await expect(page.getByRole('button', { name: /^Заменить/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Выйти' }).click()
   expect((await saved(page)).training.session).toBeNull() // ни одного ответа — ничего не начато

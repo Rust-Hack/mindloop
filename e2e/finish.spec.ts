@@ -18,7 +18,7 @@ async function lastAnswer(page: Page) {
   await page.locator('.opts2 button', { hasText: new RegExp(`^${res}$`) }).click()
 }
 /** Два нажатия подряд, пока экран ещё не обновился. */
-const twice = (page: Page, name: string) => page.evaluate((x) => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent === x) as HTMLButtonElement; b.click(); b.click() }, name)
+const twice = (page: Page, name: string) => page.evaluate((x) => { const b = [...document.querySelectorAll('button')].find((e) => e.textContent?.replace(/\u00a0/g, ' ') === x) as HTMLButtonElement; b.click(); b.click() }, name)
 
 for (const [from, to, a, b] of [['2026-12-21', '2026-12-22', '21 декабря', '22 декабря'], ['2026-12-31', '2027-01-01', '31 декабря', '1 января'], ['2026-11-30', '2026-12-01', '30 ноября', '1 декабря']] as const) {
   test(`доиграл после полуночи: ${a} → ${b}`, async ({ page }) => {

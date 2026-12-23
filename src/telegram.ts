@@ -202,7 +202,10 @@ export function haptic(kind: HapticKind = 'light'): void {
 export type ShareResult = 'telegram' | 'native' | 'copy' | 'none' | 'cancel'
 
 /** «Поделиться»: в Telegram — окно выбора чата, иначе системное меню, иначе копирование ссылки. */
-export async function share(url: string, text: string): Promise<ShareResult> {
+/** Наружу, в чат или буфер, — обычные пробелы: неразрывные нужны только на экране. */
+const outside = (s: string): string => s.replace(/\u00a0/g, ' ')
+export async function share(url: string, said: string): Promise<ShareResult> {
+  const text = outside(said)
   const a = app()
   if (a?.openTelegramLink) {
     try {
@@ -232,7 +235,7 @@ export async function share(url: string, text: string): Promise<ShareResult> {
 /** Скопировать текст. false — буфер недоступен, пусть человек выделит сам. Ссылок и выбора получателя здесь нет нарочно. */
 export async function copyText(text: string): Promise<boolean> {
   try {
-    await navigator.clipboard.writeText(text)
+    await navigator.clipboard.writeText(outside(text))
     return true
   } catch {
     return false

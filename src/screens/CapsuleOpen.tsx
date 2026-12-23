@@ -13,21 +13,18 @@ const VERDICT: Record<Outcome, string> = { built: 'Точно!', hinted: 'Узн
 const STATUS: Record<Outcome, string> = { built: 'собрал сам', hinted: 'узнал с подсказкой', missed: 'пока не получилось' }
 
 /** Сборка значка: форма и цвет выбираются по отдельности, потом «Проверить». Без времени. */
-function Build({ onCheck, onHint }: { onCheck: (g: string) => void; onHint: () => void }) {
-  const [shape, setShape] = useState<Shape | null>(null)
-  const [color, setColor] = useState<Color | null>(null)
+interface Pick { shape: Shape | null; color: Color | null }
+const NOTHING: Pick = { shape: null, color: null }
+function Build({ pick: { shape, color }, onPick, onCheck, onHint }: { pick: Pick; onPick: (p: Pick) => void; onCheck: (g: string) => void; onHint: () => void }) {
   return (
     <>
-      <div className="build-preview" data-testid="build-preview" aria-live="polite">
-        {shape && color ? <CapsuleArt glyph={`${shape}-${color}`} /> : <CapsuleArt>{shape ? 'Теперь цвет' : color ? 'Теперь форма' : 'Собери значок'}</CapsuleArt>}
-      </div>
       <p className="build-name" aria-hidden="true">Форма</p>
       <div className="build-row shapes" role="group" aria-label="Форма">
-        {SHAPES.map((s) => <button key={s} className="opt" data-shape={s} aria-pressed={shape === s} aria-label={shapeName(s)} onClick={() => setShape(s)}><ShapeMark shape={s} size={32} /></button>)}
+        {SHAPES.map((s) => <button key={s} className="opt" data-shape={s} aria-pressed={shape === s} aria-label={shapeName(s)} onClick={() => onPick({ shape: s, color })}><ShapeMark shape={s} size={32} /></button>)}
       </div>
       <p className="build-name" aria-hidden="true">Цвет</p>
       <div className="build-row colors" role="group" aria-label="Цвет">
-        {COLORS.map((c) => <button key={c} className="opt" data-color={c} aria-pressed={color === c} aria-label={colorName(c)} onClick={() => setColor(c)}><Glyph id={`${shape ?? 'circle'}-${c}`} size={32} /></button>)}
+        {COLORS.map((c) => <button key={c} className="opt" data-color={c} aria-pressed={color === c} aria-label={colorName(c)} onClick={() => onPick({ shape, color: c })}><Glyph id={`${shape ?? 'circle'}-${c}`} size={32} /></button>)}
       </div>
       <div className="foot">
       <button className="btn" disabled={!shape || !color} onClick={() => onCheck(`${shape}-${color}`)}>Проверить</button>
@@ -45,6 +42,7 @@ const close = (cap: Capsule): Closed => ({ sum: closeCapsule(cap), cap, back: ca
 export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (() => void) | undefined }) {
   const [c, setC] = useState<Capsule | null>(() => openCapsule())
   const [building, setBuilding] = useState(false)
+  const [pick, setPick] = useState(NOTHING)
   /** Номер пары, ответ на которую сейчас показываем. */
   const [shown, setShown] = useState<number | null>(null)
   // Вышли на последнем ответе — при возврате сразу итог.
@@ -109,42 +107,49 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
     feedback(g === pair.glyph)
     setShown(i)
     setBuilding(false)
+    setPick(NOTHING)
     save(n)
   }
   const next = () => { setShown(null); if (isDone(c)) setDone(close(c)) }
   const a = shown === null ? undefined : c.answers[shown]
   const part = a ? partText(pair, a.glyph) : ''
+  const picking = building && !c.hintNow
+  const line = a ? VERDICT[outcomeOf(pair, a)] : c.hintNow ? 'Какой значок был у этого слова?' : picking ? 'Собери значок по памяти' : 'Представь значок. Какой он был?'
 
   return (
     <main className="screen play" data-testid="capsule-open" data-word={pair.word}>
       <Head label={`Капсула · пара ${i + 1} из ${c.pairs.length}`} onBack={onExit} text="Выйти" />
       <ol className="steps" aria-label={`Пара ${i + 1} из ${c.pairs.length}`}>{c.pairs.map((p, k) => <li key={p.word} className={k < i ? 'done' : k === i ? 'now' : ''} />)}</ol>
-      <div className="task center">
+      {/* Слово, строка под ним и капсула стоят на одном месте на всех шагах: меняется только то, что ниже. */}
+      <div className="task center recall" data-testid={a ? 'capsule-verdict' : undefined}>
         <p className="pair-word big" data-testid="capsule-word">{pair.word}</p>
+        <p className={a ? 'recall-line verdict' : 'recall-line'} role="status">{line}</p>
+        <div className="build-preview" data-testid={picking && !a ? 'build-preview' : undefined}>
+          {a ? <CapsuleArt glyph={pair.glyph} />
+            : picking && pick.shape && pick.color ? <CapsuleArt glyph={`${pick.shape}-${pick.color}`} />
+            : picking && (pick.shape || pick.color) ? <CapsuleArt>{pick.shape ? 'Теперь цвет' : 'Теперь форма'}</CapsuleArt>
+            : <CapsuleArt><span aria-hidden="true">?</span></CapsuleArt>}
+        </div>
         {a ? (
-          <div className="capsule-verdict" role="status" data-testid="capsule-verdict">
-            <h2>{VERDICT[outcomeOf(pair, a)]}</h2>
-            <CapsuleArt glyph={pair.glyph} />
+          <>
             <p className="hint">{glyphName(pair.glyph)}</p>
             {part && a.glyph && <p>Твой ответ — {glyphName(a.glyph)}. {part}</p>}
             {!part && a.glyph && a.glyph !== pair.glyph && <p>Твой ответ — {glyphName(a.glyph)}.</p>}
             {pair.story && <p className="scene">{pair.story}</p>}
             <div className="foot"><button className="btn" onClick={next}>{isDone(c) ? 'Итог' : 'Дальше'}</button></div>
-          </div>
+          </>
         ) : c.hintNow ? (
           <>
-            <p className="hint">Какой значок был у этого слова?</p>
             <div className="opts3" data-testid="capsule-options">
               {hintOptions(c, i).map((g) => <button key={g} className="opt glyph-opt" data-glyph={g} aria-label={glyphName(g)} onClick={() => answer(g)}><Glyph id={g} size={44} /></button>)}
             </div>
             <button className="link" onClick={() => answer(null)}>Не помню</button>
           </>
-        ) : building ? (
-          <Build onCheck={answer} onHint={() => save(askHint(c))} />
+        ) : picking ? (
+          <Build pick={pick} onPick={setPick} onCheck={answer} onHint={() => save(askHint(c))} />
         ) : (
           <>
-            <p className="hint">Представь значок. Какой он был? Не спеши, времени сколько угодно.</p>
-            <CapsuleArt><span aria-hidden="true">?</span></CapsuleArt>
+            <p className="hint">Не спеши, время не идёт.</p>
             <div className="foot">
             <button className="btn" onClick={() => setBuilding(true)}>Собрать значок</button>
             <button className="btn secondary" onClick={() => save(askHint(c))}>Показать варианты</button>

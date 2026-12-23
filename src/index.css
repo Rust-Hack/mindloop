@@ -359,8 +359,7 @@ p { margin: 0; }
 .build-row .opt { min-height: 52px; padding: 0; }
 .build-row .opt[aria-pressed='true'] { box-shadow: inset 0 0 0 3px var(--accent); background: var(--bg); }
 .task .btn:disabled { opacity: 0.5; cursor: default; }
-.capsule-verdict { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
-.capsule-verdict .scene { min-height: 0; }
+.recall > .scene { min-height: 0; }
 .capsule-rows { width: 100%; }
 .capsule-rows li { flex-direction: row; align-items: center; gap: 10px; flex-wrap: wrap; }
 .capsule-rows li span { margin-left: auto; color: var(--hint); }
@@ -531,8 +530,6 @@ button.fit-row { cursor: pointer; }
 .foot { position: sticky; bottom: 0; z-index: 1; width: 100%; margin-top: auto; padding-top: 12px; padding-bottom: var(--low); margin-bottom: calc(-1 * var(--low)); display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--bg); }
 .howto > :first-child, .consent > :first-child:not(.bar), .task.center:has(> .foot) > :first-child { margin-top: auto; }
 .howto > .bar, .consent > .bar { align-self: stretch; margin-top: 0; }
-.capsule-verdict:has(.foot) { flex: 1; }
-.capsule-verdict > .foot { margin-top: auto; }
 
 .hero { align-items: stretch; text-align: left; gap: 12px; }
 .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -575,7 +572,7 @@ button.fit-row { cursor: pointer; }
 .task .timer:not(.run) { visibility: hidden; }
 
 /* Условие и ответы стоят рядом, а не по краям экрана */
-.task.center > .task-top + *, .task.center > .prompt:first-child, .task.center:not(:has(.capsule-verdict)) > .pair-word:first-child, .palace-show > :first-child { margin-top: auto; }
+.task.center > .task-top + *, .task.center > .prompt:first-child, .task.center:not(.recall) > .pair-word:first-child, .palace-show > :first-child { margin-top: auto; }
 .task.center > :last-child:not(.foot) { margin-bottom: auto; }
 .score .total { margin: 0; }
 .build-empty.big { font-size: 40px; font-weight: 700; color: var(--hint); }
@@ -631,7 +628,7 @@ div.pact { display: flex; flex-direction: column; gap: 10px; }
 @media (max-width: 340px) { .cover { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
   .btn, .opt, .nav-row, .find-cell, .set-btn { transition: background-color 120ms; }
-  .result-card, .capsule-verdict, .modal-card { animation: appear 140ms ease-out; }
+  .result-card, .modal-card { animation: appear 140ms ease-out; }
   .switch::before { transition: margin-left 120ms; }
 }
 @keyframes appear { from { opacity: 0; } }
@@ -858,3 +855,9 @@ p, .hint { text-wrap: pretty; }
   .welcome-steps { margin: 0; }
   .welcome-steps .tile { width: 48px; height: 48px; }
 }
+
+/* Капсула в другой день: слово, строка под ним и сама капсула не сдвигаются от шага к шагу */
+.recall.task.center > .pair-word:first-child { margin-top: clamp(0px, calc((100vh - 568px) * 0.25), 56px); }
+.recall-line { height: 28px; line-height: 28px; white-space: nowrap; font-size: 18px; }
+.recall-line.verdict { font-size: 20px; font-weight: 700; }
+@media (max-height: 620px) { .recall { gap: 8px; } .recall .capsule-art { height: 72px; } .recall .capsule-art svg { width: 56px; height: 56px; } .recall > .build-preview { min-height: 72px; } }

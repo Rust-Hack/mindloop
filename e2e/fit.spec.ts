@@ -1,6 +1,6 @@
 // «Подобрать уровень»: путь 40 из 40 → рекомендации → обычное занятие. Пробные ответы никуда не попадают.
 import { expect, test, type Page } from '@playwright/test'
-import { answerBlink, checkScreen, open, watchErrors } from './helpers.ts'
+import { answerBlink, checkScreen, open, watchErrors, texts } from './helpers.ts'
 import { ROUNDS, answerSet, startBlock, withProbe } from './trainhelpers.ts'
 
 const D = '2026-12-21'
@@ -291,14 +291,14 @@ test('из готового плана: подобрал и вернулся в 
   await page.getByTestId('format-full').click()
   const rows = page.getByTestId('plan').locator('li span')
   await expect(rows).toHaveCount(4)
-  const plan = await rows.allTextContents()
+  const plan = await texts(rows)
   await page.getByTestId('fit-plan').click()
   await row(page, 'count').click()
   await page.getByRole('button', { name: 'Начать подбор' }).click()
   await answerSet(page, 'count', 8)
   await page.getByRole('button', { name: 'Вернуться к плану' }).click()
   await expect(page.getByTestId('plan')).toBeVisible()
-  expect(await rows.allTextContents()).toEqual(plan)
+  expect(await texts(rows)).toEqual(plan)
   expect((await saved(page)).training.trials).toEqual({ count: { q: 15, s: 6, gen: 2 } })
 })
 

@@ -59,7 +59,7 @@ function inOrder(p: Sum, order: number[], direct: boolean): Way | null {
   if (order.length === 1 && cur === 0) return { trick: 'steps', lines: ['Вычитаем столько же, сколько было.', ...lines], short: `${lines[0]}: вычитаем столько же, сколько было`, cost, top }
   if (order.length === 1 && lines.length === 1) short = lines[0] as string
   if (!direct && trick !== 'tens') short = `В ${expr} сначала удобно посчитать ${write(p.terms[0] as number, [order[0] as number])} = ${(p.terms[0] as number) + (order[0] as number)}`
-  return { trick: trick ?? 'steps', lines, short: short || `${expr} — просто по порядку: сначала ${lines.join(', потом ')}`, cost, top }
+  return { trick: trick ?? 'steps', lines, short: short || `${expr} можно посчитать по порядку: сначала ${lines.join(', потом ')}`, cost, top }
 }
 
 /** Сначала собрать два действия в одно, потом посчитать остальное в этом порядке. */

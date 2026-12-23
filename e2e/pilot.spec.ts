@@ -1,7 +1,7 @@
 // «Итоги теста»: согласие, счёт по-настоящему сыгранного, сроки, сообщение, удаление. Ничего не уходит в сеть.
 import { expect, test, type Page } from '@playwright/test'
 import { WORDS_EN } from '../src/data/words-en.ts'
-import { checkScreen, open, playDay, watchErrors } from './helpers.ts'
+import { checkScreen, open, playDay, watchErrors, plain } from './helpers.ts'
 import { ROUNDS, answerSet, startBlock, withProbe } from './trainhelpers.ts'
 
 const D1 = '2026-12-21'
@@ -106,7 +106,7 @@ test('первый вызов целиком, назавтра капсула: �
   await page.getByRole('button', { name: 'Сам', exact: true }).click()
   await page.getByRole('button', { name: 'Капсулу', exact: true }).click()
   await page.getByRole('button', { name: 'Посмотреть текст' }).click()
-  const text = (await page.getByTestId('pilot-message').textContent()) as string
+  const text = plain(await page.getByTestId('pilot-message').textContent())
   expect(text).toContain('Mindloop · Промежуточный итог · идёт день 2 из 14')
   expect(text).toContain('Первая капсула · открыл и закончил на следующий день, сам')
   expect(text).toContain('Хотелось повторить · капсулу')

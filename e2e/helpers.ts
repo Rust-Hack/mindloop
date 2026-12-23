@@ -1,5 +1,9 @@
 import { expect, type Page, type Locator } from '@playwright/test'
 
+/** Текст с экрана с обычными пробелами: в готовой игре у коротких предлогов и тире пробел неразрывный (`mindloop-typography`). */
+export const plain = (s: string | null): string => (s ?? '').replace(/\u00a0/g, ' ')
+export const texts = async (l: Locator): Promise<string[]> => (await l.allTextContents()).map(plain)
+
 /** Для снимков: вызывается на ключевых экранах. */
 export type Step = (name: string) => Promise<void>
 
