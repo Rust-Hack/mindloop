@@ -17,6 +17,7 @@ import { Burst } from '../ui/Scene'
 function warmLine(s: number | null): string {
   if (s === null) return ''
   if (s >= 0.85) return 'Хороший день. Сравни результат с друзьями.'
+  if (s >= 0.75) return 'Хорошо: большинство ответов верные.'
   if (s >= 0.6) return 'Неплохо, больше половины верно.'
   return 'Бывает. Завтра попробуешь снова.'
 }

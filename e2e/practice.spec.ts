@@ -174,7 +174,7 @@ test('короткая начинается с того, где недавно �
   await open(page, MON)
   await inject(page, { days: DAY })
   await page.getByTestId('train-start').click()
-  await expect(page.getByTestId('format-short')).toContainText('Повторим счёт?')
+  await expect(page.getByTestId('format-short')).toContainText('Начнём с «Счёт на лету»')
   await page.getByTestId('format-short').click()
   const rows = page.getByTestId('plan').locator('li')
   await expect(rows).toHaveCount(2)

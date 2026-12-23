@@ -15,6 +15,7 @@ import { Chart } from '../ui/Chart'
 import { WeekDots } from '../ui/WeekDots'
 import { cardsPhrase, recalledLine } from './cards-text'
 import { Head } from '../ui/Head'
+import { More } from '../ui/More'
 
 const SERIES: { title: string; pick: Pick; blink?: boolean }[] = [
   ...TASKS.map((t) => ({ title: t.title, blink: t.id === 'blink', pick: ((d) => d.tasks[t.id]) as Pick })),
@@ -55,7 +56,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
         {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Счёт без таймера</button>}
       </section>
 
-      <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Свернуть подробности' : 'По заданиям, капсулам и Копилке'}</button>
+      <More open={open} onToggle={() => setOpen(!open)} label="По заданиям, капсулам и Копилке" less="Свернуть подробности" testId="path-more" />
       {open && <>
 
       <section className="path-block" data-testid="path-better" aria-labelledby="better-title">
@@ -79,7 +80,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
         ) : (
           <>
             <div className="facts">
-              <div><span className="hint">Лучший день (три задания)</span><b>{best ? `${shortDate(best.d.date)} · ${Math.round((best.s as number) * 100)}%` : '—'}</b></div>
+              <div><span className="hint">Лучший день</span><b>{best ? `${shortDate(best.d.date)} · ${Math.round((best.s as number) * 100)}%` : '—'}</b></div>
               <div><span className="hint">Серия сейчас</span><b>{info.current} {plural(info.current, 'день', 'дня', 'дней')}</b></div>
               <div><span className="hint">Лучшая серия</span><b>{info.best} {plural(info.best, 'день', 'дня', 'дней')}</b></div>
             </div>

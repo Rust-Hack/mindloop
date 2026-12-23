@@ -10,7 +10,7 @@ import { Head } from '../ui/Head'
 import { Toast } from '../ui/Toast'
 import { Modal } from '../ui/Modal'
 import { Row, Rows } from '../ui/Rows'
-import { canRemind, remindOff, remindOn } from '../remind'
+import { canRemind, checkReminders, remindOff, remindOn } from '../remind'
 import { ReportForm } from '../ui/ReportForm'
 
 function Toggle({ title, sub, on, busy, onClick, id }: { title: string; sub?: string; on: boolean; busy?: boolean; onClick: () => void; id: string }) {
@@ -83,6 +83,7 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
   }
   const [icon, setIcon] = useState(false)
   useEffect(() => homeIcon(setIcon), [])
+  useEffect(checkReminders, [])
   const [writing, setWriting] = useState(false)
   const remind = async () => {
     setBusy(true); setMsg('')
@@ -115,7 +116,7 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
         {icon && <Row title="Значок на экран телефона" sub="Открывать игру одним касанием" testId="set-icon" onClick={addHomeIcon} />}
         <Row title="Написать о проблеме" sub="Что-то сломалось или непонятно" testId="set-report" onClick={() => setWriting(true)} />
         <Row title="Как это работает" testId="set-about" onClick={onAbout} />
-        <Row title="Итоги теста за 14 дней" sub="Посмотреть, как идёт игра, по числам" testId="pilot-open" onClick={onPilot} />
+        <Row title="Итоги теста за 14 дней" sub="По желанию: помочь сделать игру лучше" testId="pilot-open" onClick={onPilot} />
       </Rows>
       <button className="link danger" data-testid="erase" onClick={() => setErase(true)}>Начать с чистого листа</button>
       <p className="hint version">Mindloop {CONFIG.version}</p>

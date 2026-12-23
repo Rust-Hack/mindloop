@@ -4,6 +4,7 @@ import { isOpened, type Capsule } from './lib/capsule'
 import { streakInfo } from './lib/score'
 import { DB } from './net'
 import { client } from './social'
+import { isPersistent } from './storage'
 import { NET_MODE, getSave, hasConflict, patch, subscribe } from './state'
 import { askWrite, canWrite, initData, inTelegram } from './telegram'
 
@@ -29,7 +30,14 @@ async function call(act: Act): Promise<string> {
   } catch { return 'fail' } finally { clearTimeout(timer) }
 }
 
-let sent = ''
+/** Что сервер уже знает. Помним и между запусками: ничего не изменилось — при открытии игры сервер не трогаем (бесплатных вызовов на всех ограниченно). */
+const SENT_KEY = 'mindloop-remind-sent'
+const readSent = (): string => { try { return globalThis.localStorage.getItem(SENT_KEY) ?? '' } catch { return '' } }
+let sent = isPersistent() ? readSent() : ''
+function setSent(key: string): void {
+  sent = key
+  if (isPersistent()) try { globalThis.localStorage.setItem(SENT_KEY, key) } catch { /* не запомнили — спросим сервер лишний раз */ }
+}
 /** Метки в `seenHowTo`: новичок, которому напоминания ещё не включали, и «уже решено» — сами больше не включаем. */
 export const REMIND_NEW = 'remind-new'
 export const REMIND_DONE = 'remind-done'
@@ -49,12 +57,13 @@ export async function remindOn(): Promise<'ok' | 'no' | 'fail'> {
   if (NET_MODE !== 'mock' && !canWrite() && !(await askWrite())) return 'no'
   const key = JSON.stringify(now())
   if ((await call('on')) !== 'on') return 'fail'
-  sent = key
+  setSent(key)
   patch({ remind: true, seenHowTo: decided() })
   return 'ok'
 }
 export async function remindOff(): Promise<boolean> {
   if ((await call('off')) !== 'off') return false
+  setSent('')
   patch({ remind: false, seenHowTo: decided() })
   return true
 }
@@ -70,9 +79,11 @@ async function tell(): Promise<void> {
   busy = true
   const r = await call('state')
   busy = false
-  if (r === 'off') { sent = key; patch({ remind: false }); return }
-  if (r === 'on') { sent = key; void tell() } else retryAt = Date.now() + RETRY_MS // нет связи — не стучимся на каждое нажатие
+  if (r === 'off') { setSent(''); patch({ remind: false }); return }
+  if (r === 'on') { setSent(key); void tell() } else retryAt = Date.now() + RETRY_MS // нет связи — не стучимся на каждое нажатие
 }
+/** Открыл «Настройки»: спрашиваем сервер, не выключили ли напоминания через бота (/stop). */
+export function checkReminders(): void { sent = ''; void tell() }
 export function startReminders(): void {
   subscribe(() => void tell())
   void tell()

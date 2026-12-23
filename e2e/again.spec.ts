@@ -89,6 +89,7 @@ test('настройки: написать о проблеме и включит
   await page.reload()
   await page.getByTestId('settings-open').click()
   await expect(page.getByTestId('set-remind')).toHaveAttribute('aria-checked', 'true')
+  await expect.poll(() => page.evaluate(() => window.mindloop!.net?.log), 'ничего не изменилось: сервер спросили один раз, из „Настроек“').toEqual(['remind:state'])
   await page.getByTestId('set-remind').click()
   await expect(page.getByTestId('set-remind')).toHaveAttribute('aria-checked', 'false')
   expect(errors).toEqual([])

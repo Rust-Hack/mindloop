@@ -5,6 +5,7 @@ import { activeProbe, activeTrain } from '../lib/training'
 import { getSave, today } from '../state'
 import { Days } from '../ui/Days'
 import { Row } from '../ui/Rows'
+import { More } from '../ui/More'
 import type { Route } from './Today'
 
 export const HONEST = 'Для разминки хватит вызова дня. Полная тренировка — 2–3 раза в неделю по 20–30 минут: так устроены занятия в исследованиях. Пользу не обещаем.'
@@ -39,7 +40,7 @@ export function TrainDetails({ rerender }: { rerender: () => void }) {
   const nShort = weekCount(t.short, date)
   return (
     <section className="train-more">
-      <button className="link more" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? 'Свернуть' : 'Дни и подробности'}</button>
+      <More open={open} onToggle={() => setOpen(!open)} label="Дни и подробности" less="Свернуть" />
       {open && (
         <div className="chart-card extra">
           <p className="hint small" data-testid="train-week">{nWeek + nShort > 0 ? `На этой неделе дней с полной тренировкой: ${nWeek}, с короткой: ${nShort}.` : 'На этой неделе занятий ещё не было.'}</p>

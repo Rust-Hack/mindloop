@@ -6,7 +6,7 @@ import { atTop, fitBase } from '../lib/fit'
 import type { FitNext } from '../lib/fitPlan'
 import { both, fitCheck, fitDropped, run, type Event } from '../lib/pilot'
 import { addDays } from '../lib/dates'
-import { TITLE, BLOCK_MINUTES, HOWTO_OF, LEVEL_OF, POOL, REPEAT, setRounds } from '../lib/tasks'
+import { TITLE, BLOCK_MINUTES, HOWTO_OF, LEVEL_OF, POOL, setRounds } from '../lib/tasks'
 import { factLine, resultLine, stepText } from '../lib/trainResult'
 import { accept, activeTrain, arm, cancelTrial, completeSet, countGen, endEarly, isEmptyStart, isFinished, keepTrial, levelOf, newSession, pickPlan, pickShort, playLevel, recordAnswer, renewTrial, seedOf, swapTask, taskOf, trialBegun, trialChanged, weakTask } from '../lib/training'
 import type { BlockLog, PalaceSave, TrainingData, TrainSession } from '../lib/trainTypes'
@@ -267,7 +267,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         <Head label="Тренировка" onBack={onExit} />
         <Scene className="slim" pose="train" title="Сколько есть времени?"><p>Сложность подстроится под тебя.</p></Scene>
         <ul className="sets">
-          <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
+          <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Начнём с «${TITLE[weak]}»: там недавно были ошибки.` : ''}</span></button></li>
           <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>
           <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–3 мин</b></button></li>
           {miss && <li><button className="set-btn" data-testid="review-start" onClick={() => onReview(miss)}><b>Разобрать ошибку</b><span className="hint small">Около минуты: один приём и три похожих примера, без зачёта.</span></button></li>}

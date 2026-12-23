@@ -77,10 +77,18 @@ export function Probe({ onExit }: { onExit: () => void }) {
         <ol className="steps" aria-label={`Задание ${s.block + 1} из ${s.plan.length}`}>
           {s.plan.map((_, i) => <li key={i} className={i < s.block ? 'done' : i === s.block ? 'now' : ''} />)}
         </ol>
-        <p className="eyebrow">Задание {s.block + 1} из {s.plan.length}</p>
-        <h2>{TITLE[task]}</h2>
-        <p className="lead small">Около 2 минут. Условия всегда одни и те же, подстройки нет: так замер можно сравнивать с прошлым.</p>
-        <p className="hint">Если прервёшь задание, начнёшь его заново.</p>
+        <section className="block-card">
+          <p className="hint">Задание {s.block + 1} из {s.plan.length}</p>
+          <h2>{TITLE[task]}</h2>
+          <p>Около 2 минут. Условия всегда одни и те же, поэтому замер можно сравнить с прошлым.</p>
+          <p className="hint">Прервёшь задание — начнёшь его заново.</p>
+        </section>
+        {s.block === 0 && (
+          <section className="chart-card" data-testid="probe-plan">
+            <h3>В этом замере</h3>
+            <ol className="plan-rows tight">{s.plan.map((id, i) => <li key={id}><span>{i + 1}. {TITLE[id]}</span></li>)}</ol>
+          </section>
+        )}
         <div className="foot"><button className="btn" onClick={() => setPhase(getSave().seenHowTo[key] ? 'play' : 'howto')}>Начать</button></div>
       </main>
     )
