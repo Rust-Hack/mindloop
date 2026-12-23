@@ -16,7 +16,7 @@ Vite, React, TypeScript (строгий режим), Supabase (друзья), Vi
 npm install       # один раз
 npm run dev       # сервер разработки
 npm run build     # сборка в dist/
-npm test          # Vitest, проверка слов, проверка SQL в PGlite
+npm test          # Vitest, проверка слов
 npm run check     # всё: линтер, тесты, сборка, сквозные проверки
 ```
 Сквозные проверки идут в установленном Google Chrome: браузеры Playwright скачивать не нужно.

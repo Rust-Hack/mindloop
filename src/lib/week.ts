@@ -10,7 +10,7 @@ export function weekSummary(days: Record<string, DayRecord>, capsules: CapsuleDo
   const since = addDays(today, -6)
   const inWeek = (d: string) => d >= since && d <= today
   const played = Object.keys(days).filter(inWeek).length
-  const lines = [`Вызов сыгран ${played} ${plural(played, 'день', 'дня', 'дней')} из 7.`]
+  const lines = [played === 0 ? 'На этой неделе вызовов ещё не было.' : `Вызов сыгран ${played} ${plural(played, 'день', 'дня', 'дней')} из 7.`]
   const caps = capsules.filter((c) => inWeek(c.openedOn))
   const size = caps.reduce((s, c) => s + c.size, 0)
   if (size > 0) {

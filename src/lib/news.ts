@@ -3,7 +3,7 @@ import type { SaveData } from '../storage'
 
 /** Метка в `seenHowTo`. Меняем только вместе с текстом, когда новость действительно важна игроку. */
 export const NEWS_KEY = 'news-1.8'
-export const NEWS_TEXT = 'Задания стали понятнее, а после вызова можно сыграть ещё, без зачёта.'
+export const NEWS_TEXT = 'После вызова можно сыграть ещё, без зачёта. А в «Настройках» включаются напоминания.'
 
 /** Играл до обновления и новость ещё не закрывал. */
 export const hasNews = (s: Pick<SaveData, 'days' | 'seenHowTo'>, date: string): boolean =>

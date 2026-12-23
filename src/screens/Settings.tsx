@@ -87,9 +87,9 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
     setBusy(true); setMsg('')
     const r = save.remind ? ((await remindOff()) ? 'off' : 'fail') : await remindOn()
     setBusy(false)
-    setMsg(r === 'ok' ? 'Готово. Напомню вечером, если сегодня ещё не играл.' : r === 'off' ? 'Напоминания выключены.' : r === 'no' ? 'Telegram не разрешил боту писать, поэтому напоминания не включились.' : 'Нет связи, ничего не изменилось. Попробуй ещё раз.')
+    setMsg(r === 'ok' ? 'Готово. Напомню вечером, если ждёт капсула или прервётся серия.' : r === 'off' ? 'Напоминания выключены.' : r === 'no' ? 'Telegram не разрешил боту писать, поэтому напоминания не включились.' : 'Не получилось связаться. Попробуй ещё раз.')
   }
-  const sub = !cloud ? 'Работает, когда игра открыта в Telegram' : !on ? 'Чтобы серия и уровни не пропали вместе с телефоном' : busy ? 'Сохраняю…' : head && !other ? `Последняя — ${dayMonth(head.date)}, ${copyDays(head.days)}` : copy.last === 'fail' ? 'Пока не дошла: нет связи с облаком' : 'Включена'
+  const sub = !cloud ? 'Открой игру в Telegram, чтобы включить' : !on ? 'Чтобы серия и уровни не пропали вместе с телефоном' : busy ? 'Сохраняю…' : head && !other ? `Последняя — ${dayMonth(head.date)}, ${copyDays(head.days)}` : copy.last === 'fail' ? 'Пока не дошла: нет связи с облаком' : 'Включена'
 
   return (
     <main className="screen settings" data-testid="settings">

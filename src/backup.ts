@@ -140,7 +140,8 @@ export const restore = (shown: CopyHead, before = getSave()): Promise<RestoreRes
   if ((['days', 'progress', 'training', 'cards', 'capsule', 'probes'] as const).some((k) => now[k] !== before[k])) return 'played'
   // друзья: что решил на этом телефоне — остаётся, и приглашение, по которому сюда пришли, тоже
   const friends = now.friends.on !== null ? now.friends : { ...copy.friends, pending: now.friends.pending }
-  if (!applyCopy({ ...copy, friends, backup: { id: newId() } })) return 'fail'
+  // напоминания включены на сервере — переключатель не гасим: выключили через бота — сервер сам поправит
+  if (!applyCopy({ ...copy, friends, remind: now.remind || copy.remind, backup: { id: newId() } })) return 'fail'
   offer = null
   state.last = await write(true)
   if (state.last === 'fail') later(RETRY_MS)

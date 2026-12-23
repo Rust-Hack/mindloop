@@ -43,6 +43,7 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone, swap 
         {phase === 'show' ? 'Запомни, где что стоит' : <><span>Где был этот значок?</span><span className="ask-glyph" role="img" aria-label={glyphName(r.ask)}><Glyph id={r.ask} size={36} /></span></>}
       </p>
       <div
+        key={round /* новое поле без следа прошлого ответа: иначе зелёная клетка тает уже поверх новых значков */}
         className="find-grid"
         style={{ gridTemplateColumns: `repeat(${set.grid}, 1fr)` }}
         data-testid="find-grid"

@@ -173,7 +173,7 @@ test('обновление с прошлой версии: показанные 
   }))
   await page.goto(`./?test=1&persist=1&date=${D2}`)
   await expect(page.getByTestId('streak')).toHaveText('Серия: 1 день')
-  await expect(page.getByTestId('yesterday-note')).toContainText('выбор из вариантов')
+  await expect(page.getByTestId('yesterday-note')).toContainText('ответ выберешь из вариантов')
   await page.getByRole('button', { name: 'Играть' }).click()
   await expect(page.locator('.bar-label')).toContainText('выбор из вариантов')
   for (let i = 0; i < 5; i++) {

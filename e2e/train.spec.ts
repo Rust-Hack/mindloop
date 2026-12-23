@@ -162,7 +162,7 @@ test('тренировка: четыре блока, «блок N из 4», па
   expect(saved.training.levels.next).toBe(4)
   expect(saved.training.done).toEqual([MON])
   await page.getByRole('button', { name: 'Готово' }).click()
-  await expect(page.getByTestId('train-when')).toContainText('Сегодня уже занимался')
+  await expect(page.getByTestId('train-when')).toContainText('На сегодня всё')
   expect((await session(page))).toBeNull()
   expect(errors).toEqual([])
 })

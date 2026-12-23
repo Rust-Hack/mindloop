@@ -18,7 +18,7 @@ for (const run of RUNS) {
   test(`снимки ${run.name}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: run.w, height: run.h }, colorScheme: run.dark ? 'dark' : 'light' })
     const page = await ctx.newPage()
-    const shot = async (n: string) => { await page.screenshot({ path: `${DIR}/${run.name}-${n}.png` }) }
+    const shot = async (n: string) => { await page.waitForTimeout(350); await page.screenshot({ path: `${DIR}/${run.name}-${n}.png` }) }
     // run.full — все экраны; иначе только главный и итог
     const keep = (n: string) => run.full || /^(today|summary|today-waits|today-done)/.test(n)
     const step = async (n: string) => { if (keep(n)) await shot(n) }

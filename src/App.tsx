@@ -117,7 +117,7 @@ export default function App() {
   const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
   // Новый экран открывается сверху; только из разбора возвращаемся туда, где были.
   useLayoutEffect(() => { globalThis.scrollTo(0, scrollBack.current ?? 0); scrollBack.current = null }, [route])
-  useEffect(() => setScreen(route), [route])
+  setScreen(route) // до самого экрана: сломается при открытии — в отчёте будет он, а не прошлый
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />

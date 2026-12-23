@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 import { open } from '../helpers.ts'
-import { answerSet, withProbe } from '../trainhelpers.ts'
+import { answerSet, goOn, withProbe } from '../trainhelpers.ts'
 
 const DIR = 'screenshots'
 mkdirSync(DIR, { recursive: true })
@@ -26,7 +26,7 @@ for (const [w, h, dark] of [[360, 640, false], [390, 844, true]] as const) {
     const log = [{ task: 'count', correct: 20, total: 20, from: 4, to: 6 }]
     const blocks = ['count', 'blink'].flatMap((task) => (task === 'count' ? [4, 5] : [4]).map((level) => ({ date: D, task, level, correct: 10, total: 10 })))
     await inject({ seenHowTo, training: { ...base, levels: { count: 6, blink: 5, next: 14, find: 5 }, blocks, session: { kind: 'train', id: 'x', startedOn: D, seed: 'x', plan: ['count', 'blink'], format: 'short', block: 1, set: 1, done: 9, correct: 9, blockFrom: 4, blockCorrect: 10, blockTotal: 10, log, partial: {} } } })
-    await page.getByTestId('train-start').click()
+    await goOn(page)
     await answerSet(page, 'blink', 1)
     await expect(page.getByTestId('fit-offer')).toBeVisible()
     await shot('offer')
@@ -58,6 +58,8 @@ for (const [w, h, dark] of [[360, 640, false], [390, 844, true]] as const) {
     await open(page, D)
     await page.getByRole('button', { name: 'Мой путь' }).click()
     await shot('path')
+    await page.getByRole('button', { name: 'Назад' }).click()
+    await page.getByTestId('settings-open').click()
     await page.getByTestId('pilot-open').click()
     await shot('pilot-off')
     await page.getByRole('button', { name: 'Начать 14 дней' }).click()

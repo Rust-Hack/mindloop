@@ -16,5 +16,5 @@ it('сводка за семь дней: дни, капсулы, вышедше�
   expect(w.late?.id).toBe('c')
 })
 it('пустая неделя — без упрёков и лишних строк', () => {
-  expect(weekSummary({}, [], [], T)).toEqual({ played: 0, lines: ['Вызов сыгран 0 дней из 7.'], late: null })
+  expect(weekSummary({}, [], [], T)).toEqual({ played: 0, lines: ['На этой неделе вызовов ещё не было.'], late: null })
 })

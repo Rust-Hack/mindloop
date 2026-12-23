@@ -52,7 +52,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
           </div>
         )}
         {mine.length < days.length && total.points.length >= 4 && <p className="hint" data-testid="path-rules">«Где мигнуло» стало труднее, поэтому прежние дни в этот график не входят.</p>}
-        {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Потренировать счёт без таймера</button>}
+        {week.late && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(week.late as Miss)}>Счёт без таймера</button>}
       </section>
 
       <button className="link more-link" data-testid="path-more" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Свернуть подробности' : 'По заданиям, капсулам и Копилке'}</button>

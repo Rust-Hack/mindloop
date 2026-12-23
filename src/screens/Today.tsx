@@ -101,7 +101,7 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
             <p className="streak" data-testid="streak">{streakText(streak)}</p>
           </>
         )}
-        {!done && waits && <p className="hint" data-testid="yesterday-note">Вчерашние пять пар спрошу первыми, как раньше: выбор из вариантов.</p>}
+        {!done && waits && <p className="hint" data-testid="yesterday-note">Сначала спрошу вчерашние пять пар: ответ выберешь из вариантов.</p>}
         {!done && !waitsCapsule && (
           <button className="btn play-btn" disabled={loading} onClick={() => go('challenge')}>
             {progress ? 'Продолжить' : old ? 'Играть сегодня' : 'Играть'}
@@ -154,7 +154,7 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
         <TrainRow go={go} />
         <PiggyCard go={go} />
         <FriendsCard go={go} />
-        <Row icon="journey" title="Мой путь" sub={streak.best > 0 ? `Лучшая серия: ${streak.best} ${plural(streak.best, 'день', 'дня', 'дней')}` : 'Результаты по дням'} onClick={() => go('path')} />
+        <Row icon="journey" title="Мой путь" sub={streak.best > 0 ? `Лучшая серия: ${streak.best}\u00a0${plural(streak.best, 'день', 'дня', 'дней')}` : 'Результаты по дням'} onClick={() => go('path')} />
         <ProbeRow go={go} />
       </Rows>
       <button className="link about-link" onClick={() => go('about')}><Icon id="help" size={20} />Как это работает</button>

@@ -54,6 +54,18 @@ test('системная «Назад»: в вызове открывает и �
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
 })
 
+test('системная «Назад» закрывает окно, а не экран под ним', async ({ page }) => {
+  await telegram(page, 'light')
+  await page.getByTestId('settings-open').click()
+  await page.getByTestId('set-report').click()
+  await expect(page.getByTestId('report-dialog')).toBeVisible()
+  await back(page)
+  await expect(page.getByTestId('report-dialog')).toHaveCount(0)
+  await expect(page.getByTestId('settings')).toBeVisible()
+  await back(page)
+  await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
+})
+
 test('память телефона полна на последнем ответе: итог показан с предупреждением, «Сохранить ещё раз» срабатывает', async ({ page }) => {
   await open(page, '2026-12-21', '&persist=1')
   await inject(page, { seenHowTo, progress: at('2026-12-21', 3, 5, { find: all(6), blink: all(8) }) })

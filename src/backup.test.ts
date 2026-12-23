@@ -152,6 +152,15 @@ describe('копия прогресса', () => {
     expect(b.st.getFriends().pending).toBe('abcdef0123')
   })
 
+  it('взял копию другого телефона, где напоминаний не было: включённые здесь остаются', async () => {
+    const a = await player(5)
+    await a.bk.turnOn()
+    const b = await launch(phone())
+    b.st.patch({ remind: true })
+    expect(await b.bk.restore((await b.bk.readHead()) as never)).toBe('ok')
+    expect(b.st.getSave().remind).toBe(true)
+  })
+
   it('закрыли игру раньше, чем копия дописалась: при следующем запуске она дописывается сама', async () => {
     const a = await player(3)
     await a.bk.turnOn()

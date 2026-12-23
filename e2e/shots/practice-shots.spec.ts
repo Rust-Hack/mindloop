@@ -42,7 +42,7 @@ for (const [w, h, dark] of [[360, 640, false], [390, 844, true]] as const) {
       if (k < 2) await page.locator('[data-option]').first().click()
     }
     await shot('review-done')
-    await page.getByRole('button', { name: 'Готово' }).click()
+    await page.getByRole('button', { name: 'К итогу' }).click()
     await page.getByTestId('piggy-open').click()
     await page.getByTestId('piggy-counts').waitFor()
     await shot('piggy-hub')

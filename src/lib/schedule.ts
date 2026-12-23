@@ -20,7 +20,7 @@ export function whenText(days: number[], date: string, doneToday: boolean): stri
   if (days.length === 0) return 'Дни не выбраны: тренироваться можно в любой день'
   const next = nextTrainingDate(days, date)
   const nextWord = next ? IN_DAY[weekdayNumber(next)] : ''
-  if (doneToday) return `Сегодня уже занимался. Следующая — ${nextWord}`
+  if (doneToday) return `На сегодня всё. Следующая — ${nextWord}`
   if (isTrainingDay(days, date)) return 'Сегодня день тренировки'
   return `Следующая — ${nextWord}`
 }

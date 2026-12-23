@@ -269,13 +269,13 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
         <ul className="sets">
           <li><button className="set-btn" data-testid="format-short" onClick={() => choose('short')}><b>Короткая</b><span className="hint small">Около 5 минут: два задания.{weak ? ` Повторим ${REPEAT[weak]}?` : ''}</span></button></li>
           <li><button className="set-btn" data-testid="format-full" onClick={() => choose()}><b>Полная</b><span className="hint small">20–25 минут: четыре блока с паузами. Идёт в дни тренировок.</span></button></li>
-          <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–3 минуты</b></button></li>
+          <li><button className="set-btn slim" data-testid="fit-open" onClick={() => openFit([])}><b>Подобрать уровень · 1–3 мин</b></button></li>
           {miss && <li><button className="set-btn" data-testid="review-start" onClick={() => onReview(miss)}><b>Разобрать ошибку</b><span className="hint small">Около минуты: один приём и три похожих примера, без зачёта.</span></button></li>}
         </ul>
         {trials.length > 0 && (
           <section className="chart-card" data-testid="fit-trials">
             <h3>Уровни на пробу</h3>
-            <ul className="plan-rows roomy">
+            <ul className="plan-rows roomy trial-rows">
               {trials.map((id) => {
                 const x = t.trials[id]
                 if (!x) return null

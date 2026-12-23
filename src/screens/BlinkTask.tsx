@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BLINK_MASK_MS, genBlink, withSwap, type BlinkSign, type Swap } from '../lib/daily'
 import { levelForDate } from '../lib/difficulty'
 import { speed, TEST } from '../state'
@@ -9,6 +9,7 @@ import { TaskTop } from '../ui/TaskTop'
 /** Показ (от «смотри» до штриховки) → знак → место → разбор. */
 type Phase = 'intro' | 'ready' | 'flash' | 'mask' | 'sign' | 'place' | 'result'
 const SHOW: Phase[] = ['intro', 'ready', 'flash', 'mask']
+const DOUBLE_TAP_MS = 300
 const SIGNS: BlinkSign[] = ['plus', 'cross']
 const SIGN_NAME: Record<BlinkSign, string> = { plus: 'Плюс', cross: 'Крест' }
 /** Куда смотрит прорезь: 0 — вверх (это цель), дальше по часовой. */
@@ -43,6 +44,7 @@ export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDo
   const [place, setPlace] = useState(-1)
   const paused = usePaused()
   const pace = Math.max(speed, 0.2)
+  const signAt = useRef(0)
   const r = set.rounds[round]
   const ok = !!r && sign === r.sign && place === r.dir
 
@@ -57,9 +59,10 @@ export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDo
   })
   if (!r) return null
 
-  const pickSign = (id: BlinkSign) => { if (phase === 'sign') { setSign(id); setPhase('place') } }
+  const pickSign = (id: BlinkSign) => { if (phase === 'sign') { signAt.current = Date.now(); setSign(id); setPhase('place') } }
   const pickPlace = (k: number) => {
-    if (phase !== 'place') return
+    // Двойное нажатие на «Плюс» или «Крест» не должно попасть в кольцо, которое оказалось под пальцем.
+    if (phase !== 'place' || Date.now() - signAt.current < (TEST ? 0 : DOUBLE_TAP_MS)) return
     const right = sign === r.sign && k === r.dir
     feedback(right)
     onAnswer(right)

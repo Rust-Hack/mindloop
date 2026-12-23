@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useBack } from './back'
 
 /** Окно поверх экрана: клавиша Tab ходит только по его кнопкам, Escape закрывает, после закрытия выбор возвращается туда, где был. */
 export function Modal({ onClose, testId, children }: { onClose: () => void; testId: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   useEffect(() => { close.current = onClose })
+  useBack(onClose) // системная «Назад» закрывает окно, а не экран под ним
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     const buttons = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea') ?? [])]

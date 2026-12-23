@@ -201,8 +201,8 @@ p { margin: 0; }
 .path-block + .path-block { margin-top: 12px; border-top: 2px solid var(--card); padding-top: 12px; }
 .verdict { font-size: 18px; font-weight: 700; }
 .bars { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.bars li { display: grid; grid-template-columns: 52px 1fr auto; gap: 8px; align-items: center; font-size: 16px; }
-.bars .bar { height: 12px; border-radius: 6px; background: var(--bg); overflow: hidden; display: block; }
+.bars li { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; font-size: 16px; }
+.bars .bar { height: 12px; min-height: 0; margin: 0; border-radius: 6px; background: var(--bg); overflow: hidden; display: block; }
 .bars .bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
 
 .rule-pill { align-self: center; padding: 8px 16px; border-radius: 999px; background: var(--card); font-size: 18px; font-weight: 700; border: 2px solid var(--hint); }
@@ -288,7 +288,7 @@ p { margin: 0; }
 .popts .opt { width: 100%; min-height: 56px; padding: 8px 12px; font-size: 20px; background: var(--bg); }
 .popts .opt.good { background: #35c46b; color: #06240f; }
 .popts .opt.bad { background: #e5484d; color: #fff; }
-@media (max-height: 680px) { .pface { min-height: 56px; } .ptext { font-size: 24px; } .pflag { font-size: 44px; } }
+@media (max-height: 680px) { .pcard { gap: 8px; padding: 10px 14px 12px; } .popts { gap: 6px; } .popts .opt { min-height: 48px; padding: 6px 12px; } .pface { min-height: 56px; } .ptext { font-size: 24px; } .pflag { font-size: 44px; } }
 
 /* Главный экран: «Тренировка» и «Копилка» двумя плитками в одном ряду */
 .pbuttons .btn.outlined { border: 2px solid var(--hint); background: transparent; }
@@ -404,6 +404,8 @@ button.fit-row { cursor: pointer; }
 .plan-rows, .stage-rows { list-style: none; margin: 0; padding: 0; }
 .plan-rows li, .stage-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
 .plan-rows li { min-height: 44px; }
+.trial-rows li { flex-wrap: wrap; justify-content: flex-start; gap: 0 16px; }
+.trial-rows li > span { flex: 1 0 100%; }
 .block-intro .set-btn { min-height: 84px; }
 .summary .btn.secondary { background: var(--bg); }
 .try-grid { max-width: 264px; }
@@ -468,6 +470,8 @@ button.fit-row { cursor: pointer; }
 .blink { align-items: center; }
 .blink > .prompt { justify-content: center; text-align: center; }
 .blink-field { position: relative; width: 100%; max-width: 360px; aspect-ratio: 1; max-height: 52vh; margin: auto; }
+/* iOS 14 и Chrome 87 не знают aspect-ratio: без высоты все места легли бы в одну линию */
+@supports not (aspect-ratio: 1) { .blink-field { height: min(360px, 52vh, calc(100vw - 32px)); } }
 .blink-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .blink-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--hint); }
 .blink-dot.on { width: 16px; height: 16px; background: var(--accent); }
@@ -514,7 +518,7 @@ button.fit-row { cursor: pointer; }
 /* Действия экрана — внизу, под пальцем; содержимое стоит посередине оставшегося места */
 .foot { position: sticky; bottom: 0; z-index: 1; width: 100%; margin-top: auto; padding-top: 12px; padding-bottom: var(--low); margin-bottom: calc(-1 * var(--low)); display: flex; flex-direction: column; align-items: center; gap: 8px; background: var(--bg); }
 .howto > :first-child, .consent > :first-child:not(.bar), .task.center:has(> .foot) > :first-child { margin-top: auto; }
-.howto > .bar { align-self: stretch; margin-top: 0; }
+.howto > .bar, .consent > .bar { align-self: stretch; margin-top: 0; }
 .capsule-verdict:has(.foot) { flex: 1; }
 .capsule-verdict > .foot { margin-top: auto; }
 

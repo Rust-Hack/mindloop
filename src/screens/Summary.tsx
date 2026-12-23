@@ -15,9 +15,9 @@ import { Burst } from '../ui/Scene'
 
 function warmLine(s: number | null): string {
   if (s === null) return ''
-  if (s >= 0.85) return 'Хороший день. Покажи друзьям, у кого как.'
-  if (s >= 0.6) return 'Неплохо. Завтра будет новый набор.'
-  return 'Бывает. Завтра будет новый набор.'
+  if (s >= 0.85) return 'Хороший день. Сравни результат с друзьями.'
+  if (s >= 0.6) return 'Неплохо, больше половины верно.'
+  return 'Бывает. Завтра попробуешь снова.'
 }
 
 /** Одна подсказка по дню: пример, который можно разобрать, иначе — приём для самого слабого задания. */
@@ -38,7 +38,7 @@ export function Summary({ day, onReview, onAgain, quiet = false, fresh = false }
   const was = same ? dayTotal(getSave().days[same.from.date] as DayRecord) : null
   const pose = poseFor(mine)
   const miss = missToReview(getSave().misses, day.date, 1, 'day')
-  const tip = miss?.count ? `${miss.late ? 'На счёте вышло время. ' : ''}${solveCount(miss.count).short}.` : tipFor(day) || warmLine(mine)
+  const tip = miss?.count ? `${miss.late ? 'На счёте вышло время. ' : ''}${solveCount(miss.count).short.replace(/ ([+−]) /g, '\u00a0$1\u00a0')}.` : tipFor(day) || warmLine(mine)
   const c = getSave().capsule
   const next = addDays(day.date, 1)
   const tomorrow = c && c.madeOn === today() && c.answers.length === 0 ? tomorrowText(c) : `Завтра новый набор: ${weekdayName(next)}, ${difficultyLabel(next)}.`

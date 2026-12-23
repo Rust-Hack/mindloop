@@ -16,7 +16,7 @@ for (const run of RUNS) {
   test(`снимки тренировки и замера ${run.name}`, async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: run.w, height: run.h }, colorScheme: run.dark ? 'dark' : 'light' })
     const page = await ctx.newPage()
-    const shot = async (n: string) => { await page.screenshot({ path: `${DIR}/${run.name}-v03-${n}.png` }) }
+    const shot = async (n: string) => { await page.waitForTimeout(/show|stop$/.test(n) ? 0 : 350); await page.screenshot({ path: `${DIR}/${run.name}-v03-${n}.png` }) }
     // тренировка из всех новых заданий: по снимку на каждое
     await open(page, '2026-12-07', '&plan=shift,next,order,palace&short=1&speed=0.2')
     await withProbe(page)
@@ -24,6 +24,7 @@ for (const run of RUNS) {
     await page.getByTestId('train-start').click()
     await page.getByRole('button', { name: 'Дни и подробности' }).click()
     await shot('today-card-open')
+    await page.getByRole('button', { name: 'Назад' }).click()
     await page.evaluate(() => { window.mindloop!.loadDemo(true) })
     await shot('today-done')
     await page.evaluate(() => { window.mindloop!.reset(); window.mindloop!.inject({ probes: [{ date: '2026-11-20', index: 0, stop: { acc: 90, rt: 500, hits: 0, misses: 0, falseAlarms: 0, total: 70 } }] }) })
@@ -97,11 +98,12 @@ for (const run of RUNS) {
       window.mindloop!.inject({ probes: [
         { date: '2026-12-07', index: 0, stop: { acc: 86, rt: 540, hits: 40, misses: 5, falseAlarms: 5, total: 70 }, rulefind: { acc: 70, secs: 24, hits: 18, falsePicks: 2, missed: 7, targets: 25, boards: 5 }, back: { span: 5, tries: 7 } },
         { date: '2027-01-04', index: 1, stop: { acc: 91, rt: 505, hits: 40, misses: 5, falseAlarms: 5, total: 70 }, rulefind: { acc: 78, secs: 21, hits: 18, falsePicks: 2, missed: 7, targets: 25, boards: 5 }, back: { span: 6, tries: 8 } }],
-      training: { levels: { find: 8, shift: 3, next: 5, order: 4, palace: 4 }, acc: {}, days: [1, 3, 6], done: [], short: [], lastPlan: [], session: null,
+      training: { levels: { find: 8, shift: 3, next: 5, order: 4, palace: 4 }, acc: {}, trials: {}, fitNo: {}, days: [1, 3, 6], done: [], short: [], lastPlan: [], session: null,
         blocks: [{ date: '2027-01-05', task: 'find', level: 4, correct: 8, total: 10 }, { date: '2027-02-08', task: 'find', level: 7, correct: 9, total: 10 }, { date: '2027-02-08', task: 'shift', level: 4, correct: 15, total: 20 }] } })
     })
     await page.getByRole('button', { name: 'Мой путь' }).click()
     await shot('path-top')
+    await page.getByTestId('path-more').click()
     await page.getByTestId('path-probe').scrollIntoViewIfNeeded()
     await page.evaluate(() => document.querySelector('[data-testid=path-probe]')!.scrollIntoView())
     await shot('path-probe')

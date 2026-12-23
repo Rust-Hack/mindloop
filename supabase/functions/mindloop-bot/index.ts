@@ -224,4 +224,9 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch, now = Dat
 
 interface DenoLike { env: { get(k: string): string | undefined }; serve(h: (r: Request) => Promise<Response>): void }
 const deno = (globalThis as { Deno?: DenoLike }).Deno
-deno?.serve((req) => handle(req, { token: deno.env.get('MINDLOOP_BOT_TOKEN') ?? '', supabaseUrl: deno.env.get('SUPABASE_URL') ?? '', dbKey: deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '' }))
+const edge = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime
+deno?.serve((req) => {
+  const p = handle(req, { token: deno.env.get('MINDLOOP_BOT_TOKEN') ?? '', supabaseUrl: deno.env.get('SUPABASE_URL') ?? '', dbKey: deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '' })
+  edge?.waitUntil(p) // расписание ждёт ответа всего пару секунд, а рассылка идёт дольше: доводим её до конца
+  return p
+})

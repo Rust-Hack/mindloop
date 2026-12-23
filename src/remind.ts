@@ -4,7 +4,7 @@ import { isOpened, type Capsule } from './lib/capsule'
 import { streakInfo } from './lib/score'
 import { DB } from './net'
 import { client } from './social'
-import { NET_MODE, getSave, patch, subscribe } from './state'
+import { NET_MODE, getSave, hasConflict, patch, subscribe } from './state'
 import { askWrite, initData, inTelegram } from './telegram'
 
 export interface RemindState { played: string | null; streak: number; capsule: string | null }
@@ -22,8 +22,9 @@ async function call(act: Act): Promise<string> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), 8000)
   try {
+    // keepalive: сыграл и сразу закрыл игру — запрос всё равно уйдёт, и вечером не придёт лишнее напоминание.
     // Без своих заголовков: так браузеру не нужен лишний предварительный запрос.
-    const r = await fetch(`${DB.url}/functions/v1/mindloop-bot?game=1`, { method: 'POST', body: JSON.stringify({ initData: initData(), act, ...now() }), signal: ctl.signal })
+    const r = await fetch(`${DB.url}/functions/v1/mindloop-bot?game=1`, { method: 'POST', body: JSON.stringify({ initData: initData(), act, ...now() }), keepalive: true, signal: ctl.signal })
     return r.ok ? (((await r.json()) as { status?: string }).status ?? 'fail') : 'fail'
   } catch { return 'fail' } finally { clearTimeout(timer) }
 }
@@ -45,16 +46,18 @@ export async function remindOff(): Promise<boolean> {
 }
 
 let busy = false
+let retryAt = 0
+const RETRY_MS = 60_000
 /** Сыграл или открыл капсулу — сервер узнаёт, что напоминать уже не о чем. Выключил через бота (/stop) — переключатель здесь тоже гаснет. */
 async function tell(): Promise<void> {
-  if (busy || !getSave().remind || !canRemind()) return
+  if (busy || hasConflict() || Date.now() < retryAt || !getSave().remind || !canRemind()) return
   const key = JSON.stringify(now())
   if (key === sent) return
   busy = true
   const r = await call('state')
   busy = false
-  if (r === 'off') { patch({ remind: false }); return }
-  if (r === 'on') { sent = key; void tell() }
+  if (r === 'off') { sent = key; patch({ remind: false }); return }
+  if (r === 'on') { sent = key; void tell() } else retryAt = Date.now() + RETRY_MS // нет связи — не стучимся на каждое нажатие
 }
 export function startReminders(): void {
   subscribe(() => void tell())
