@@ -30,6 +30,7 @@ export function FindTry({ onOk }: { onOk: () => void }) {
           return <button key={k} className={`find-cell ${cls}`} disabled={!hidden || picked !== null} aria-label={g ? glyphName(g) : `Клетка ${k + 1}`} onClick={() => { feedback(k === t.answer); setPicked(k) }}>{g && <Glyph id={g} size={48} />}</button>
         })}
       </div>
+      <div className="try-foot">
       {!hidden ? <button className="btn" onClick={() => setHidden(true)}>Запомнил, прячь</button>
         : picked !== null && (
           <>
@@ -38,6 +39,7 @@ export function FindTry({ onOk }: { onOk: () => void }) {
           </>
         )}
       {picked === null && <button className="link" onClick={onOk}>Пропустить пробу</button>}
+      </div>
     </main>
   )
 }

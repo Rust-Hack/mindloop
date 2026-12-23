@@ -1,4 +1,5 @@
 import { Mascot } from '../Mascot'
+import { canRemind } from '../remind'
 import { Ring } from './BlinkTask'
 import { Glyph } from '../ui/Glyph'
 
@@ -6,7 +7,7 @@ import { Glyph } from '../ui/Glyph'
 export function Welcome({ onPlay, onLook }: { onPlay: () => void; onLook: () => void }) {
   return (
     <main className="screen welcome" data-testid="welcome">
-      <div className="welcome-hero"><Mascot pose="hello" size={200} className="float" /></div>
+      <div className="welcome-hero"><Mascot pose="hello" size={200} /></div>
       <h1>Привет! Это Mindloop</h1>
       <p className="lead">Игра на память и внимание. Каждый день новый вызов, около 4 минут.</p>
       <ul className="welcome-steps">
@@ -14,7 +15,7 @@ export function Welcome({ onPlay, onLook }: { onPlay: () => void; onLook: () => 
         <li><span className="tile"><Ring gap={0} size={32} /></span>Поймай вспышку</li>
         <li><span className="tile"><b>7+5</b></span>Посчитай в уме</li>
       </ul>
-      <p className="hint">А ещё спрячешь три значка в капсулу. Завтра попробуешь их вспомнить.</p>
+      <p className="hint">А ещё спрячешь три значка в капсулу. Завтра попробуешь их вспомнить.{canRemind() && ' Бот напомнит вечером, выключить это можно в «Настройках».'}</p>
       <div className="foot">
         <button className="btn" onClick={onPlay}>Начать вызов</button>
         <button className="btn secondary" onClick={onLook}>Сначала осмотреться</button>

@@ -13,7 +13,7 @@ interface TgWebApp {
   contentSafeAreaInset?: TgSafeArea
   themeParams?: Record<string, string | undefined>
   colorScheme?: 'light' | 'dark'
-  initDataUnsafe?: { user?: { first_name?: string }; chat_instance?: string; start_param?: string }
+  initDataUnsafe?: { user?: { first_name?: string; allows_write_to_pm?: boolean }; chat_instance?: string; start_param?: string }
   CloudStorage?: {
     getItem(key: string, cb: (err: unknown, value?: string) => void): void
     setItem(key: string, value: string, cb?: (err: unknown, ok?: boolean) => void): void
@@ -62,6 +62,8 @@ export const inTelegram = (): boolean => app() !== null
 export const platform = (): string => (app()?.platform ?? 'web').toLowerCase().replace(/[^a-z_]/g, '').slice(0, 20)
 /** Подписанная Telegram строка: по ней сервер узнаёт, кто открыл игру. */
 export const initData = (): string => app()?.initData ?? ''
+/** Боту уже можно писать этому человеку: он сам начинал с ним разговор. */
+export const canWrite = (): boolean => app()?.initDataUnsafe?.user?.allows_write_to_pm === true
 /** Telegram сам спрашивает, можно ли боту писать. Уже можно — окна нет. */
 export const askWrite = (): Promise<boolean> => new Promise((done) => {
   const a = app()

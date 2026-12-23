@@ -59,6 +59,9 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* Двойное касание не увеличивает страницу, а нажатие не подсвечивает и не выделяет текст кнопок */
+html { touch-action: manipulation; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+button, summary, img { touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 body {
   background: var(--bg);
   color: var(--text);
@@ -179,7 +182,11 @@ p { margin: 0; }
   .result-card { gap: 4px; padding: 8px; }
 }
 
-.status:empty { display: none; }
+.toast { position: fixed; left: 16px; right: 16px; bottom: max(16px, env(safe-area-inset-bottom), var(--sab)); z-index: 5; display: flex; justify-content: center; pointer-events: none; }
+.toast p { max-width: 440px; padding: 12px 16px; border-radius: 14px; background: var(--text); color: var(--bg); overflow-wrap: anywhere; animation: toast 6s forwards; }
+.toast.top { bottom: auto; top: max(16px, env(safe-area-inset-top), var(--sat)); }
+.toast .stay { animation: none; pointer-events: auto; }
+@keyframes toast { 0%, 97% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 @media (max-height: 680px) {
   .summary { gap: 4px; }
 }
@@ -323,6 +330,9 @@ p { margin: 0; }
 .load-failed p { margin: 0; }
 .explain { width: 100%; max-width: 360px; background: var(--card); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .explain p { margin: 0; font-size: 16px; }
+.explain-slot { width: 100%; max-width: 360px; min-height: 134px; }
+@media (max-height: 680px) { .explain-slot { min-height: 122px; } .explain-slot > .explain { padding: 6px 12px; } .task[data-testid='next'] > .seq { margin: 0; } }
+@media (max-width: 380px) { .task[data-testid='palace-q'] > .prompt { min-height: 54px; } }
 .invite-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 2px 12px; }
 .invite-line .link-row { gap: 0 12px; }
 .old-attempt { display: flex; flex-direction: column; gap: 4px; }
@@ -409,6 +419,7 @@ button.fit-row { cursor: pointer; }
 .block-intro .set-btn { min-height: 84px; }
 .summary .btn.secondary { background: var(--bg); }
 .try-grid { max-width: 264px; }
+.try-foot { width: 100%; min-height: 108px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .try-ask { min-height: 48px; display: flex; align-items: center; gap: 10px; font-size: 18px; }
 .review .btn, .path .btn { max-width: none; }
 .pbuttons.two { grid-template-columns: 1fr 1fr; }
@@ -575,7 +586,11 @@ button.fit-row { cursor: pointer; }
 .task.count > .opts2 { margin-bottom: auto; }
 .task.center > .prompt svg { flex: none; }
 .rule-grid { max-width: 312px; }
-.piggy-play > .pcard { margin: auto 0; }
+/* Карточка одного размера и на одном месте: ответ появляется под вопросом, кнопки всегда внизу */
+.piggy-play > .pcard { margin: 0 0 auto; min-height: min(540px, calc(100dvh - 112px - var(--sat) - var(--sab))); }
+.pcard > .pbuttons, .pact { margin-top: auto; }
+div.pact { display: flex; flex-direction: column; gap: 10px; }
+.piggy-day { display: flex; flex-direction: column; gap: 12px; }
 
 .chart-box { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: stretch; }
 .chart-y { display: flex; flex-direction: column; justify-content: space-between; color: var(--hint); text-align: right; line-height: 1.1; }
@@ -614,8 +629,7 @@ button.fit-row { cursor: pointer; }
 }
 @media (max-width: 340px) { .cover { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .opt, .nav-row, .find-cell, .set-btn { transition: transform 80ms, background-color 120ms; }
-  .btn:active:not(:disabled), .opt:active:not(:disabled), .tiles .nav-row:active, .set-btn:active { transform: scale(0.98); }
+  .btn, .opt, .nav-row, .find-cell, .set-btn { transition: background-color 120ms; }
   .result-card, .capsule-verdict, .modal-card { animation: appear 140ms ease-out; }
   .switch::before { transition: margin-left 120ms; }
 }
@@ -645,6 +659,8 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 .btn:not(.secondary):not(:disabled) { box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 3px 8px rgb(5 25 35 / 16%); }
 .btn.secondary { font-weight: 600; }
 .btn:not(.secondary):active:not(:disabled) { background: var(--press); }
+/* Нажатие видно по цвету: размер и место кнопок не меняются */
+.btn.secondary:active:not(:disabled), .opt:active:not(:disabled), .nav-row:active:not(:disabled), .set-btn:active:not(:disabled), .fit-row:active:not(:disabled) { background: var(--selected); }
 .opt, .set-btn, .fit-row, .rows li, .chart-card, .nav-rows, .frow, .part, .tiles .nav-row { box-shadow: inset 0 0 0 1px var(--line), var(--shadow); }
 .scene-card .rows li, .scene-card .chart-card { box-shadow: none; }
 .set-btn, .fit-row, .rows li, .chart-card, .frow, .part, .notice, .today-box { border-radius: 16px; }
@@ -735,7 +751,8 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 .burst i:nth-child(3n + 1) { background: #55decc; }
 
 /* Капсула */
-.pair-card.scene-card { padding: 20px 40px 16px; border-radius: 24px; min-width: 232px; }
+.pair-card.scene-card { padding: 20px 24px 16px; border-radius: 24px; }
+.pair-card { width: min(100%, 296px); }
 .capsule-art { display: flex; align-items: stretch; width: 264px; max-width: 100%; height: 112px; border-radius: 56px; box-shadow: var(--lift); }
 .capsule-art > i { flex: 0 0 44px; background: linear-gradient(180deg, #1d7f8a, #0c4454 55%, #0b3049); }
 .capsule-art > i:first-child { border-radius: 56px 0 0 56px; }
@@ -797,21 +814,15 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
   .tile.big { width: 104px; height: 104px; }
   .pair-card.scene-card { padding: 12px 32px; }
 }
-/* Во время задания ничего не движется: анимации только в меню, на знакомстве, капсуле и итоге */
+/* Ничего не движется, кроме праздника на свежем итоге дня: он один раз, и кнопки при нём стоят на месте */
 @media (prefers-reduced-motion: no-preference) {
-  .screen:not(.play) { animation: enter 180ms cubic-bezier(.2, .8, .2, 1); }
-  .float { animation: float 4.5s ease-in-out infinite; }
-  .capsule-verdict .capsule-art { animation: pop 240ms cubic-bezier(.16, 1, .3, 1); }
   .fresh .mascot-result { animation: rise 520ms cubic-bezier(.16, 1, .3, 1); }
   .fresh .burst i { animation: burst 760ms ease-out 120ms; }
   .fresh .week .now.on .dot { animation: ring 900ms ease-out 500ms; }
   .fresh .meter i { animation: grow 600ms cubic-bezier(.2, .8, .2, 1) 200ms backwards; transform-origin: left; }
 }
 @media (prefers-reduced-motion: reduce) { .burst { display: none; } }
-@keyframes enter { from { opacity: 0.4; } }
-@keyframes float { 50% { transform: translateY(-5px); } }
-@keyframes pop { from { opacity: 0.4; transform: scale(0.92); } }
-@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.86); } }
+@keyframes rise { from { opacity: 0; } }
 @keyframes burst { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(0.5); } }
 @keyframes ring { 0% { box-shadow: 0 0 0 0 var(--coral); } 100% { box-shadow: 0 0 0 14px transparent; } }
 @keyframes grow { from { transform: scaleX(0); } }

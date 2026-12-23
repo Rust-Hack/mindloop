@@ -63,7 +63,7 @@ test('«меньше движения»: частиц не видно, геро�
   const ctx = await browser.newContext({ reducedMotion: 'reduce' })
   const page = await ctx.newPage()
   await open(page, D)
-  await expect(page.locator('.float').first()).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.hero img').first()).toHaveCSS('animation-name', 'none')
   await playDay(page, D)
   await expect(page.locator('.burst')).toBeHidden()
   await ctx.close()

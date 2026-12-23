@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { longDate, plural } from '../lib/dates'
 import { choiceFor, loadDeck, pairOf, promptOf, type Deck, type Item } from '../lib/deck'
 import { hardLeft, isHard, knownFor, metToday, tally, unasked } from '../lib/lesson'
@@ -148,7 +148,7 @@ function Play({ queue, day, before, onDone, onExit }: { queue: Entry[]; day: str
             )}
           </>
         ) : !shown ? (
-          <button className="btn" data-testid="piggy-show" onClick={() => setShown(true)}>Показать</button>
+          <button className="btn pact" data-testid="piggy-show" onClick={() => setShown(true)}>Показать</button>
         ) : (
           <>
             <div className="pdivider" />
@@ -197,11 +197,27 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const next = nextDueDate(save.cards, sets, date)
   const d = doneToday(save.piggy, date)
   const l = getLesson()
-  const hub = () => { setDay(today()); setPhase('hub') }
+  /** Новичок и тот, у кого наборы не выбраны, видят наборы первыми. Решаем при входе: пока человек выбирает, блоки местами не меняются. */
+  const setsFirst = () => getSave().cards.length === 0 || getSave().piggy.sets.length === 0
+  const [pickFirst, setPickFirst] = useState(setsFirst)
+  const hub = () => { setDay(today()); setPickFirst(setsFirst()); setPhase('hub') }
+  // Нажал на набор — блок дня над ним стал выше или ниже, а сам набор остаётся под пальцем.
+  const above = useRef<HTMLDivElement>(null)
+  const held = useRef<{ el: HTMLElement; y: number } | null>(null)
+  useLayoutEffect(() => {
+    const h = held.current
+    held.current = null
+    if (h?.el.isConnected) globalThis.scrollBy(0, h.el.getBoundingClientRect().top - h.y)
+  })
   useBack(at === 'done' ? hub : at === 'hub' || at === 'loading' ? onExit : null)
   usePiggyTime(at === 'lesson' && lesson.news.length > 0 ? `${save.cards.length}:${Object.keys(l.first).length}:${Object.keys(l.again).length}:${l.open?.id}` : '')
 
-  const toggle = (s: SetId) => { setFails(0); setPiggySets(SET_IDS.filter((x) => (x === s ? !sets.includes(s) : sets.includes(x)))) }
+  const toggle = (s: SetId, el: HTMLElement) => {
+    if (above.current) above.current.style.minHeight = `${above.current.offsetHeight}px`
+    held.current = { el, y: el.getBoundingClientRect().top }
+    setFails(0)
+    setPiggySets(SET_IDS.filter((x) => (x === s ? !sets.includes(s) : sets.includes(x))))
+  }
   /** Загрузить наборы и открыть то, что соберёт `open`. */
   const load = async (which: SetId[], open: (decks: Decks, date: string) => void) => {
     if (loading.current) return
@@ -312,8 +328,6 @@ export function Piggy({ onExit }: { onExit: () => void }) {
 
   const busy = at === 'loading'
   const first = save.cards.length === 0
-  // Нет выбранного набора — сразу показываем наборы: начинать нечего.
-  const pickFirst = first || sets.length === 0
   const metCards = metToday(save.cards, date, sets)
   const met = metCards.map((c) => c.id)
   const ask = unasked(met, l).length
@@ -346,7 +360,9 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const daily = (
     <>
       {newDay && <p className="notice" role="status" data-testid="piggy-newday">Начался новый день. Карточки обновились.</p>}
-      {sets.length > 0 && (
+      {sets.length === 0 ? (
+        <div className="today-box"><p className="when">Сегодня пока пусто</p><p className="hint small">Выбери набор, и здесь появятся карточки на сегодня.</p></div>
+      ) : (
         <div className={first ? 'today-box' : 'today-box scene-card'} data-testid="piggy-counts">
           <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
           <p className="hint small">{dayText}</p>
@@ -354,7 +370,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
         </div>
       )}
       {other && <p className="notice" data-testid="piggy-other">Все новые карточки на сегодня были {other === 'words' ? 'со словами. Страны' : 'со странами. Слова'} начнутся завтра, если останется место после повторений.</p>}
-      {!first && sets.length > 0 && <p className="sets-now" data-testid="piggy-sets-now"><span>Сегодня · {SET_IDS.filter((x) => sets.includes(x)).map((x) => SET_TITLE[x]).join(' и ')}</span><button className="link" onClick={() => what.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Изменить</button></p>}
+      {!first && sets.length > 0 && <p className="sets-now" data-testid="piggy-sets-now"><span>Сегодня · {SET_IDS.filter((x) => sets.includes(x)).map((x) => SET_TITLE[x]).join(' и ')}</span><button className="link" onClick={() => what.current?.scrollIntoView({ block: 'start' })}>Изменить</button></p>}
       {fails === 1 && !busy && <p className="notice" role="alert">Не получилось загрузить карточки. Проверь связь и нажми кнопку ещё раз.</p>}
       {fails > 1 && !busy ? (
         <div className="load-failed" role="alert" data-testid="piggy-failed">
@@ -374,16 +390,16 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   return (
     <main className="screen piggy" data-testid="piggy-hub">
       <Head label="Копилка" onBack={onExit} />
-      {first ? <Scene pose="cards" title="Вспоминай сам"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && daily}
+      {first ? <Scene pose="cards" title="Вспоминай сам"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && <div className="piggy-day" ref={above}>{daily}</div>}
 
       <h3 className="sub" ref={what}>Что учить</h3>
-      {sets.length === 0 && <p className="hint small">Выбери один набор или сразу оба. Поменять можно в любой день.</p>}
+      <p className="hint small">Выбери один набор или сразу оба. Нажмёшь ещё раз — уберёшь.</p>
       <ul className="sets" aria-label="Наборы">
         {SET_IDS.map((s) => {
           const n = recalledCount(save.cards, s)
           return (
             <li key={s}>
-              <button className="set-btn" data-testid={`set-${s}`} aria-pressed={sets.includes(s)} onClick={() => toggle(s)}>
+              <button className="set-btn" data-testid={`set-${s}`} aria-pressed={sets.includes(s)} onClick={(e) => toggle(s, e.currentTarget)}>
                 <b>{SET_TITLE[s]}</b>
                 <span className="hint small">{setWord(s, SET_SIZE[s])}: {SET_HINT[s]}</span>
                 {n > 0 && <span className="hint small">Вспомнил сам после перерыва: {n}</span>}
@@ -392,7 +408,6 @@ export function Piggy({ onExit }: { onExit: () => void }) {
           )
         })}
       </ul>
-      {sets.length > 0 && <p className="hint small">Можно выбрать оба набора сразу; нажми ещё раз, чтобы убрать.</p>}
 
       {pickFirst && daily}
     </main>

@@ -7,6 +7,7 @@ import { chatNow, chatState, clearNotice, deleteMe, joinChat, leaveChat, loadFri
 import { getFriends, TEST, today } from '../state'
 import { share } from '../telegram'
 import { Head } from '../ui/Head'
+import { Toast } from '../ui/Toast'
 
 type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; day: string; rows: FriendRow[] }
 
@@ -24,10 +25,14 @@ export function Friends({ onBack }: { onBack: () => void }) {
   const [pruning, setPruning] = useState(false)
   const [target, setTarget] = useState<FriendRow | null>(null)
 
+  const [checking, setChecking] = useState(false)
   const refresh = useCallback(async () => {
-    setLoad({ k: 'load' })
+    // Что уже на экране, остаётся до ответа: иначе всё под ним прыгает. Вчерашний список не держим.
+    setLoad((was) => (was.k === 'fail' || (was.k === 'ok' && was.day === today()) ? was : { k: 'load' }))
+    setChecking(true)
     const r = await loadFriends(true)
     setLoad(r.ok ? { k: 'ok', day: r.data.day, rows: sortRows(r.data.rows) } : { k: 'fail', why: r.error })
+    setChecking(false)
   }, [])
   /** Новость, с которой пришли: «Новый друг: Аня». На главном экране её после этого уже нет. */
   const [news] = useState(f.notice)
@@ -94,7 +99,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
       {load.k === 'fail' && (
         <div className="notice" role="alert" data-testid="friends-offline">
           <p>Нет связи. Игра работает как обычно, а друзья появятся, когда сеть вернётся.</p>
-          <button className="btn secondary" onClick={() => void refresh()}>Повторить</button>
+          <button className="btn secondary" disabled={checking} onClick={() => void refresh()}>{checking ? 'Проверяю…' : 'Повторить'}</button>
         </div>
       )}
       {load.k === 'ok' && (
@@ -128,7 +133,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
       )}
 
       <button className={editing || confirm || target ? 'btn secondary' : 'btn'} onClick={() => void invite()}>Пригласить в друзья</button>
-      <p className="hint status" role="status">{msg}</p>
+      <Toast text={msg} />
 
       {(chat || otherChats.length > 0) && (
         <section className="friends-chat" data-testid="friends-chat" aria-label="Чаты">

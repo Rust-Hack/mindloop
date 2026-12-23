@@ -23,6 +23,7 @@ import { setScreen } from './report'
 import { wasBroken } from './storage'
 import { haptic, setHapticEnabled, takeLearn } from './telegram'
 import { Welcome } from './screens/Welcome'
+import { autoRemind, REMIND_NEW } from './remind'
 import { NEWS_KEY } from './lib/news'
 import { pendingInvite } from './social'
 import { copyOffer } from './backup'
@@ -59,7 +60,7 @@ function newcomer(): boolean {
   return !s.seenHowTo.welcome && isFresh() && !getProgress() && !getOld() && !pendingInvite() && !copyOffer() && !wasBroken()
 }
 /** Познакомились: начал с этой версии, поэтому «Что нового» ему уже не нужно. */
-const met = () => patch({ seenHowTo: { ...getSave().seenHowTo, welcome: true, ...(isFresh() ? { [NEWS_KEY]: true } : {}) } })
+const met = () => patch({ seenHowTo: { ...getSave().seenHowTo, welcome: true, ...(isFresh() ? { [NEWS_KEY]: true, [REMIND_NEW]: true } : {}) } })
 
 export default function App() {
   useSyncExternalStore(subscribe, getTick)
@@ -92,6 +93,7 @@ export default function App() {
   const afterChallenge = (day: DayRecord | null, saved: boolean) => {
     if (day?.date === today()) { setFresh(day.date); sfx('done'); haptic('success') }
     if (getFriends().on === true) void sync()
+    if (saved) void autoRemind(true)
     setLate(day && day.date < today() ? { day, saved } : null)
     home()
   }
@@ -135,7 +137,7 @@ export default function App() {
   else if (route === 'friends') screen = <Friends onBack={home} />
   else if (route === 'about') screen = <About onBack={() => setRoute(aboutFrom)} />
   else if (late) screen = <LateDay day={late.day} saved={late.saved} onHome={() => setLate(null)} />
-  else if (newcomer()) screen = <Welcome onPlay={() => { met(); go('challenge') }} onLook={met} />
+  else if (newcomer()) screen = <Welcome onPlay={() => { met(); void autoRemind(); go('challenge') }} onLook={() => { met(); void autoRemind() }} />
   else screen = <Today go={go} onReview={review} fresh={fresh === today()} />
   if (hasConflict()) {
     // Другое окно уже записало своё: поверх него не пишем, иначе пропадут его ответы.

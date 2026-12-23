@@ -8,6 +8,7 @@ const URL_ = 'https://x.supabase.co/functions/v1/mindloop-bot'
 interface Call { method: string; body: Record<string, unknown> }
 /** Поддельный Telegram: запоминает вызовы, `bad` — какие методы и с каким кодом отказать. */
 function fake(bad: Record<string, number> = {}, username = 'mindloop_brain_bot', base: Record<string, unknown> = { mindloop_remind_off: 'off', mindloop_remind_set: 'on' }) {
+  base = { mindloop_notes_take: [], ...base }
   const calls: Call[] = []
   const db: Call[] = []
   const f = async (url: string, init: RequestInit): Promise<Response> => {
@@ -128,6 +129,27 @@ it('тексты: влезают в Telegram, теги закрыты, карт�
   expect(readFileSync(`public/${name}`).length).toBeLessThan(5_000_000)
 })
 
+describe('сообщения о проблемах — автору', () => {
+  const notes = (f: (u: string, i: RequestInit) => Promise<Response>) => handle(new Request(`${URL_}?notes=1`, { method: 'POST' }), env, f)
+  const two = [{ tg_id: 5, id: 1, version: '1.8.2', platform: 'ios', body: 'Не понял <b>правило</b>' }, { tg_id: 5, id: 2, version: '1.8.2', platform: 'zzz', body: 'второе' }]
+  it('пересылает текст как есть, с телефоном и версией; наружу ничего не говорит', async () => {
+    const t = fake({}, undefined, { mindloop_notes_take: two, mindloop_notes_back: 'ok' })
+    expect(await (await notes(t.f)).json()).toEqual({ status: 'ok' })
+    expect(t.calls.map((c) => [c.method, c.body.chat_id, c.body.text])).toEqual([['sendMessage', 5, 'Сообщение о проблеме в Mindloop\n\nНе понял <b>правило</b>\n\nайфон, версия 1.8.2'], ['sendMessage', 5, 'Сообщение о проблеме в Mindloop\n\nвторое\n\nдругое устройство, версия 1.8.2']])
+    expect(t.calls[0]?.body.parse_mode).toBeUndefined()
+    expect(t.db).toHaveLength(1)
+  })
+  it('Telegram не принял — сообщения возвращаются в очередь; базы нет — тихо', async () => {
+    const t = fake({ sendMessage: 429 }, undefined, { mindloop_notes_take: two, mindloop_notes_back: 'ok' })
+    await notes(t.f)
+    expect(t.calls).toHaveLength(1)
+    expect(t.db[1]).toEqual({ method: 'mindloop_notes_back', body: { p_ids: [1, 2] } })
+    const none = fake({ mindloop_notes_take: 500 }, undefined, { mindloop_notes_take: 'x' })
+    expect((await notes(none.f)).status).toBe(200)
+    expect(none.calls).toEqual([])
+  })
+})
+
 describe('напоминания', () => {
   const NOW = Date.UTC(2026, 11, 23, 16)
   const hmac = async (key: string | Uint8Array<ArrayBuffer>, text: string) => {
@@ -173,7 +195,7 @@ describe('напоминания', () => {
     expect(t.calls.map((c) => [c.body.chat_id, c.body.text])).toEqual([[1, TEXTS.capsule], [2, streakText(21)]])
     const b = fake({ sendMessage: 403 }, undefined, { mindloop_remind_due: [{ tg_id: 1, what: 'capsule', streak: 0 }], mindloop_remind_off: 'off' })
     expect(await tick(b.f)).toEqual({ status: 'ok', sent: 0 })
-    expect(b.db[1]).toEqual({ method: 'mindloop_remind_off', body: { p_tg: 1 } })
+    expect(b.db.at(-1)).toEqual({ method: 'mindloop_remind_off', body: { p_tg: 1 } })
   })
   it('много людей — по 25 в секунду; Telegram просит подождать — останавливаемся; базы нет — тихо', async () => {
     const mindloop_remind_due = Array.from({ length: 60 }, (_, i) => ({ tg_id: i + 1, what: 'capsule', streak: 0 }))

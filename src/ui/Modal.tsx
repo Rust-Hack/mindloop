@@ -10,7 +10,7 @@ export function Modal({ onClose, testId, children }: { onClose: () => void; test
   useEffect(() => {
     const back = document.activeElement as HTMLElement | null
     const buttons = () => [...(box.current?.querySelectorAll<HTMLElement>('button:not(:disabled), textarea') ?? [])]
-    box.current?.focus()
+    box.current?.focus({ preventScroll: true })
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { close.current(); return }
       if (e.key !== 'Tab') return
@@ -21,7 +21,7 @@ export function Modal({ onClose, testId, children }: { onClose: () => void; test
       all[to]?.focus()
     }
     document.addEventListener('keydown', key)
-    return () => { document.removeEventListener('keydown', key); back?.focus?.() }
+    return () => { document.removeEventListener('keydown', key); back?.focus?.({ preventScroll: true }) }
   }, [])
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" data-testid={testId}>

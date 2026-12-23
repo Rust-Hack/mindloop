@@ -126,8 +126,9 @@ export function applyCopy(next: SaveData): boolean {
 }
 /** Начать с чистого листа: остаются друзья и настройки, прогресса нет. */
 export function eraseProgress(): void {
-  const { friends, soundOn, hapticOn, remind } = save
-  store({ ...emptySave(), friends, soundOn, hapticOn, remind, backupAsked: true })
+  const { friends, soundOn, hapticOn, remind, seenHowTo } = save
+  // про напоминания уже решил — «с чистого листа» их снова не включает
+  store({ ...emptySave(), friends, soundOn, hapticOn, remind, backupAsked: true, seenHowTo: { 'remind-done': seenHowTo['remind-done'] === true || remind } })
   emit()
 }
 

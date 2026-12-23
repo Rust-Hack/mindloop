@@ -22,6 +22,7 @@ import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
 import { Head } from '../ui/Head'
+import { Toast } from '../ui/Toast'
 
 const RULE: Record<string, string> = {
   count: 'Выбери ответ, пока идёт время.',
@@ -193,7 +194,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
             </li>
           ))}
         </ul>
-        {note && <p className="notice" role="status">{note}</p>}
+        <Toast text={note} top />
         <div className="stick"><button className="btn" disabled={picked.length === 0} onClick={() => start(picked)}>Начать подбор{picked.length > 0 ? ` · ${picked.length} из ${FIT_MAX}` : ''}</button></div>
         <button className="btn secondary" onClick={back}>{nothing ? 'К тренировке' : 'Пропустить'}</button>
       </main>

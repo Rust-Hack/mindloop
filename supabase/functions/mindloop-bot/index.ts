@@ -1,9 +1,10 @@
 // Ответы бота Mindloop в личном чате: /start (картинка), /help, /invite, /privacy, /stop и подсказка на любой другой текст.
 // Supabase Edge Function «mindloop-bot», один файл: его целиком вставляют в редактор функций, его же гоняет tests/bot.test.ts.
-// Сам пишет только тем, кто включил напоминания в игре: не чаще раза в день (кому и когда — решает база, mindloop-2.sql).
+// Сам пишет тем, у кого в игре включены напоминания: не чаще раза в день (кому и когда — решает база, mindloop-2.sql).
+// Сообщения «Написать о проблеме» пересылает автору игры: его номер лежит в базе, не здесь.
 // Сообщения не сохраняет и не логирует. Секрет MINDLOOP_BOT_TOKEN кладёт владелец (Edge Functions → Secrets), секрет вебхука выводится из него;
 // ключ базы SUPABASE_SERVICE_ROLE_KEY функция получает от Supabase сама.
-// Адреса: POST — Telegram; POST ?game=1 — игра (подпись Telegram внутри); POST ?tick=1 — расписание.
+// Адреса: POST — Telegram; POST ?game=1 — игра (подпись Telegram внутри); POST ?tick=1 — расписание; POST ?notes=1 — переслать автору новые сообщения.
 // Включение: открыть адрес функции с ?setup=1. Пока токена нет — «not_configured».
 
 export const APP = 'https://t.me/mindloop_brain_bot?startapp'
@@ -17,7 +18,7 @@ export const TEXTS = {
   start: 'В <b>Mindloop</b> каждый день три задания на память, внимание и счёт. Один вызов занимает около 4 минут.\n\nСегодня спрячь три значка в капсулу. Завтра попробуй их вспомнить.',
   help: '<b>Вызов дня.</b> Нажми «Играть» и пройди три задания. Сегодня они у всех одинаковые, поэтому можно сравнить результаты с друзьями.\n\n<b>Капсула.</b> Спрячь три значка сегодня и попробуй вспомнить их завтра.\n\n<b>Копилка.</b> Открой карточку со словом или столицей, ответь про себя и нажми «Показать ответ».\n\nСвои результаты найдёшь в разделе «Мой путь».',
   invite: 'Отправь другу ссылку на игру. Сегодня у вас будут одинаковые задания, и результаты можно сравнить.',
-  privacy: 'Бот отвечает на сообщения в личном чате и не сохраняет их. Прогресс и карточки хранятся на твоём устройстве. Включишь копию в «Настройках» — она ляжет ещё и в твоё личное облако Telegram.\n\nЕсли подключишь друзей, на сервер уйдут имя, номер игрока, серия и результат вызова. Если отдельно включишь показ в чате — ещё и номер чата.\n\nВключишь напоминания — сохраним твой номер в Telegram, день последней игры, серию и день капсулы. Выключишь — удалим.\n\nЕсли напишешь о проблеме из игры или в ней случится ошибка, придёт текст, версия и экран, без имени и номера. Итоги теста ты проверяешь и отправляешь сам.',
+  privacy: 'Бот отвечает на сообщения в личном чате и не сохраняет их. Прогресс и карточки хранятся на твоём устройстве. Включишь копию в «Настройках» — она ляжет ещё и в твоё личное облако Telegram.\n\nЕсли подключишь друзей, на сервер уйдут имя, номер игрока, серия и результат вызова. Если отдельно включишь показ в чате — ещё и номер чата.\n\nНапоминания у новых игроков включены сразу, если Telegram разрешает боту писать. Для них храним твой номер в Telegram, день последней игры, серию и день капсулы. Выключить: /stop или «Настройки» в игре — и мы это удалим.\n\nЕсли напишешь о проблеме из игры или в ней случится ошибка, автору придёт текст, версия и вид телефона, без имени и номера. Итоги теста ты проверяешь и отправляешь сам.',
   stop: 'Напоминания выключены. Включить их снова можно в игре: «Настройки» → «Напоминания».',
   stopFail: 'Сейчас не получилось выключить напоминания. Отправь /stop ещё раз через минуту.',
   capsule: 'Твоя капсула ждёт. Попробуешь вспомнить, что в ней?\n\nВыключить напоминания: /stop',
@@ -163,7 +164,7 @@ async function onGame(req: Request, env: Env, f: Fetch, now: number): Promise<Re
 }
 
 const BATCH = 25
-const TICK = 500
+const TICK = 1000 // столько за один запуск: 40 секунд; за вечер запусков 12
 interface Due { tg_id: number; what: string; streak: number }
 /** Расписание: база говорит, кому сегодня ещё не писали. По 25 в секунду — предел Telegram на рассылку 30. */
 async function onTick(env: Env, f: Fetch, wait: (ms: number) => Promise<unknown>): Promise<Response> {
@@ -180,6 +181,18 @@ async function onTick(env: Env, f: Fetch, wait: (ms: number) => Promise<unknown>
     if (codes.includes(429)) break // просят притормозить: остальным напомним завтра
   }
   return json({ status: 'ok', sent })
+}
+
+interface Note { tg_id: number; id: number; version: string; platform: string; body: string }
+const PHONE: Record<string, string> = { ios: 'айфон', android: 'андроид', android_x: 'андроид', web: 'браузер', weba: 'браузер', webk: 'браузер', tdesktop: 'компьютер', macos: 'компьютер' }
+/** Новые сообщения о проблемах — автору, по одному. База отдаёт каждое один раз; не дошло — возвращаем, придёт в следующий раз. */
+async function onNotes(env: Env, f: Fetch): Promise<void> {
+  const got = await db<Note[]>(env, 'mindloop_notes_take', { p_max: 10 }, f)
+  const notes = Array.isArray(got) ? got : []
+  for (const [i, n] of notes.entries()) {
+    const r = await tg(env, 'sendMessage', { chat_id: n.tg_id, text: `Сообщение о проблеме в Mindloop\n\n${n.body}\n\n${PHONE[n.platform] ?? 'другое устройство'}, версия ${n.version}`, link_preview_options: { is_disabled: true } }, f)
+    if (!r.ok) { await db(env, 'mindloop_notes_back', { p_ids: notes.slice(i).map((x) => x.id) }, f); return }
+  }
 }
 
 async function setup(env: Env, f: Fetch, now: number): Promise<Response> {
@@ -208,7 +221,8 @@ export async function handle(req: Request, env: Env, f: Fetch = fetch, now = Dat
   if (req.method === 'GET' && q.get('setup') === '1') return setup(env, f, now)
   if (req.method !== 'POST') return json({ status: 'bad_request' }, 405)
   if (q.get('game') === '1') return onGame(req, env, f, now)
-  if (q.get('tick') === '1') return onTick(env, f, wait)
+  if (q.get('notes') === '1') { await onNotes(env, f); return json({ status: 'ok' }) }
+  if (q.get('tick') === '1') { await onNotes(env, f); return onTick(env, f, wait) }
   if (!same(req.headers.get('x-telegram-bot-api-secret-token'), await webhookSecret(env.token))) return json({ status: 'forbidden' }, 401)
   // Дальше всегда 200: иначе Telegram будет присылать то же самое снова и снова.
   try {

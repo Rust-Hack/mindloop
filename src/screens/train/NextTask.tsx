@@ -50,12 +50,13 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone, onMis
           )
         })}
       </div>
-      {picked !== null && picked !== it.answer && (
+      {/* место под объяснение есть всегда: после ошибки ряд и ответы не сдвигаются */}
+      <div className="explain-slot">{picked !== null && picked !== it.answer && (
         <div className="explain" data-testid="next-explain" role="status">
           {explainNext(it).map((l) => <p key={l}>{l}</p>)}
           <button className="btn" onClick={next}>Понятно, дальше</button>
         </div>
-      )}
+      )}</div>
     </div>
   )
 }

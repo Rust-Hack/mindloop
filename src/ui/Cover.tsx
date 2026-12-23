@@ -9,7 +9,7 @@ export function Cover({ date, pose }: { date: string; pose: Pose }) {
   return (
     <div className="cover">
       <span className="tile one" aria-hidden="true"><Glyph id={a} size={22} /></span>
-      <Mascot pose={pose} size={120} className="float" />
+      <Mascot pose={pose} size={120} />
       <span className="tile two" aria-hidden="true"><Glyph id={b} size={22} /></span>
     </div>
   )

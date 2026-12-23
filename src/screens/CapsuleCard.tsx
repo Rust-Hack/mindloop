@@ -24,7 +24,7 @@ export function CapsuleCard({ go, playLabel }: { go: (r: Route) => void; playLab
       <h2 id="capsule-title">{begun ? 'Капсула открыта' : 'Капсула готова'}</h2>
       <p>{begun ? (left > 0 ? `Осталось пар: ${left}.` : 'Все ответы есть, посмотри итог.') : `${numWord(c.pairs.length, true)} ${pairsWord(c.pairs.length)}, ${passedText(now - c.madeAt)}.`}</p>
       </div>
-      <Mascot pose="capsule" size={112} className="float" />
+      <Mascot pose="capsule" size={112} />
       </div>
       <button className="btn play-btn" onClick={() => go('capsule')}>{begun ? 'Продолжить капсулу' : 'Открыть капсулу'}</button>
       {playLabel && <button className="btn secondary" onClick={() => go('challenge')}>{playLabel}</button>}

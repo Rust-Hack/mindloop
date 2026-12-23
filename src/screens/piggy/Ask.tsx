@@ -50,8 +50,10 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
       {how === null && (
         <>
           <p className="hint small">Сначала ответь про себя.</p>
+          <div className="pact">
           <button className="btn" data-testid="piggy-show" onClick={() => open('shown')}>Показать ответ</button>
           {choice && <button className="link" data-testid="piggy-variants" onClick={() => open('opts')}>Дай варианты</button>}
+          </div>
         </>
       )}
       {how === 'shown' && (

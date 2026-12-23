@@ -7,6 +7,7 @@ import { eraseProgress, getSave, patch } from '../state'
 import { addHomeIcon, haptic, hasCloud, homeIcon, inTelegram, setHapticEnabled } from '../telegram'
 import { setSoundEnabled } from '../sound'
 import { Head } from '../ui/Head'
+import { Toast } from '../ui/Toast'
 import { Modal } from '../ui/Modal'
 import { Row, Rows } from '../ui/Rows'
 import { canRemind, remindOff, remindOn } from '../remind'
@@ -109,7 +110,7 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
           </div>
         </div>
       )}
-      <p className="hint status" role="status">{msg}</p>
+      <Toast text={msg} />
       <Rows>
         {icon && <Row title="Значок на экран телефона" sub="Открывать игру одним касанием" testId="set-icon" onClick={addHomeIcon} />}
         <Row title="Написать о проблеме" sub="Что-то сломалось или непонятно" testId="set-report" onClick={() => setWriting(true)} />
