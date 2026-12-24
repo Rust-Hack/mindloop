@@ -172,7 +172,7 @@ test('удалить себя: после подтверждения имя, р�
   await enableViaCard(page)
   await expect(page.getByTestId('friend-row')).toHaveCount(1)
   await page.getByTestId('delete-me').click()
-  await expect(page.getByTestId('delete-confirm')).toContainText('Удалить имя и результаты')
+  await expect(page.getByTestId('delete-confirm')).toContainText('Имя и результаты удалятся с сервера')
   await page.evaluate(() => window.mindloop!.net!.offline(true))
   await page.getByTestId('delete-confirm').getByRole('button', { name: 'Удалить' }).click()
   await expect(page.getByText('Нет связи: удалить не получилось')).toBeVisible()
@@ -323,4 +323,35 @@ test('приглашение на новом телефоне: «Пропуст�
   await page.getByRole('button', { name: 'К игре' }).click()
   await expect(page.getByRole('button', { name: 'Играть' })).toBeVisible()
   await expect(page.getByTestId('invite-line')).toHaveCount(0)
+})
+
+test('друзей много: видно десять, остальные по кнопке; «Убрать?» — окном поверх экрана, список не уезжает', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await open(page, D, NET + '&tgname=Аня')
+  await demoDay(page)
+  await enableViaCard(page)
+  await page.evaluate((day) => {
+    const m = JSON.parse(localStorage.getItem('mindloop.mock')!) as { players: Record<string, unknown>; results: Record<string, unknown>; friends: string[][] }
+    const me = window.mindloop!.save().friends.device
+    for (let i = 0; i < 30; i++) { m.players[`x${i}`] = { secret: 's', name: `Друг ${i}`, invite: `${i}` }; m.results[`x${i}`] = [{ day, squares: 'gyr', share: 40 + i, streak: i }]; m.friends.push([me, `x${i}`], [`x${i}`, me]) }
+    localStorage.setItem('mindloop.mock', JSON.stringify(m))
+  }, D)
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await page.getByTestId('friends-open').click()
+  const rows = page.getByTestId('friend-row')
+  await expect(rows).toHaveCount(10)
+  await page.getByTestId('friends-all').click()
+  await expect(rows).toHaveCount(31)
+  await page.getByTestId('friends-all').click()
+  await expect(rows).toHaveCount(10)
+  await page.getByTestId('friends-prune').click()
+  await expect(rows).toHaveCount(31) // убрать можно любого
+  await page.getByTestId('friend-drop').nth(2).click()
+  const box = page.getByTestId('drop-confirm')
+  await expect(box).toContainText('Друг 27')
+  await expect(box.getByRole('button', { name: 'Отмена' })).toBeInViewport()
+  await box.getByRole('button', { name: 'Убрать' }).click()
+  await expect(box).toHaveCount(0)
+  await expect(rows).toHaveCount(10)
+  await expect(page.getByTestId('friends-all')).toContainText('30')
 })

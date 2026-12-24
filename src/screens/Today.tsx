@@ -1,6 +1,6 @@
 import { difficultyLabel } from '../lib/difficulty'
 import { useState } from 'react'
-import { dayMonth, plural, weekdayName } from '../lib/dates'
+import { dayMonth, daysBetween, plural, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks, wasBroken } from '../storage'
@@ -41,7 +41,9 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
   const streak = getStreak()
   const saved = getProgress()
   const progress = saved && saved.date === date ? saved : null
-  const old = getOld()
+  /** Недоигранное старше недели не предлагаем, как и старую капсулу: вернулся после перерыва — начинай с сегодняшнего. */
+  const last = getOld()
+  const old = last && daysBetween(last.date, date) <= 7 ? last : null
   /** Пары, показанные вчера прошлой версией игры: спросим их один раз по-старому. */
   const waits = yesterdayRecord(date)?.memorized === true && !done && (!progress || (progress.hadYesterday && progress.n === 0))
   const played = new Set(Object.keys(save.days))

@@ -63,6 +63,9 @@ describe('серия дней', () => {
     expect(s.broken).toEqual({ length: 3, endedOn: '2026-12-07' })
     expect(streakText(s)).toBe('Серия сбросилась: было 3 дня. Начни новую сегодня.')
   })
+  it('был всего один день — «сбросилась» не говорим', () => {
+    expect(streakText(streakInfo(['2026-12-01'], T))).toBe('Серия: начнём сегодня')
+  })
   it('после сброса начинается заново с 1, лучшая серия помнится', () => {
     const s = streakInfo(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-10'], T)
     expect(s).toMatchObject({ current: 1, best: 3 })

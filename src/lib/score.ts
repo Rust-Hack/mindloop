@@ -84,7 +84,7 @@ export function streakInfo(playedDates: Iterable<string>, today: string): Streak
 
 export function streakText(s: StreakInfo): string {
   if (s.current > 0) return `Серия: ${s.current} ${plural(s.current, 'день', 'дня', 'дней')}`
-  if (s.broken) return `Серия сбросилась: ${plural(s.broken.length, 'был', 'было', 'было')} ${s.broken.length} ${plural(s.broken.length, 'день', 'дня', 'дней')}. Начни новую сегодня.`
+  if (s.broken && s.broken.length > 1) return `Серия сбросилась: ${plural(s.broken.length, 'был', 'было', 'было')} ${s.broken.length} ${plural(s.broken.length, 'день', 'дня', 'дней')}. Начни новую сегодня.`
   return 'Серия: начнём сегодня'
 }
 

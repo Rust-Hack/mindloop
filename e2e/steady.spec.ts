@@ -83,3 +83,17 @@ test('в Telegram на телефоне экран закрепляется пр
   await page.setViewportSize({ width: 390, height: 600 })
   expect(await locks()).toEqual(['прямо'])
 })
+
+for (const [w, h] of [[320, 568], [360, 640], [390, 780]] as const) test(`капсула на ${w}×${h}: пары не прыгают при любом тексте и помещаются без прокрутки`, async ({ page }) => {
+  await page.setViewportSize({ width: w, height: h })
+  await open(page, D)
+  await page.evaluate((s) => window.mindloop!.inject({ seenHowTo: s, progress: { v: 2, date: '2026-12-21', hadYesterday: false, n: 1, done: 0, correct: 0, tasks: { find: { correct: 6, total: 6 } }, yesterday: null } }), seenHowTo)
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click()
+  await expect(page.getByTestId('capsule-show')).toBeVisible()
+  const seen = await page.evaluate(() => ['У часов нет стрелок: вместо циферблата фиолетовый шестиугольник.', 'Эта пара вернулась из прошлой капсулы. Придумай для неё сцену.', 'Придумай свою сцену: как это связано?'].map((t) => {
+    document.querySelector('.scene')!.textContent = t
+    return { top: Math.round(document.querySelector('.prompt')!.getBoundingClientRect().top), over: document.documentElement.scrollHeight - window.innerHeight }
+  }))
+  expect(new Set(seen.map((x) => x.top)).size).toBe(1)
+  expect(Math.max(...seen.map((x) => x.over))).toBeLessThanOrEqual(0)
+})

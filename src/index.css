@@ -355,7 +355,8 @@ p { margin: 0; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; max-width: 360px; text-align: left; background: var(--card); border-radius: 12px; padding: 10px 12px; }
 .check input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
 .friends-chat p { margin: 0; }
-.fdrop { grid-column: 1 / -1; justify-self: end; }
+.fdrop { grid-column: 2 / -1; justify-self: end; }
+.frow:has(> .fdrop) .fstreak { grid-column: 1; }
 
 /* «Капсула на завтра» */
 .capsule-card { background: var(--card); border: 2px solid var(--coral); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
@@ -904,3 +905,6 @@ p, .hint { text-wrap: pretty; }
 }
 /* Четыре числа — в одну строку на любом телефоне: иначе пример то в одну, то в две, и ответы прыгают (самый длинный — 10,6 размера шрифта) */
 .expr.long { font-size: min(40px, calc((100vw - 32px) / 10.8)); }
+/* Капсула на узком экране: образ героя занимает три строки, место под них всегда, иначе пары прыгают */
+@media (max-width: 380px) { .task[data-testid='capsule-show'] > .scene { font-size: 16px; min-height: 70px; } }
+@media (max-height: 620px) { .task[data-testid='capsule-show'] > .pair-card { padding-block: 8px; } }

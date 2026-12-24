@@ -7,9 +7,14 @@ import { chatNow, chatState, clearNotice, deleteMe, joinChat, leaveChat, loadFri
 import { getFriends, TEST, today } from '../state'
 import { share } from '../telegram'
 import { Head } from '../ui/Head'
+import { Modal } from '../ui/Modal'
+import { More } from '../ui/More'
 import { Toast } from '../ui/Toast'
 
 type Load = { k: 'load' } | { k: 'fail'; why: NetFail } | { k: 'ok'; day: string; rows: FriendRow[] }
+
+/** Столько строк видно сразу: в длинном списке «Пригласить» и остальное не уезжает далеко вниз. */
+const FIRST_ROWS = 10
 
 const INVITE_TEXT = 'Играем в Mindloop: сравним, как у кого вызов дня. Заходи:'
 
@@ -24,6 +29,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
   /** Режим «убрать друга» и кого убираем (ждёт подтверждения). */
   const [pruning, setPruning] = useState(false)
   const [target, setTarget] = useState<FriendRow | null>(null)
+  const [all, setAll] = useState(false)
 
   const [checking, setChecking] = useState(false)
   const refresh = useCallback(async () => {
@@ -64,14 +70,18 @@ export function Friends({ onBack }: { onBack: () => void }) {
     void refresh()
   }
   const remove = async () => {
+    setSaving(true)
     const ok = await deleteMe()
+    setSaving(false)
     if (ok) onBack()
     else { setConfirm(false); setMsg('Нет связи: удалить не получилось. Попробуй ещё раз, когда сеть появится.') }
   }
 
   const NO_NET = 'Нет связи: не получилось. Попробуй ещё раз, когда сеть появится.'
   const drop = async (r: FriendRow) => {
+    setSaving(true)
     const ok = await removeFriend(r.ref)
+    setSaving(false)
     setTarget(null)
     if (ok) { setPruning(false); setMsg(''); void refresh() } else setMsg(NO_NET)
   }
@@ -88,6 +98,8 @@ export function Friends({ onBack }: { onBack: () => void }) {
 
   const rows = load.k === 'ok' ? load.rows : []
   const { played, total } = playedCount(rows)
+  const long = rows.length > FIRST_ROWS + 2 // ради одной-двух строк список не прячем
+  const seen = long && !all && !pruning ? rows.slice(0, FIRST_ROWS) : rows
   const alone = load.k === 'ok' && rows.filter((r) => !r.me).length === 0
 
   return (
@@ -112,7 +124,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
             </div>
           )}
           <ul className="frows" aria-label="Друзья сегодня">
-            {rows.map((r, i) => (
+            {seen.map((r, i) => (
               <li key={`${r.name}-${i}`} className={`frow ${r.me ? 'me' : ''} ${r.played ? '' : 'idle'}`} data-testid="friend-row">
                 <span className="fname">{r.name}{r.me ? ' (ты)' : ''}</span>
                 {r.played
@@ -122,17 +134,19 @@ export function Friends({ onBack }: { onBack: () => void }) {
               </li>
             ))}
           </ul>
+          {long && !pruning && <More open={all} onToggle={() => setAll(!all)} label={`Показать всех: ${rows.length}`} less="Свернуть список" testId="friends-all" />}
           {target && (
-            <div className="notice" data-testid="drop-confirm">
-              <p>Убрать из друзей: {target.name}? Вы перестанете видеть результаты друг друга.{f.chats.length > 0 ? ' Если вы оба показываете результат в одном чате, там он останется виден.' : ''}</p>
-              <div className="duo2"><button className="btn" onClick={() => void drop(target)}>Убрать</button><button className="btn secondary" onClick={() => setTarget(null)}>Отмена</button></div>
-            </div>
+            <Modal onClose={() => setTarget(null)} testId="drop-confirm">
+              <h2 id="exit-title">Убрать из друзей?</h2>
+              <p><b className="fname">{target.name}</b>: вы перестанете видеть результаты друг друга.{f.chats.length > 0 ? ' Если вы оба показываете результат в одном чате, там он останется виден.' : ''}</p>
+              <div className="duo2"><button className="btn" disabled={saving} onClick={() => void drop(target)}>Убрать</button><button className="btn secondary" onClick={() => setTarget(null)}>Отмена</button></div>
+            </Modal>
           )}
-          {rows.some((r) => r.ref) && !target && <button className="link" data-testid="friends-prune" onClick={() => setPruning(!pruning)}>{pruning ? 'Готово' : 'Убрать друга'}</button>}
+          {rows.some((r) => r.ref) && <button className="link" data-testid="friends-prune" onClick={() => setPruning(!pruning)}>{pruning ? 'Готово' : 'Убрать друга'}</button>}
         </>
       )}
 
-      <button className={editing || confirm || target ? 'btn secondary' : 'btn'} onClick={() => void invite()}>Пригласить в друзья</button>
+      <button className={editing ? 'btn secondary' : 'btn'} onClick={() => void invite()}>Пригласить в друзья</button>
       <Toast text={msg} />
 
       {(chat || otherChats.length > 0) && (
@@ -154,12 +168,14 @@ export function Friends({ onBack }: { onBack: () => void }) {
         ) : (
           <p>Тебя видят как <button className="link" data-testid="name-edit" onClick={() => { setDraft(getFriends().name); setEditing(true) }}>{getFriends().name || 'Игрок'}</button></p>
         )}
-        {confirm ? (
-          <div className="notice" data-testid="delete-confirm">
-            <p>Удалить имя и результаты с сервера? Друзья перестанут тебя видеть. Игра на этом телефоне останется как есть.</p>
-            <div className="duo2"><button className="btn" onClick={() => void remove()}>Удалить</button><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button></div>
-          </div>
-        ) : <button className="link danger" data-testid="delete-me" onClick={() => setConfirm(true)}>Удалить меня из друзей</button>}
+        <button className="link danger" data-testid="delete-me" onClick={() => setConfirm(true)}>Удалить меня из друзей</button>
+        {confirm && (
+          <Modal onClose={() => setConfirm(false)} testId="delete-confirm">
+            <h2 id="exit-title">Удалить тебя из друзей?</h2>
+            <p>Имя и результаты удалятся с сервера. Друзья перестанут тебя видеть. Игра на этом телефоне останется как есть.</p>
+            <div className="duo2"><button className="btn" disabled={saving} onClick={() => void remove()}>Удалить</button><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button></div>
+          </Modal>
+        )}
       </section>
     </main>
   )

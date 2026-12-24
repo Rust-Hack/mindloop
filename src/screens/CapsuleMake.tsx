@@ -73,8 +73,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
         <span className="tile big"><Glyph id={pair.glyph} size={88} /></span>
         <span className="hint">{glyphName(pair.glyph)}</span>
       </div>
-      <p className="scene">{pair.story ?? 'Придумай свою сцену: как это связано?'}</p>
-      {pair.back && <p className="hint">Эта пара вернулась из прошлой капсулы.</p>}
+      <p className="scene">{pair.story ?? (pair.back ? 'Эта пара вернулась из прошлой капсулы. Придумай для неё сцену.' : 'Придумай свою сцену: как это связано?')}</p>
       <div className="foot">
       <button className="btn" onClick={next}>{last ? 'Запомнил' : 'Дальше'}</button>
       <div className="link-row center">

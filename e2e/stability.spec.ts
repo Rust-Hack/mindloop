@@ -256,3 +256,15 @@ test('«Что дальше»: после ошибки — правило сло
   await answerSet(page, 'next', 1)
   await expect(page.getByTestId('next-explain')).toHaveCount(0)
 })
+
+test('вернулся после перерыва: недоигранное старше недели не предлагаем, один прошлый день «серией» не называем', async ({ page }) => {
+  const day = (date: string) => ({ date, memorized: false, yesterday: null, tasks: { find: { correct: 5, total: 6 }, blink: { correct: 7, total: 8 }, count: { correct: 5, total: 6 } } })
+  await open(page, '2026-12-16')
+  const put = (old: string) => page.evaluate(([d, o]) => window.mindloop!.inject({ days: { '2026-11-01': d }, old: { v: 2, date: o, hadYesterday: false, n: 1, done: 2, correct: 2, tasks: {}, yesterday: null } }), [day('2026-11-01'), old] as const)
+  await put('2026-12-09')
+  await expect(page.getByTestId('old-attempt')).toBeVisible()
+  await put('2026-12-08')
+  await expect(page.getByTestId('old-attempt')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Играть', exact: true })).toBeVisible()
+  await expect(page.getByTestId('streak')).toHaveText('Серия: начнём сегодня')
+})
