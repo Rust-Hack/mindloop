@@ -264,7 +264,7 @@ p { margin: 0; }
 .level-chip { font-size: 16px; color: var(--hint); }
 .ladder-note { background: var(--card); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
 /* Низкий экран: итог подхода стоит вместо строки уровня (уровень в нём есть) — задание не уезжает вниз */
-@media (max-height: 620px) { .play > .level-chip:has(+ .ladder-note) { display: none; } .play > .ladder-note { padding: 0; margin-block: -6px; background: none; box-shadow: none; border: 0; } }
+@media (max-height: 720px) { .play > .level-chip:has(+ .ladder-note) { display: none; } .play > .ladder-note { padding: 0; margin-block: -6px; background: none; box-shadow: none; border: 0; } }
 .icon-btn { flex: 0 0 44px; min-width: 44px; }
 @media (max-width: 400px) { .days { grid-template-columns: repeat(4, 1fr); gap: 6px; } }
 .path-block h3.sub { font-size: 18px; margin: 4px 0 8px; }
@@ -902,3 +902,5 @@ p, .hint { text-wrap: pretty; }
   .popts .opt { min-height: 44px; }
   .pcard > .pbuttons { margin-bottom: -8px; }
 }
+/* Четыре числа — в одну строку на любом телефоне: иначе пример то в одну, то в две, и ответы прыгают (самый длинный — 10,6 размера шрифта) */
+.expr.long { font-size: min(40px, calc((100vw - 32px) / 10.8)); }

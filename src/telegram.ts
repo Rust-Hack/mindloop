@@ -22,6 +22,7 @@ interface TgWebApp {
   expand(): void
   disableVerticalSwipes?: () => void
   requestFullscreen?: () => void
+  lockOrientation?: () => void
   initData?: string
   requestWriteAccess?: (cb: (ok: boolean) => void) => void
   addToHomeScreen?: () => void
@@ -134,6 +135,17 @@ export async function initTelegram(
   ready()
   return true
 }
+/** Игра сделана для телефона, который держат прямо: боком задания не помещаются. Telegram закрепляет то положение, что сейчас, поэтому ждём прямого. Планшет не трогаем. */
+function keepUpright(): void {
+  const lock = () => {
+    if (innerWidth >= innerHeight || innerWidth >= 600) return
+    removeEventListener('resize', lock)
+    try { app()?.lockOrientation?.() } catch { /* старый клиент */ }
+  }
+  addEventListener('resize', lock)
+  lock()
+}
+
 let done = false
 function setUp(): boolean {
   if (done) return false
@@ -147,6 +159,7 @@ function setUp(): boolean {
     const mobile = /^(ios|android|android_x)$/.test(a.platform ?? '')
     const v8 = a.isVersionAtLeast?.('8.0') ?? false
     if (mobile && v8 && !a.isFullscreen) a.requestFullscreen?.()
+    if (mobile && v8) keepUpright()
   } catch {
     // старый клиент: без этих приёмов игра всё равно работает
   }

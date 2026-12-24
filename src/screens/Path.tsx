@@ -80,7 +80,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
         ) : (
           <>
             <div className="facts">
-              <div><span className="hint">Лучший день</span><b>{best ? `${shortDate(best.d.date)} · ${Math.round((best.s as number) * 100)}%` : '—'}</b></div>
+              <div><span className="hint">Лучший день{best && `, ${shortDate(best.d.date)}`}</span><b>{best ? `${Math.round((best.s as number) * 100)}%` : '—'}</b></div>
               <div><span className="hint">Серия сейчас</span><b>{info.current} {plural(info.current, 'день', 'дня', 'дней')}</b></div>
               <div><span className="hint">Лучшая серия</span><b>{info.best} {plural(info.best, 'день', 'дня', 'дней')}</b></div>
             </div>

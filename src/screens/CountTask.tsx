@@ -14,6 +14,7 @@ export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMi
   const [round, setRound] = useState(startAt)
   const [picked, setPicked] = useState<number | null | undefined>(undefined) // undefined — ещё не ответил, null — время вышло
   const p = set.problems[round]
+  const long = set.problems.some((x) => x.terms.length > 3) // размер один на весь подход, чтобы пример не менялся от ответа к ответу
 
   useCountdown(picked === undefined, set.seconds * 1000, round, () => { feedback(false); onAnswer(false); if (p) onMiss?.(p, null); setPicked(null) })
   useCountdown(picked !== undefined, 700 * Math.max(speed, 0.2), round, () => {
@@ -35,7 +36,7 @@ export function CountTask({ date, level, rounds, startAt, onAnswer, onDone, onMi
     <div className="task count">
       {quiet ? <div key={`${round}-${picked === undefined}`} className={`timer ${picked === undefined ? 'run' : ''}`} style={{ animationDuration: `${set.seconds}s` }} />
         : <TaskTop n={round + 1} of={set.problems.length} timer={{ on: picked === undefined, ms: set.seconds * 1000, key: `${round}-${picked === undefined}` }} />}
-      <p className="expr" data-testid="expr">{p.terms.map((t, i) => (i ? `${p.ops[i - 1]} ${t}` : `${t}`)).join(' ')} = ?</p>
+      <p className={long ? 'expr long' : 'expr'} data-testid="expr">{p.terms.map((t, i) => (i ? `${p.ops[i - 1]} ${t}` : `${t}`)).join(' ')} = ?</p>
       <p className="hint late" role="status">{picked === null ? 'Время вышло' : ''}</p>
       <div className="opts2">
         {p.options.map((o) => {

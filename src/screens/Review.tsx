@@ -17,7 +17,7 @@ const fromCount = (p: NonNullable<Miss['count']>): Task => { const s = solveCoun
 const fromNext = (it: NextItem): Task => ({ expr: null, row: it, options: it.options, answer: it.answer, title: 'Найди, что повторяется', lines: explainNext(it) })
 
 function Question({ t, solved }: { t: Task; solved: boolean }) {
-  if (t.expr) return <p className="expr" data-testid="review-expr">{t.expr} = {solved ? t.answer : '?'}</p>
+  if (t.expr) return <p className={t.expr.split(' ').length > 5 ? 'expr long' : 'expr'} data-testid="review-expr">{t.expr} = {solved ? t.answer : '?'}</p>
   const it = t.row as NextItem
   const show = (v: string) => (it.kind === 'num' ? v : <Glyph id={v} size={36} />)
   const cls = it.kind === 'num' ? 'seq-num' : 'seq-glyph'
