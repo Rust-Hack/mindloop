@@ -260,6 +260,7 @@ p { margin: 0; }
 .seq-num, .seq-gap { font-size: 24px; }
 .task.center .opts2 { width: 100%; max-width: 360px; }
 .palace-back { font-size: 24px; font-weight: 700; }
+@media (max-height: 620px) { .palace-back { margin: 4px 0; font-size: 20px; } }
 .level-chip { font-size: 16px; color: var(--hint); }
 .ladder-note { background: var(--card); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
 .icon-btn { flex: 0 0 44px; min-width: 44px; }
@@ -381,9 +382,21 @@ button.fit-row { cursor: pointer; }
 .fit-row[aria-pressed='true'] { border-color: var(--accent); }
 .fit-row[aria-pressed='true']::after { content: '✓'; position: absolute; top: 9px; right: 14px; font-size: 18px; font-weight: 700; color: var(--accent); }
 .fit-row:disabled { cursor: default; opacity: 0.7; }
-.fit-why, [data-testid='fit-result'] .fit-row span { flex-basis: 100%; }
+.fit-why, .fit-row > b, .fit-row > span { flex-basis: 100%; }
 [data-testid='fit-result'] .fit-row { align-items: flex-start; }
 .fit-skip { align-self: center; }
+/* Низкий экран: «Пропустить» стоит на пустом месте под объяснение, а пока оно открыто, прячется */
+@media (max-height: 620px) {
+  .play > .level-chip { margin-block: -6px; }
+  .fit-skip { margin-top: -6px; }
+  [data-task='next'] > .fit-skip { margin-top: -54px; }
+  .task[data-testid='next'] { gap: 8px; }
+  .explain-slot { min-height: 142px; }
+  .explain-slot > .explain { padding: 4px 12px; gap: 2px; }
+  .explain-slot > .explain p { line-height: 1.3; }
+  .explain-slot > .explain .btn { min-height: 44px; margin-top: 2px; }
+  .task:has(.explain) ~ .fit-skip { visibility: hidden; }
+}
 .bar-pause { margin-left: auto; padding: 0; }
 .set-btn.slim { min-height: 48px; justify-content: center; font-size: 16px; }
 .block-intro .set-btn.slim { min-height: 48px; }
@@ -425,6 +438,8 @@ button.fit-row { cursor: pointer; }
 .pbuttons.two { grid-template-columns: 1fr 1fr; }
 /* Семь фигур в одну строку на узком телефоне */
 @media (max-width: 380px) { .seq { gap: 4px; } .seq .seq-glyph, .seq .seq-gap { padding: 0 2px; } }
+/* Узкий экран: семь клеток ряда — в одну строку */
+@media (max-width: 340px) { .seq { gap: 3px; } .seq li { min-width: 36px; padding: 0 1px; } .seq .seq-glyph, .seq .seq-gap { padding: 0 1px; } .seq-num, .seq-gap { font-size: 20px; } .seq-glyph svg { width: 32px; height: 32px; } }
 .pprompt { margin: 0; font-size: 18px; font-weight: 600; }
 .pextra p { margin: 0; }
 
@@ -844,7 +859,10 @@ p, .hint { text-wrap: pretty; }
 .note:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
 
 .blink > .prompt.off { opacity: 0; }
+/* Низкий экран: поле чуть меньше везде — и в вызове, и в тренировке, и в подборе, — чтобы ничего не прокручивать */
+@media (max-height: 620px) { .blink { gap: 8px; } .blink > .blink-field { max-width: 256px; } .blink > .blink-foot { min-height: 52px; } }
 .blink-ask { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; font-size: 18px; }
+@media (max-height: 620px) { .blink-ask { inset: 0 -16px; } }
 @media (max-width: 340px) {
   .expr { font-size: 34px; }
   .example { padding: 16px 12px; max-width: 100%; }
@@ -861,3 +879,4 @@ p, .hint { text-wrap: pretty; }
 .recall-line { height: 28px; line-height: 28px; white-space: nowrap; font-size: 18px; }
 .recall-line.verdict { font-size: 20px; font-weight: 700; }
 @media (max-height: 620px) { .recall { gap: 8px; } .recall .capsule-art { height: 72px; } .recall .capsule-art svg { width: 56px; height: 56px; } .recall > .build-preview { min-height: 72px; } }
+.nowrap { white-space: nowrap; }

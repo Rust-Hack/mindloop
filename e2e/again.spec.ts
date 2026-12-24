@@ -162,3 +162,28 @@ test('«Копилка»: набор остаётся под пальцем, к�
   expect(await page.getByTestId('piggy-ask').boundingBox()).toEqual(card)
   expect(await top('piggy-prompt')).toBe(word)
 })
+
+test('написать о проблеме: случайно закрыл — текст на месте; клавиатура не закрывает кнопку', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 })
+  await open(page, D, '&net=mock')
+  await page.getByTestId('settings-open').click()
+  await page.getByTestId('set-report').click()
+  const box = page.getByTestId('report-dialog')
+  await box.getByRole('textbox').fill('Не понял правило')
+  await box.getByRole('button', { name: 'Отмена' }).click()
+  await page.getByTestId('set-report').click()
+  await expect(box.getByRole('textbox')).toHaveValue('Не понял правило')
+  // айфон: клавиатура ложится поверх, видимая часть становится ниже
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport, 'height', { configurable: true, get: () => 470 })
+    window.visualViewport!.dispatchEvent(new Event('resize'))
+  })
+  const send = box.getByRole('button', { name: 'Отправить' })
+  const b = (await send.boundingBox())!
+  expect(b.y + b.height).toBeLessThanOrEqual(470)
+  await send.click()
+  await expect(box).toContainText('Сообщение дошло')
+  await box.getByRole('button', { name: 'Закрыть' }).click()
+  await page.getByTestId('set-report').click()
+  await expect(box.getByRole('textbox')).toHaveValue('')
+})

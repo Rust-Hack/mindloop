@@ -17,6 +17,7 @@ import { BlinkTask } from './BlinkTask'
 import { COUNT_GEN } from '../lib/daily'
 import { CountTask } from './CountTask'
 import { FindTask } from './FindTask'
+import { HOWTO } from './HowTo'
 import { NextTask } from './train/NextTask'
 import { OrderTask } from './train/OrderTask'
 import { PalaceTask } from './train/PalaceTask'
@@ -100,9 +101,9 @@ function Run({ base, limit, label, step, steps, onEnd, onSkip, onExit }: {
   return (
     <Play data-testid="fit-play" data-task={id}>
       <Bar label={label} steps={steps} current={step} onExit={onExit} title="Выйти без изменений?" note="Пробные ответы забудем, уровни останутся прежними." timed pause />
-      <p className="level-chip" data-testid="fit-chip">{total > 1 ? `Серия ${n} из ${total} · ` : ''}пробуем уровень {level}</p>
+      {/* предупреждение встаёт на место этой же строки: отдельная сдвигала бы «Пропустить» под пальцем */}
+      <p className="level-chip" data-testid="fit-chip" role="status">{warn ? 'Подбор скоро закончится' : <>{total > 1 ? `Серия ${n} из ${total} · ` : ''}пробуем уровень {level}</>}</p>
       {body}
-      {warn && <p className="hint" role="status" data-testid="fit-warn">Подбор скоро закончится</p>}
       <button className="link fit-skip" onClick={onSkip}>Пропустить задание</button>
     </Play>
   )
@@ -204,9 +205,10 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   if (phase === 'ready' && id) {
     return (
       <main className="screen howto" data-testid="fit-ready">
-        <p className="eyebrow">{k > 0 ? 'Дальше' : 'Подбор уровня'}</p>
+        <p className="eyebrow">{k > 0 ? 'Второе задание' : 'Подбор уровня'}</p>
         <h2>{TITLE[id]}</h2>
-        <p className="lead small">{RULE[id]}</p>
+        {!fam(id) && HOWTO[id] && <div className="example">{HOWTO[id].example}</div>}
+        <p className="lead small">{fam(id) ? RULE[id] : HOWTO[id]?.line ?? RULE[id]}</p>
         {id === 'palace' && <p className="hint">В пробе места сменяются быстрее. В тренировке снова будет 5 секунд.</p>}
         <div className="foot">
           <button className="btn" onClick={play}>{fam(id) ? 'Начать' : 'Понятно'}</button>

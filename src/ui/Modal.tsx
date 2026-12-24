@@ -23,6 +23,21 @@ export function Modal({ onClose, testId, children }: { onClose: () => void; test
     document.addEventListener('keydown', key)
     return () => { document.removeEventListener('keydown', key); back?.focus?.({ preventScroll: true }) }
   }, [])
+  // Клавиатура на айфоне ложится поверх страницы: поднимаем окно в видимую часть, чтобы кнопки под ней не прятались.
+  useEffect(() => {
+    const vv = window.visualViewport
+    const el = box.current?.parentElement
+    if (!vv || !el) return
+    const fit = () => {
+      const under = vv.scale > 1.01 ? 0 : Math.round(window.innerHeight - vv.height - vv.offsetTop)
+      el.style.setProperty('padding-bottom', under > 80 ? `${under + 12}px` : '')
+      el.style.setProperty('padding-top', under > 80 ? `${Math.round(vv.offsetTop) + 12}px` : '')
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit) }
+  }, [])
   return (
     <div className="modal" role="dialog" aria-modal="true" aria-labelledby="exit-title" data-testid={testId}>
       <div className="modal-card" ref={box} tabIndex={-1}>{children}</div>

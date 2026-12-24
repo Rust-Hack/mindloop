@@ -53,7 +53,8 @@ export function NextTask({ seed, level, rounds, startAt, onAnswer, onDone, onMis
       {/* место под объяснение есть всегда: после ошибки ряд и ответы не сдвигаются */}
       <div className="explain-slot">{picked !== null && picked !== it.answer && (
         <div className="explain" data-testid="next-explain" role="status">
-          {explainNext(it).map((l) => <p key={l}>{l}</p>)}
+          {/* третья строка у фигур называет ответ — здесь он и так подсвечен */}
+          {explainNext(it).slice(0, 2).map((l) => <p key={l}>{l}</p>)}
           <button className="btn" onClick={next}>Понятно, дальше</button>
         </div>
       )}</div>

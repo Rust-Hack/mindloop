@@ -46,7 +46,7 @@ test('40 из 40: «Подобрать уровни» → счёт 15 и всп�
   await answerSet(page, 'count', 4)
   await expect(chip(page)).toHaveText('Серия 2 из 2 · пробуем уровень 15')
   await answerSet(page, 'count', 4)
-  await expect(page.getByTestId('fit-ready')).toContainText('Дальше')
+  await expect(page.getByTestId('fit-ready')).toContainText('Второе задание')
   await expect(page.getByTestId('fit-ready')).toContainText('Где мигнуло')
   await page.getByRole('button', { name: 'Начать', exact: true }).click()
   await expect(chip(page)).toHaveText('Серия 1 из 2 · пробуем уровень 8')
@@ -322,3 +322,80 @@ for (const [w, h] of [[360, 640], [390, 844]] as const) for (const scheme of ['l
     await check()
   })
 }
+
+test('320×568: каждое задание подбора помещается без прокрутки, предупреждение ничего не сдвигает', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, D, '&fit=14')
+  await withProbe(page)
+  await inject(page, { training: training({ levels: { find: 12, blink: 12, shift: 12, count: 12, next: 12, order: 12 } }), seenHowTo })
+  for (const id of ['find', 'blink', 'shift', 'count', 'next', 'order']) {
+    await toPick(page)
+    await row(page, id).click()
+    await page.getByRole('button', { name: 'Начать подбор' }).click()
+    await expect(page.getByTestId('fit-play')).toBeVisible()
+    const over = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+    expect(await over(), id).toBeLessThanOrEqual(0)
+    if (id === 'blink') {
+      await answerBlink(page, 'sign')
+      expect(await over(), 'после ответа').toBeLessThanOrEqual(0)
+    }
+    const skip = page.getByRole('button', { name: 'Пропустить задание' })
+    const was = (await skip.boundingBox())!.y
+    if (id === 'next') {
+      await expect(chip(page)).toHaveText('Подбор скоро закончится', { timeout: 8000 })
+      expect((await skip.boundingBox())!.y).toBe(was)
+      // третий ряд — с фигурами, у него самое длинное объяснение
+      for (let k = 0; k < 3; k++) {
+        const el = page.locator('[data-testid=next][data-answer]')
+        const answer = await el.getAttribute('data-answer')
+        const top = (await page.locator('.opts2').boundingBox())!.y
+        await page.locator(`.opt:not([data-option="${answer}"])`).first().click()
+        await expect(page.getByTestId('next-explain')).toBeVisible()
+        await expect(skip).toBeHidden()
+        expect(await over(), `с объяснением ${k}`).toBeLessThanOrEqual(0)
+        expect((await page.locator('.opts2').boundingBox())!.y).toBe(top)
+        await page.getByRole('button', { name: 'Понятно, дальше' }).click()
+      }
+    }
+    await page.getByRole('button', { name: 'Выйти' }).click()
+    await page.getByTestId('exit-dialog').getByRole('button', { name: 'Выйти' }).click()
+    await open(page, D, '&fit=14')
+    await withProbe(page)
+    await inject(page, { training: training({ levels: { find: 12, blink: 12, shift: 12, count: 12, next: 12, order: 12 } }), seenHowTo })
+  }
+})
+
+test('новое задание в подборе объясняем с примером, знакомое — одной строкой', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, D)
+  await withProbe(page)
+  for (const id of ['find', 'blink', 'shift', 'count', 'next', 'order', 'palace']) {
+    await inject(page, { training: training(), seenHowTo: {} })
+    await toPick(page)
+    await row(page, id).click()
+    await page.getByRole('button', { name: 'Начать подбор' }).click()
+    await expect(page.getByTestId('fit-ready').locator('.example')).toBeVisible()
+    await checkScreen(page)
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight), id).toBeLessThanOrEqual(0)
+    await page.getByRole('button', { name: 'Пропустить' }).click()
+    await expect(page.getByTestId('train-choose')).toBeVisible()
+    await open(page, D)
+    await withProbe(page)
+  }
+})
+
+test('320×568: «Где мигнуло» в тренировке не прокручивается', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, D, '&plan=blink,find')
+  await withProbe(page)
+  await inject(page, { training: training({ levels: { blink: 12 } }), seenHowTo })
+  await page.getByTestId('train-start').click()
+  await page.getByTestId('format-short').click()
+  await startBlock(page)
+  const over = () => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+  await expect(page.getByTestId('blink')).toBeVisible()
+  expect(await over()).toBeLessThanOrEqual(0)
+  await expect(page.getByTestId('blink')).toHaveAttribute('data-phase', 'sign')
+  expect(await over(), 'вопрос про знак').toBeLessThanOrEqual(0)
+})
