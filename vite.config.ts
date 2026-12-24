@@ -13,6 +13,9 @@ const typography = {
     if (!/\/src\/.*\.tsx?$/.test(id) || /\/src\/data\//.test(id)) return null
     const out = code
       .replace(/(?<=\S) — /g, '\u00a0— ')
+      .replace(/ (?=[↑↓])/g, '\u00a0')
+      .replace(/(?<=\}) из (?=\$?\{)/g, '\u00a0из\u00a0')
+      .replace(/ = (?=\$\{)/g, '\u00a0=\u00a0')
       .replace(new RegExp(`(?<=^|[\\s«(>'\`"\u00a0])(${SHORT}) (?=[«а-яё\\d])`, 'gimu'), '$1\u00a0')
     return { code: out, map: null }
   },

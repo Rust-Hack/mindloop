@@ -42,6 +42,6 @@ export function ladderNote(d: Decision, tried?: Tried): string {
   if (tried?.back) return `${head}. Вернулись на твой уровень ${tried.s}`
   if (tried) return `${head} на уровне ${tried.q}. ${d.level === tried.q ? `Оставляем ${tried.q}` : d.level > tried.q ? `Дальше уровень ${d.level}` : `Дальше уровень ${d.level}, полегче`}`
   if (d.moved > 0) return `${head} — уровень ${d.level} ↑`
-  if (d.moved < 0) return `${head} — уровень ${d.level} ↓, следующий подход легче`
+  if (d.moved < 0) return `${head} — уровень ${d.level} ↓, дальше легче`
   return `${head} — держим уровень ${d.level}`
 }

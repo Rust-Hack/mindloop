@@ -114,7 +114,7 @@ test('лесенка видна игроку: «Уровень N», строка
   await startBlock(page)
   await expect(page.getByTestId('level-chip')).toHaveText('Уровень 4')
   await answerSet(page, 'shift', 20, true)
-  await expect(page.getByTestId('block-intro')).toContainText('0 из 20 — уровень 3 ↓, следующий подход легче')
+  await expect(page.getByTestId('block-intro')).toContainText('0 из 20 — уровень 3 ↓, дальше легче')
   await startBlock(page)
   await answerSet(page, 'next', 10, [0, 1]) // 8 из 10
   await expect(page.getByTestId('block-intro')).toContainText('8 из 10 — держим уровень 4')

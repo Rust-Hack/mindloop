@@ -263,6 +263,8 @@ p { margin: 0; }
 @media (max-height: 620px) { .palace-back { margin: 4px 0; font-size: 20px; } }
 .level-chip { font-size: 16px; color: var(--hint); }
 .ladder-note { background: var(--card); border-radius: 12px; padding: 8px 12px; font-size: 16px; }
+/* Низкий экран: итог подхода стоит вместо строки уровня (уровень в нём есть) — задание не уезжает вниз */
+@media (max-height: 620px) { .play > .level-chip:has(+ .ladder-note) { display: none; } .play > .ladder-note { padding: 0; margin-block: -6px; background: none; box-shadow: none; border: 0; } }
 .icon-btn { flex: 0 0 44px; min-width: 44px; }
 @media (max-width: 400px) { .days { grid-template-columns: repeat(4, 1fr); gap: 6px; } }
 .path-block h3.sub { font-size: 18px; margin: 4px 0 8px; }
@@ -331,8 +333,18 @@ p { margin: 0; }
 .load-failed p { margin: 0; }
 .explain { width: 100%; max-width: 360px; background: var(--card); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .explain p { margin: 0; font-size: 16px; }
-.explain-slot { width: 100%; max-width: 360px; min-height: 134px; }
-@media (max-height: 680px) { .explain-slot { min-height: 122px; } .explain-slot > .explain { padding: 6px 12px; } .task[data-testid='next'] > .seq { margin: 0; } }
+.explain-slot { width: 100%; max-width: 360px; min-height: 196px; }
+/* Числа и фигуры: кнопки одной высоты, чтобы от вопроса к вопросу ничего не прыгало */
+.task[data-testid='next'] > .opts2 .opt { min-height: 72px; }
+@media (max-height: 740px) {
+  .task[data-testid='next'] { gap: 8px; }
+  .task[data-testid='next'] > .seq { margin: 0; }
+  .explain-slot { min-height: 142px; }
+  .explain-slot > .explain { padding: 4px 12px; gap: 2px; }
+  .explain-slot > .explain p { line-height: 1.3; }
+  .explain-slot > .explain .btn { min-height: 44px; margin-top: 2px; }
+}
+@media (max-height: 620px) { .task[data-testid='next'] > .opts2 .opt { min-height: 64px; } }
 @media (max-width: 380px) { .task[data-testid='palace-q'] > .prompt { min-height: 54px; } }
 .invite-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 2px 12px; }
 .invite-line .link-row { gap: 0 12px; }
@@ -390,11 +402,6 @@ button.fit-row { cursor: pointer; }
   .play > .level-chip { margin-block: -6px; }
   .fit-skip { margin-top: -6px; }
   [data-task='next'] > .fit-skip { margin-top: -54px; }
-  .task[data-testid='next'] { gap: 8px; }
-  .explain-slot { min-height: 142px; }
-  .explain-slot > .explain { padding: 4px 12px; gap: 2px; }
-  .explain-slot > .explain p { line-height: 1.3; }
-  .explain-slot > .explain .btn { min-height: 44px; margin-top: 2px; }
   .task:has(.explain) ~ .fit-skip { visibility: hidden; }
 }
 .bar-pause { margin-left: auto; padding: 0; }
@@ -880,3 +887,18 @@ p, .hint { text-wrap: pretty; }
 .recall-line.verdict { font-size: 20px; font-weight: 700; }
 @media (max-height: 620px) { .recall { gap: 8px; } .recall .capsule-art { height: 72px; } .recall .capsule-art svg { width: 56px; height: 56px; } .recall > .build-preview { min-height: 72px; } }
 .nowrap { white-space: nowrap; }
+
+/* «Повтори порядок»: подсказка бывает в одну и в две строки — место всегда под две, поле не прыгает */
+.task:has(> .order-grid) > .hint { min-height: 48px; display: flex; align-items: flex-end; justify-content: center; }
+/* Низкий экран: между блоками пример уже видели, место нужнее итогу и кнопкам */
+@media (max-height: 680px) { .block-intro:has(> .notice, > .ladder-note) .block-card .example { display: none; } }
+/* Копилка на низком экране: флаг рядом с названием, а «Дальше» и ответы всегда под рукой, даже если пояснение длинное */
+@media (max-height: 680px) {
+  .pcard > .pbuttons { position: sticky; bottom: 0; z-index: 1; padding-block: 6px; background: linear-gradient(transparent, var(--surface) 10px); }
+}
+@media (max-height: 620px) {
+  .pface:has(> .pflag) { flex-direction: row; gap: 10px; }
+  .popts { gap: 4px; }
+  .popts .opt { min-height: 44px; }
+  .pcard > .pbuttons { margin-bottom: -8px; }
+}

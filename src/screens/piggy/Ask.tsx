@@ -77,7 +77,7 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
           </ul>
           {picked !== null && (
             <>
-              <p className="hint small" role="status">{right ? 'Верно. Ты узнал ответ из вариантов.' : <><b>{pairOf(item)}</b> — верный ответ. {wrong && `А ${wrong} `}Скоро к ней вернёмся.</>}</p>
+              <p className="hint small" role="status">{right ? 'Верно. Ты узнал ответ из вариантов.' : <><b>{pairOf(item)}.</b>{wrong ? ` А ${wrong}` : ' Скоро к ней вернёмся.'}</>}</p>
               <Extra item={item} />
               {item.iso && dir === 'rev' && <Flag iso={item.iso} />}
               <div className={`pbuttons ${right ? 'two' : ''}`}>
