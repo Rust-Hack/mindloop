@@ -34,7 +34,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
       <div className="task center" data-testid="capsule-ask">
         <Mascot pose="capsule" size={120} />
         <h2>Прошлая капсула ещё ждёт</h2>
-        <p>{dayMonth(waiting.madeOn)} ты запомнил {numWord(waiting.pairs.length)} {pairsWord(waiting.pairs.length)}, {passedText(nowMs() - waiting.madeAt)}. {opened ? 'Ты начал её открывать.' : when}</p>
+        <p>{dayMonth(waiting.madeOn)} в капсулу легли {numWord(waiting.pairs.length)} {pairsWord(waiting.pairs.length)}, {passedText(nowMs() - waiting.madeAt)}. {opened ? 'Она уже начата.' : when}</p>
         <button className="btn" onClick={onDone}>Оставить прошлую</button>
         <button className="btn secondary" onClick={() => setPhase('show')}>Собрать новую вместо неё</button>
       </div>
@@ -75,7 +75,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
       </div>
       <p className="scene">{pair.story ?? (pair.back ? 'Эта пара вернулась из прошлой капсулы. Придумай для неё сцену.' : 'Придумай свою сцену: как это связано?')}</p>
       <div className="foot">
-      <button className="btn" onClick={next}>{last ? 'Запомнил' : 'Дальше'}</button>
+      <button className="btn" onClick={next}>{last ? 'Готово' : 'Дальше'}</button>
       <div className="link-row center">
         {i > 0 && <button className="link" onClick={() => setI(i - 1)}>Прошлая пара</button>}
         {i === 0 && <button className="link" onClick={onSkip}>Сегодня без капсулы</button>}

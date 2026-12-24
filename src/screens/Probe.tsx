@@ -13,6 +13,7 @@ import { BackTask } from './train/BackTask'
 import { RuleFindTask } from './train/RuleFindTask'
 import { StopTask } from './train/StopTask'
 import { Head } from '../ui/Head'
+import { useTop } from '../ui/top'
 
 type Phase = 'intro' | 'howto' | 'play' | 'summary'
 
@@ -23,6 +24,7 @@ const begin = (): TrainSession => activeProbe(getTraining()) ?? newSession('prob
 export function Probe({ onExit }: { onExit: () => void }) {
   const [s, setS] = useState<TrainSession>(begin)
   const [phase, setPhase] = useState<Phase>(() => (isProbeFinished(s) ? 'summary' : 'intro'))
+  useTop(phase)
   const paused = usePaused()
   const probes = getSave().probes
   const index = s.block >= s.plan.length ? probes.length - 1 : probes.length

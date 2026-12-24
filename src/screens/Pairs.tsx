@@ -54,7 +54,7 @@ export function PairsQuiz({ date, indices, title, startAt, onAnswer, onDone }: {
     <div className="task center">
       <p className="prompt">{indices.length > 1 ? `${title} (${n + 1} из ${indices.length})` : title}</p>
       <p className="pair-word big" data-testid="quiz-word">{q.word}</p>
-      <p className="hint">Какой значок был с этим словом? Вспомни сам, потом выбери.</p>
+      <p className="hint">Какой значок был с этим словом? Сначала вспомни, потом выбери.</p>
       <div className="opts3">
         {q.options.map((g) => {
           const cls = picked === null ? '' : g === q.answer ? 'good' : g === picked ? 'bad' : ''

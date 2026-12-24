@@ -191,7 +191,7 @@ export function tomorrowText(c: Capsule): string {
 /** Под счётом «Собрал N из M»: прогноз, что узнал с подсказкой и что не получилось. */
 export function resultLine(d: Pick<CapsuleDone, 'size' | 'forecast' | 'built' | 'hinted' | 'missed'>): string {
   const parts = d.forecast === null ? [] : [`Прогноз был — ${d.forecast}.`]
-  if (d.hinted > 0) parts.push(`${d.built > 0 ? 'Ещё ' : ''}${numWord(d.hinted)} узнал с подсказкой.`)
+  if (d.hinted > 0) parts.push(`${d.built > 0 ? 'Ещё ' : ''}${d.hinted === 1 ? 'одна' : numWord(d.hinted)} — с подсказкой.`)
   if (d.missed > 0) parts.push(d.missed === 1 ? 'одна пока не получилась.' : `${numWord(d.missed)} пока не получились.`)
   return parts.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')
 }

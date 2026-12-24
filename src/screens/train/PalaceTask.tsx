@@ -86,7 +86,7 @@ export function PalaceTask({ seed, level, onAnswer, onDone, saved, onSave, trial
           {set.places.map((p, k) => <li key={p} className={k === i ? 'now' : k < i ? 'done' : ''}>{p}</li>)}
         </ol>
         <div className="timer run" style={{ animationDuration: `${showMs}ms` }} key={i} />
-        <button className="btn secondary" onClick={next}>{i + 1 < places ? 'Следующее место' : 'Запомнил'}</button>
+        <button className="btn secondary" onClick={next}>{i + 1 < places ? 'Следующее место' : 'Готово'}</button>
       </div>
     )
   }

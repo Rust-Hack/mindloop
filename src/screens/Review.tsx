@@ -14,7 +14,7 @@ import { Head } from '../ui/Head'
 /** Одинаковый вид для примера на счёт и для ряда. */
 interface Task { expr: string | null; row: NextItem | null; options: string[]; answer: string; title: string; lines: string[] }
 const fromCount = (p: NonNullable<Miss['count']>): Task => { const s = solveCount(p); return { expr: exprOf(p), row: null, options: p.options.map(String), answer: String(p.answer), title: TRICK_TITLE[s.trick], lines: s.lines } }
-const fromNext = (it: NextItem): Task => ({ expr: null, row: it, options: it.options, answer: it.answer, title: 'Найди, что повторяется', lines: explainNext(it) })
+const fromNext = (it: NextItem): Task => ({ expr: null, row: it, options: it.options, answer: it.answer, title: 'Найди, что повторяется', lines: explainNext(it).slice(0, 2) }) // третья строка называет ответ, а он уже стоит в ряду
 
 function Question({ t, solved }: { t: Task; solved: boolean }) {
   if (t.expr) return <p className={t.expr.split(' ').length > 5 ? 'expr long' : 'expr'} data-testid="review-expr">{t.expr} = {solved ? t.answer : '?'}</p>
@@ -69,13 +69,13 @@ export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вер
   }
   const tens = (x: string | null): boolean => miss.from === 'train' && t.expr !== null && x !== null && onlyTens(Number(t.answer), Number(x))
   const next = () => { if (i + 1 >= list.length) reviewed(miss.id); setI(i + 1); setPicked(null) }
-  const yours = miss.late ? 'Сейчас таймера нет, можно не спешить.' : miss.picked ? `Ты выбрал: ${glyphs ? glyphName(miss.picked) : miss.picked}.` : ''
+  const yours = miss.late ? 'Сейчас таймера нет, можно не спешить.' : miss.picked ? `Твой ответ: ${glyphs ? glyphName(miss.picked) : miss.picked}.` : ''
 
   return (
     <main className="screen play review" data-testid="review">
       <Head label="Разобрать ошибку" onBack={onExit} text="Выйти" />
-      <div className="task center" data-testid="review-q" data-answer={TEST && i >= 0 && picked === null ? t.answer : undefined}>
-        <p className="prompt">{i < 0 ? (miss.late ? 'Здесь не хватило времени' : 'Здесь ты ошибся') : `Похожий пример ${i + 1} из ${list.length}. Не спеши`}</p>
+      <div className={i < 0 ? 'task center' : 'task center review-ask'} data-testid="review-q" data-answer={TEST && i >= 0 && picked === null ? t.answer : undefined}>
+        <p className="prompt">{i < 0 ? (miss.late ? 'Здесь не хватило времени' : 'Вот где ошибка') : `Похожий пример ${i + 1} из ${list.length}`}</p>
         <Question t={t} solved={i < 0 || picked !== null} />
         {i < 0 ? (
           <>
@@ -92,7 +92,8 @@ export function Review({ miss, back, onExit }: { miss: Miss; /** Куда вер
                 </button>
               ))}
             </div>
-            {picked !== null && <>{picked !== t.answer && <Why t={t} tens={tens(picked)} />}<button className="btn" onClick={next}>{i + 1 >= list.length ? 'Итог' : 'Дальше'}</button></>}
+            {picked !== null && picked !== t.answer && <Why t={t} tens={tens(picked)} />}
+            {picked !== null && <div className="foot"><button className="btn" onClick={next}>{i + 1 >= list.length ? 'Итог' : 'Дальше'}</button></div>}
           </>
         )}
       </div>

@@ -77,7 +77,7 @@ export function BlinkTask({ date, level, rounds, slowMs, startAt, onAnswer, onDo
   const line = phase === 'sign' ? 'Что было в центре?'
     : phase === 'place' ? 'Где было такое кольцо?'
     : phase !== 'result' ? 'Смотри в центр'
-    : ok ? 'Поймал оба!'
+    : ok ? 'Оба верно!'
     : `Знак — ${sign === r.sign ? 'верно' : 'нет'}, место — ${place === r.dir ? 'верно' : 'нет'}`
 
   return (

@@ -60,7 +60,7 @@ test('пустой список: герой и «Позови друга»; пр
   await demoDay(page)
   await enableViaCard(page)
   await expect(page.getByTestId('friends-empty')).toBeVisible()
-  await expect(page.getByTestId('friends-sum')).toHaveText('Пока ты один в списке')
+  await expect(page.getByTestId('friends-sum')).toHaveText('Пока в списке только ты')
   await page.getByRole('button', { name: 'Пригласить в друзья' }).click()
   const code = (await page.evaluate(() => window.mindloop!.save())).friends.invite
   expect(code).toMatch(/^[0-9a-f]{10}$/)
@@ -91,7 +91,7 @@ test('приглашение по ссылке: второе окно с start_p
   await expect(b.getByTestId('friend-row')).toHaveCount(2)
   await expect(b.getByTestId('friend-row').nth(0)).toContainText('Боря (ты)')
   await expect(b.getByTestId('friend-row').nth(1)).toContainText('Аня')
-  await expect(b.getByTestId('friend-row').nth(0)).toContainText('ещё не играл') // Боря сегодня не играл
+  await expect(b.getByTestId('friend-row').nth(0)).toContainText('пока без игры') // Боря сегодня не играл
   await expect(b.getByTestId('friend-row').nth(1)).toContainText('80%') // а результат Ани виден
   await b.close()
   // у Ани после «Повторить»/возврата — оба в списке
@@ -116,7 +116,7 @@ test('друзья из чата: порядок — ты, сыгравшие п
   const names = await rows.locator('.fname').allTextContents()
   expect(names).toEqual(['Аня (ты)', 'Боря', 'Дима', 'Оля', 'Вера'])
   await expect(rows.nth(1)).toContainText('100%')
-  await expect(rows.nth(4)).toContainText('ещё не играл')
+  await expect(rows.nth(4)).toContainText('пока без игры')
   await expect(page.getByTestId('friends-sum')).toHaveText('Сегодня сыграли 3 из 4')
   await expect(rows.first()).toHaveClass(/me/) // моя строка подсвечена
   await page.getByRole('button', { name: 'Назад' }).click()

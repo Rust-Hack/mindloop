@@ -29,6 +29,7 @@ import { Head } from '../ui/Head'
 import { Modal } from '../ui/Modal'
 import { useBack } from '../ui/back'
 import { hold } from '../ui/pause'
+import { useTop } from '../ui/top'
 
 const pct = (c: number, t: number) => (t > 0 ? `${Math.round((c / t) * 100)}%` : '—')
 /** Продолжаем начатое; закончил сегодня и не закрыл итог — показываем его; иначе сначала выбор, какое занятие. */
@@ -82,6 +83,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
   const ref = useRef(t)
   const s0 = t.session
   const [phase, setPhase] = useState<Phase>(() => (!s0 ? 'choose' : isFinished(s0) ? 'summary' : 'intro'))
+  useTop(phase)
   /** Последнее решение «лесенки» простыми словами. */
   const [note, setNote] = useState<{ task: string; text: string } | null>(null)
   /** Занятие, которое завершили раньше: в сохранении его уже нет, показываем только итог. */
@@ -377,7 +379,7 @@ export function Training({ onExit, onReview }: { onExit: () => void; onReview: (
     <Play data-testid="training-play" data-task={task}>
       <Bar label={label} steps={s.plan.length} current={s.block} onExit={leave} what="тренировки" timed={task !== 'next'} {...(waiting ? { awayNote: 'Минута «Дворца» идёт и без тебя: предметы спросим, когда она кончится.', note: 'Прогресс сохранится. Минута «Дворца» идёт дальше: вернёшься — спросим предметы.' } : {})} finish={{ label: 'Завершить занятие совсем', onClick: () => setEnding(true) }} />
       {askEnd}
-      <p className="level-chip" data-testid="level-chip">Уровень {level}{t.trials[task]?.on ? ' · проба' : ''}</p>
+      <p className={note?.task === task ? 'level-chip noted' : 'level-chip'} data-testid="level-chip">Уровень {level}{t.trials[task]?.on ? ' · проба' : ''}</p>
       {note && note.task === task && <p className="ladder-note" data-testid="ladder-note" role="status">{note.text}</p>}
       {body}
     </Play>

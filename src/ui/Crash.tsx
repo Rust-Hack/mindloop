@@ -13,7 +13,7 @@ export class Crash extends Component<{ children: ReactNode }, { failed: boolean 
       <main className="screen howto" role="alert" data-testid="crash">
         <Mascot pose="oops" size={120} />
         <h2>Экран сломался</h2>
-        <p className="lead small">Это ошибка игры, а не твоя. Ответы, которые ты уже дал, сохранены.</p>
+        <p className="lead small">Это ошибка игры, а не твоя. Твои ответы сохранены.</p>
         <button className="btn" onClick={() => globalThis.location.reload()}>Открыть заново</button>
       </main>
     )

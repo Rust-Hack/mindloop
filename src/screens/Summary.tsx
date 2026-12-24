@@ -64,7 +64,7 @@ export function Summary({ day, onReview, onAgain, quiet = false, fresh = false }
         <button className={quiet ? 'btn secondary' : 'btn'} aria-label="Поделиться результатом" onClick={() => void send()}>Поделиться</button>
         <button className="btn secondary" data-testid="again" onClick={onAgain}>Сыграть ещё</button>
       </div>
-      <Toast text={status === 'copy' ? 'Скопировал, вставь в чат' : ''} />
+      <Toast text={status === 'copy' ? 'Скопировано, вставь в чат' : ''} />
       {(status === 'none') && <pre className="chat" data-testid="chat-text">{text} {link}</pre>}
     </section>
   )

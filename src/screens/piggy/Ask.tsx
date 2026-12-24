@@ -64,7 +64,7 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
           <p className="hint small">Получилось вспомнить до подсказки?</p>
           <div className="pbuttons two">
             <button className="btn secondary outlined" data-testid="piggy-notyet" onClick={() => done('miss')}>Пока нет</button>
-            <button className="btn" data-testid="piggy-self" onClick={() => done('self')}>Вспомнил сам</button>
+            <button className="btn" data-testid="piggy-self" onClick={() => done('self')}>Получилось</button>
           </div>
         </>
       )}
@@ -77,11 +77,11 @@ export function Ask({ item, dir, label, note, choice, items, opened, onOpen, onM
           </ul>
           {picked !== null && (
             <>
-              <p className="hint small" role="status">{right ? 'Верно. Ты узнал ответ из вариантов.' : <><b>{pairOf(item)}.</b>{wrong ? ` А ${wrong}` : ' Скоро к ней вернёмся.'}</>}</p>
+              <p className="hint small" role="status">{right ? 'Верно, с подсказкой.' : <><b>{pairOf(item)}.</b>{wrong ? ` А ${wrong}` : ' Скоро к ней вернёмся.'}</>}</p>
               <Extra item={item} />
               {item.iso && dir === 'rev' && <Flag iso={item.iso} />}
               <div className={`pbuttons ${right ? 'two' : ''}`}>
-                {right && <button className="btn secondary outlined" data-testid="piggy-guess" onClick={() => done('guess')}>Угадал</button>}
+                {right && <button className="btn secondary outlined" data-testid="piggy-guess" onClick={() => done('guess')}>Наугад</button>}
                 <button className="btn" data-testid="piggy-next" onClick={() => done(right ? 'pick' : 'miss')}>Дальше</button>
               </div>
             </>

@@ -29,7 +29,7 @@ export function explainNext(it: NextItem): string[] {
     return [rule, `После ${last} шаг ${signed(d)}: получается ${it.answer}.`]
   }
   const out = [`Форма по кругу: ${(it.shapes ?? []).map((x) => shapeName(x as Shape)).join(', ')}.`]
-  out.push(it.colors && it.colors.length > 1 ? `Цвет по своему кругу: ${it.colors.map((x) => colorName(x as Color)).join(', ')}.` : 'Цвет не меняется.')
+  out.push(it.colors && it.colors.length > 1 ? `Цвет по кругу: ${it.colors.map((x) => colorName(x as Color)).join(', ')}.` : 'Цвет не меняется.')
   out.push(`Дальше — ${glyphName(it.answer)}.`)
   return out
 }

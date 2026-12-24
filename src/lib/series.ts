@@ -35,7 +35,7 @@ export function sameLevel(days: DayRecord[], pick: Pick, last?: string, blink = 
 }
 
 /** Два результата рядом, без вывода «стал лучше»: по двум дням о росте судить нельзя. */
-export const sameLevelText = (c: SameLevel): string => `На той же сложности: ${shortDate(c.to.date)} — ${c.to.correct} из ${c.total}, ${shortDate(c.from.date)} — ${c.from.correct} из ${c.total}.`
+export const sameLevelText = (c: SameLevel): string => `В дни одной сложности: ${shortDate(c.to.date)} — ${c.to.correct} из ${c.total}, ${shortDate(c.from.date)} — ${c.from.correct} из ${c.total}.`
 
 /** «85%» — последнее значение рядом с названием графика. */
 export const lastValue = (points: Point[]): string => (points.length ? `${Math.round((points[points.length - 1] as Point).value)}%` : '')

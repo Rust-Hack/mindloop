@@ -66,5 +66,5 @@ export function unsentDays(days: Record<string, DayRecord>, sent: string[], toda
 
 export function summaryLine(c: FriendsCache | null, today: string): string {
   if (!c || c.day !== today) return ''
-  return c.total < 1 ? 'Пока ты один в списке' : c.played < 1 ? 'Сегодня из друзей ещё никто не играл' : `Сегодня ${plural(c.played, 'сыграл', 'сыграли', 'сыграли')} ${c.played} из ${c.total}`
+  return c.total < 1 ? 'Пока в списке только ты' : c.played < 1 ? 'Сегодня из друзей ещё никто не играл' : `Сегодня ${plural(c.played, 'сыграл', 'сыграли', 'сыграли')} ${c.played} из ${c.total}`
 }

@@ -87,7 +87,7 @@ export async function exitAndResume(page: Page, answered: number) {
 
 /** Капсула: пролистать три пары. Второе касание сразу за первым игра не считает, поэтому ждём чуть дольше её паузы. */
 export async function flipPairs(page: Page) {
-  for (const name of ['Дальше', 'Дальше', 'Запомнил']) {
+  for (const name of ['Дальше', 'Дальше', 'Готово']) {
     await page.waitForTimeout(80)
     await page.getByTestId('capsule-show').getByRole('button', { name, exact: true }).click()
   }

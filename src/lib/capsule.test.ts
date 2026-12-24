@@ -121,9 +121,9 @@ describe('ответы', () => {
   })
   it('строка итога', () => {
     const line = (forecast: number | null, built: number, hinted: number, missed: number) => resultLine({ size: 3, forecast, built, hinted, missed })
-    expect(line(2, 2, 1, 0)).toBe('Прогноз был — 2. Ещё одну узнал с подсказкой.')
+    expect(line(2, 2, 1, 0)).toBe('Прогноз был — 2. Ещё одна — с подсказкой.')
     expect(line(null, 3, 0, 0)).toBe('')
-    expect(line(3, 0, 1, 2)).toBe('Прогноз был — 3. Одну узнал с подсказкой. Две пока не получились.')
+    expect(line(3, 0, 1, 2)).toBe('Прогноз был — 3. Одна — с подсказкой. Две пока не получились.')
     expect(line(0, 2, 0, 1)).toBe('Прогноз был — 0. Одна пока не получилась.')
   })
   it('без ошибок возвращается пара с подсказкой, а если всё собрал — ничего', () => {

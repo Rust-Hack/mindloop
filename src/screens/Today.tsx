@@ -125,7 +125,7 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
 
       {old && (
         <div className="notice old-attempt" data-testid="old-attempt">
-          <p>Вызов за {dayMonth(old.date)} остался недоигранным. Доиграть можно вне зачёта: в серию он не пойдёт.</p>
+          <p>Вызов за {dayMonth(old.date)} остался недоигранным. Можно доиграть, но в серию он не пойдёт.</p>
           <div className="link-row">
             <button className="link" onClick={() => go('old')}>Доиграть вне зачёта</button>
             <button className="link" onClick={() => { dropOld(old.date); patch({}) }}>Убрать</button>

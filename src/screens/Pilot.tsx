@@ -4,22 +4,23 @@ import { groups, headLines, keepUntil, lastDay, message, untilText, type Extra }
 import { deleteFailed, deletePilot, pilotView, refresh, startPilot } from '../state'
 import { copyText } from '../telegram'
 import { Head } from '../ui/Head'
+import { useTop } from '../ui/top'
 
 const WHAT = [
-  'Дни, когда ты отвечал в игре: каждый из 14 отдельно.',
-  'Вызовы: сколько начал и закончил, на каком месте остановился первый.',
-  'Капсулы: сколько собрал, сколько открыл на следующий день и закончил, сколько пар собрал сам и с вариантами.',
-  'Подбор уровня: сколько заданий начал, сколько принял и какая доля верных вышла в первом обычном занятии.',
+  'Дни, когда были ответы в игре: каждый из 14 отдельно.',
+  'Вызовы: сколько начато и закончено, где остановка в первом.',
+  'Капсулы: сколько создано, открыто на следующий день и закончено, сколько пар собрано без подсказки и с вариантами.',
+  'Подбор уровня: сколько заданий начато, сколько принято и какая доля верных вышла в первом обычном занятии.',
   'Тренировки, разборы ошибок и время в Копилке. Сколько карточек не поместилось в дневной лимит.',
 ]
 const ASK: { [K in keyof Required<Extra>]: { q: string; options: { label: string; value: NonNullable<Extra[K]> }[] } } = {
-  self: { q: 'К первой капсуле ты вернулся сам?', options: [{ label: 'Сам', value: 'сам' }, { label: 'Мне напомнили', value: 'мне напомнили' }, { label: 'Не помню', value: 'не помню' }] },
+  self: { q: 'Как получилось вернуться к первой капсуле?', options: [{ label: 'Без напоминания', value: 'без напоминания' }, { label: 'Мне напомнили', value: 'мне напомнили' }, { label: 'Не помню', value: 'не помню' }] },
   feel: { q: 'Как было после подбора?', options: [{ label: 'Легко', value: 'легко' }, { label: 'В самый раз', value: 'в самый раз' }, { label: 'Трудно', value: 'трудно' }, { label: 'По-разному', value: 'по-разному' }] },
   again: { q: 'Что хотелось повторить?', options: [{ label: 'Вызов', value: 'вызов' }, { label: 'Капсулу', value: 'капсулу' }, { label: 'Тренировку', value: 'тренировку' }, { label: 'Копилку', value: 'копилку' }, { label: 'Ничего', value: 'ничего' }] },
   duo: { q: 'С одним и тем же другом вы оба проходили вызов одного дня?', options: [{ label: 'Нет', value: 'нет' }, { label: 'В один день', value: 'в один день' }, { label: 'В два разных дня или больше', value: 'два раза или больше' }, { label: 'Не знаю', value: 'не знаю' }] },
 }
 
-/** На экране группа уже названа заголовком: «Вызовы · начал 7» → «Начал 7». В сообщении строки целиком. */
+/** На экране группа уже названа заголовком: «Вызовы · начато 7» → «Начато 7». В сообщении строки целиком. */
 const plain = (title: string, l: string): string => { const x = l.startsWith(`${title} · `) ? l.slice(title.length + 3) : l; return x.charAt(0).toUpperCase() + x.slice(1) }
 
 type Phase = 'main' | 'ask' | 'text' | 'delete'
@@ -40,6 +41,7 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
   const calm = (e: MouseEvent) => { if (performance.now() - changedAt.current < DOUBLE_MS) e.stopPropagation() }
   useEffect(() => refresh(), []) // срок и дата — до показа чисел
   const v = pilotView()
+  useTop(`${phase}${v ? '+' : ''}`)
   const head = (back: () => void, label = 'Итоги теста') => <Head label={label} onBack={back} />
 
   const remove = () => { deletePilot(); setX({}); setCopied(''); setPhase('main'); setDeleted(true); changedAt.current = performance.now() }
@@ -125,11 +127,11 @@ export function Pilot({ onBack, onPlay }: { onBack: () => void; onPlay: () => vo
         <h2>Проверь сообщение</h2>
         <p className="hint">Здесь весь текст. В чате будет видно, кто его отправил.</p>
         <pre className="chat" data-testid="pilot-message" ref={text}>{body.split('\n').map((l, i, all) => <span key={l} className="msg-line">{l}{i < all.length - 1 ? '\n' : ''}</span>)}</pre>
-        {copied === 'ok' && <p className="notice" role="status">Скопировано. Открой личный чат с автором игры, вставь текст и нажми «Отправить».</p>}
-        {copied === 'fail' && <p className="notice" role="status">Выдели текст, скопируй и вставь в личный чат.</p>}
         {copied === 'fail'
           ? <button className="btn" onClick={select}>Выделить текст</button>
           : <button className="btn" onClick={() => void copyText(body).then((ok) => setCopied(ok ? 'ok' : 'fail'))}>Скопировать итог</button>}
+        {copied === 'ok' && <p className="notice" role="status">Скопировано. Открой личный чат с автором игры, вставь текст и нажми «Отправить».</p>}
+        {copied === 'fail' && <p className="notice" role="status">Выдели текст, скопируй и вставь в личный чат.</p>}
         <button className="btn secondary" onClick={() => { setCopied(''); setPhase('ask') }}>Изменить ответы</button>
         <button className="link" onClick={() => { setX({}); setCopied(''); setPhase('main') }}>Закрыть</button>
       </main>

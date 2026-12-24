@@ -34,7 +34,7 @@ describe('друзья: чистые функции', () => {
   it('строка «сыграли N из M» только на сегодня', () => {
     expect(summaryLine({ day: '2026-12-05', played: 3, total: 5 }, '2026-12-05')).toBe('Сегодня сыграли 3 из 5')
     expect(summaryLine({ day: '2026-12-04', played: 3, total: 5 }, '2026-12-05')).toBe('')
-    expect(summaryLine({ day: '2026-12-05', played: 0, total: 0 }, '2026-12-05')).toBe('Пока ты один в списке')
+    expect(summaryLine({ day: '2026-12-05', played: 0, total: 0 }, '2026-12-05')).toBe('Пока в списке только ты')
     expect(summaryLine({ day: '2026-12-05', played: 0, total: 2 }, '2026-12-05')).toBe('Сегодня из друзей ещё никто не играл')
     expect(summaryLine({ day: '2026-12-05', played: 1, total: 2 }, '2026-12-05')).toBe('Сегодня сыграл 1 из 2')
   })

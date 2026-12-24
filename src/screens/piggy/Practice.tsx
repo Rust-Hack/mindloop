@@ -19,7 +19,7 @@ export function Practice({ day, list, items, onExit }: { day: string; list: { it
       <main className="screen piggy" data-testid="piggy-practice-done">
         <section className="result-card">
           <Mascot pose={right > 0 ? 'wink' : 'oops'} size={80} className="mascot-result" />
-          <h2>Сам вспомнил {right} из {list.length}</h2>
+          <h2>Без подсказки {right} из {list.length}</h2>
           <p className="hint small">Это повтор для себя: сроки карточек прежние.</p>
         </section>
         <button className="btn" onClick={onExit}>Готово</button>

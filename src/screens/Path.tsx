@@ -105,11 +105,11 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
       {save.capsules.length > 0 && (
         <section className="path-block" data-testid="path-capsules" aria-labelledby="capsules-title">
           <h2 id="capsules-title">Капсулы</h2>
-          <p className="lead small">Сколько значков собрал сам в другой день. Показываю последние восемь.</p>
+          <p className="lead small">Сколько значков собрано без подсказки в другой день. Показываю последние восемь.</p>
           <ul className="rows">
             {save.capsules.slice(-8).reverse().map((c, k) => (
               <li key={`${c.day}-${k}`}>
-                <b>{shortDate(c.openedOn || c.day)} · собрал {c.built} из {c.size}</b>
+                <b>{shortDate(c.openedOn || c.day)} · собрано {c.built} из {c.size}</b>
                 <span>перерыв {gapText(c.hours * 3_600_000)}{c.hinted ? ` · с подсказкой ${c.hinted}` : ''}{c.forecast === null ? '' : ` · прогноз ${c.forecast}`}</span>
               </li>
             ))}
@@ -126,11 +126,11 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
             <p className="lead small" data-testid="path-met">{cardsPhrase(save.cards.length)}</p>
             <p data-testid="path-recalled">{recalledLine(recalledCount(save.cards, 'words'), recalledCount(save.cards, 'countries'))}</p>
             <div className="chart-card">
-              <h3>Как ты их вспоминал</h3>
+              <h3>Как они вспоминались</h3>
               <ul className="stage-rows" data-testid="path-stages">
                 {stageCounts(save.cards).map((x) => <li key={x.title}><span>{x.title}</span><b>{x.n}</b></li>)}
               </ul>
-              <p className="hint small">«Вспомнил сам» — по твоей оценке: игра этого не видит.</p>
+              <p className="hint small">«Без подсказки» — по твоей оценке: игра этого не видит.</p>
             </div>
             <div className="chart-card">
               <h3>Где лежат карточки</h3>

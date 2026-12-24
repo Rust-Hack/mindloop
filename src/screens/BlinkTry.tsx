@@ -11,7 +11,7 @@ export function BlinkTry({ onOk }: { onOk: () => void }) {
       <p className="eyebrow">Проба, без зачёта</p>
       {over ? (
         <div className="task center blink-try-end">
-          <h2>{right === 2 ? 'Понял, как играть!' : 'Нужны оба: знак и место'}</h2>
+          <h2>{right === 2 ? 'Отлично, всё верно!' : 'Нужны оба: знак и место'}</h2>
           <p>Дальше вспышка короче.</p>
           <button className="btn" onClick={onOk}>Начать</button>
           <button className="link" onClick={() => { setN(n + 1); setRight(0); setOver(false) }}>Ещё раз</button>

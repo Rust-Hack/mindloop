@@ -119,7 +119,7 @@ describe('расписание дня', () => {
     expect(stageOf(box5)).toBe('after14')
     expect(stageOf(answer(box5, 'w:a', 'words', true, '2027-01-23'))).toBe('after30')
     expect(stageOf(card('w:old', 4, D))).toBe('old')
-    expect(stageCounts([met, pick, card('w:old', 4, D)])).toEqual([{ title: 'Познакомился', n: 1 }, { title: 'Узнал из вариантов', n: 1 }, { title: 'Повторял раньше, как именно — не записано', n: 1 }])
+    expect(stageCounts([met, pick, card('w:old', 4, D)])).toEqual([{ title: 'Знакомство', n: 1 }, { title: 'С подсказкой', n: 1 }, { title: 'Повторения раньше, как именно — не записано', n: 1 }])
   })
 
   it('«Угадал»: успеха нет, спросим завтра, но коробка прежняя — 1 → 1, 4 → 4, 5 → 5', () => {

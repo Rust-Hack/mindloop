@@ -59,7 +59,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
     const link = inviteLink(code)
     if (TEST && window.mindloop) window.mindloop.share.last = `${INVITE_TEXT} ${link}`
     const how = await share(link, INVITE_TEXT)
-    setMsg(how === 'copy' ? 'Скопировал, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
+    setMsg(how === 'copy' ? 'Скопировано, вставь в чат' : how === 'none' ? `Ссылка: ${link}` : '')
   }
   const saveName = async () => {
     setSaving(true)
@@ -116,7 +116,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
       )}
       {load.k === 'ok' && (
         <>
-          <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока ты один в списке' : summaryLine({ day: load.day, played, total }, load.day)}</p>
+          <p className="friends-sum" data-testid="friends-sum">{alone ? 'Пока в списке только ты' : summaryLine({ day: load.day, played, total }, load.day)}</p>
           {alone && (
             <div className="friends-empty scene-card" data-testid="friends-empty">
               <Mascot pose="friends" size={144} />
@@ -129,7 +129,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
                 <span className="fname">{r.name}{r.me ? ' (ты)' : ''}</span>
                 {r.played
                   ? <><span className="fsq" role="img" aria-label={`Квадраты дня: ${squaresEmoji(r.squares)}`}>{(r.squares ?? '').split('').map((c, k) => <i key={k} data-c={c} />)}</span><span className="fpct">{r.share}%</span>{r.streak > 0 && <span className="fstreak hint">серия: {r.streak} {plural(r.streak, 'день', 'дня', 'дней')}</span>}</>
-                  : <span className="hint fwait">ещё не играл</span>}
+                  : <span className="hint fwait">пока без игры</span>}
                 {pruning && r.ref && <button className="link danger fdrop" data-testid="friend-drop" onClick={() => setTarget(r)}>Убрать</button>}
               </li>
             ))}
@@ -153,7 +153,7 @@ export function Friends({ onBack }: { onBack: () => void }) {
         <section className="friends-chat" data-testid="friends-chat" aria-label="Чаты">
           {chat && (inChat !== 'off'
             ? <p data-testid="chat-state">{inChat === 'on' ? 'В этом чате твой результат видят участники, которые тоже это включили.' : 'Этот чат ещё не подтверждён: результат увидят, когда появится связь.'} <button className="link" data-testid="chat-leave" onClick={() => void leave([chat])}>Выйти из этого чата</button></p>
-            : <p>Ты открыл игру из чата. Здесь тебя пока не видят. <button className="link" data-testid="chat-join" onClick={() => void enter()}>Показывать результат в этом чате</button></p>)}
+            : <p>Игра открыта из чата. Здесь тебя пока не видят. <button className="link" data-testid="chat-join" onClick={() => void enter()}>Показывать результат в этом чате</button></p>)}
           {otherChats.length > 0 && <p>Других чатов, где тебя видят: {otherChats.length}. Выйти из одного можно, открыв игру из него. <button className="link" onClick={() => void leave(otherChats)}>Выйти из всех</button></p>}
         </section>
       )}
@@ -168,10 +168,10 @@ export function Friends({ onBack }: { onBack: () => void }) {
         ) : (
           <p>Тебя видят как <button className="link" data-testid="name-edit" onClick={() => { setDraft(getFriends().name); setEditing(true) }}>{getFriends().name || 'Игрок'}</button></p>
         )}
-        <button className="link danger" data-testid="delete-me" onClick={() => setConfirm(true)}>Удалить меня из друзей</button>
+        <button className="link danger" data-testid="delete-me" onClick={() => setConfirm(true)}>Удалить мои данные из «Друзей»</button>
         {confirm && (
           <Modal onClose={() => setConfirm(false)} testId="delete-confirm">
-            <h2 id="exit-title">Удалить тебя из друзей?</h2>
+            <h2 id="exit-title">Удалить твои данные?</h2>
             <p>Имя и результаты удалятся с сервера. Друзья перестанут тебя видеть. Игра на этом телефоне останется как есть.</p>
             <div className="duo2"><button className="btn" disabled={saving} onClick={() => void remove()}>Удалить</button><button className="btn secondary" onClick={() => setConfirm(false)}>Отмена</button></div>
           </Modal>

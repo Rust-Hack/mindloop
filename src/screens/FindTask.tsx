@@ -37,7 +37,7 @@ export function FindTask({ date, level, rounds, startAt, onAnswer, onDone, swap 
   }
 
   return (
-    <div className="task">
+    <div className="task task-find">
       <TaskTop n={round + 1} of={set.rounds.length} timer={{ on: phase === 'show', ms: set.showMs * speed, key: `${round}-${phase === 'show'}` }} />
       <p className="prompt" aria-live="polite">
         {phase === 'show' ? 'Запомни, где что стоит' : <><span>Где был этот значок?</span><span className="ask-glyph" role="img" aria-label={glyphName(r.ask)}><Glyph id={r.ask} size={36} /></span></>}

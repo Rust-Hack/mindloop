@@ -137,15 +137,15 @@ export const queueStart = (later: number): Event => (p, { day }) => ((p.later[da
 export const piggyTime = (ms: number, fresh: boolean): Event => (p) => ({ ...p, piggy: { secs: Math.round((p.piggy.secs + ms / 1000) * 10) / 10, runs: p.piggy.runs + (fresh ? 1 : 0) } })
 
 // ---------- текст ----------
-const STOP_AT: Record<Stop, string> = { start: 'остановился до первого ответа', find: 'остановился на местах', capsule: 'остановился на капсуле', blink: 'остановился на вспышках', count: 'остановился на счёте', done: 'закончил' }
+const STOP_AT: Record<Stop, string> = { start: 'остановка до первого ответа', find: 'остановка на местах', capsule: 'остановка на капсуле', blink: 'остановка на вспышках', count: 'остановка на счёте', done: 'до конца' }
 /** Что стало с первой капсулой теста: только факты по дням. `day` — сегодняшний день теста (после конца — 14). */
 export function firstCapsuleText(p: Pilot, day: number): string {
   const f = p.first
-  if (!f) return 'не собирал'
+  if (!f) return 'её ещё не было'
   if (f.open) {
     const when = f.open === f.made + 1 ? 'на следующий день' : 'позже'
-    if (!f.done) return `начал ${when}, не закончил`
-    return f.done === f.open ? `открыл и закончил ${when}` : `открыл ${when}, закончил ${when === 'позже' ? 'ещё позже' : 'позже'}`
+    if (!f.done) return `начата ${when}, не закончена`
+    return f.done === f.open ? `открыта и закончена ${when}` : `открыта ${when}, закончена ${when === 'позже' ? 'ещё позже' : 'позже'}`
   }
   if (f.gone) return f.ready ? 'была доступна, заменена' : 'заменена до того, как стала доступна'
   if (f.due > PILOT_DAYS) return 'срок за пределами теста'
@@ -167,7 +167,7 @@ function minutes(secs: number): string {
 const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0)
 
 /** Необязательные ответы самого игрока. Живут только в черновике сообщения. */
-export interface Extra { self?: 'сам' | 'мне напомнили' | 'не помню'; feel?: 'легко' | 'в самый раз' | 'трудно' | 'по-разному'; again?: 'вызов' | 'капсулу' | 'тренировку' | 'копилку' | 'ничего'; duo?: 'нет' | 'в один день' | 'два раза или больше' | 'не знаю' }
+export interface Extra { self?: 'без напоминания' | 'мне напомнили' | 'не помню'; feel?: 'легко' | 'в самый раз' | 'трудно' | 'по-разному'; again?: 'вызов' | 'капсулу' | 'тренировку' | 'копилку' | 'ничего'; duo?: 'нет' | 'в один день' | 'два раза или больше' | 'не знаю' }
 export interface Group { id: 'calls' | 'capsules' | 'train' | 'piggy'; title: string; lines: string[] }
 
 /** Четыре группы чисел: одни и те же на экране и в сообщении. */
@@ -180,28 +180,28 @@ export function groups(p: Pilot, day: number, x: Extra = {}): Group[] {
   const shares = [fit.low ? `ниже 80% в ${fit.low}` : '', fit.mid ? `80–90% в ${fit.mid}` : '', fit.high ? `выше 90% в ${fit.high}` : '', fit.all ? `все верно в ${fit.all}` : ''].filter(Boolean).join(', ')
   const over = p.later.filter((n) => n > 0).length
   const early = p.short.early + p.full.early
-  const trains = [p.short.started ? `короткие ${p.short.done} из ${p.short.started}` : '', p.full.started ? `полные ${p.full.done} из ${p.full.started}` : '', early ? `закончил раньше ${early}` : ''].filter(Boolean).join(', ')
+  const trains = [p.short.started ? `короткие ${p.short.done} из ${p.short.started}` : '', p.full.started ? `полные ${p.full.done} из ${p.full.started}` : '', early ? `закончено раньше ${early}` : ''].filter(Boolean).join(', ')
   const list = (...lines: (string | false)[]): string[] => lines.filter((l): l is string => l !== false && l !== '')
   return [
-    { id: 'calls', title: 'Вызовы', lines: calls.started === 0 ? ['Вызовы · ещё не было'] : list(`Вызовы · начал ${calls.started}, ответил в ${calls.answered}, закончил ${calls.done}`, `Первый вызов · ${STOP_AT[p.stop ?? 'start']}`) },
+    { id: 'calls', title: 'Вызовы', lines: calls.started === 0 ? ['Вызовы · ещё не было'] : list(`Вызовы · начато ${calls.started}, с ответами ${calls.answered}, закончено ${calls.done}`, `Первый вызов · ${STOP_AT[p.stop ?? 'start']}`) },
     { id: 'capsules', title: 'Капсулы', lines: list(
       `Первая капсула · ${first}${x.self && p.first?.open ? `, ${x.self}` : ''}`,
       `Первая капсула была доступна к концу дня 5 · ${byDayFive(p, day)}`,
-      caps.made > 0 && `Капсулы · создал ${caps.made}, срок наступил у ${caps.due}, открыл ${caps.opened}, закончил ${caps.done}`,
-      caps.none > 0 && `Выбрал «Сегодня без капсулы» · ${times(caps.none)}`,
-      caps.due > 0 && `На следующий день открыл ${caps.nextDay} из ${caps.due} ${plural(caps.due, 'доступной', 'доступных', 'доступных')}`,
-      caps.done > 0 && `Завершал капсулы в ${p.week.length} ${p.week.length === 1 ? 'день' : p.week.length > 1 && p.week.length < 5 ? 'разных дня' : 'разных дней'} первой недели`,
-      pairs > 0 && `Из ${pairs} ${plural(pairs, 'пары', 'пар', 'пар')} · сам ${caps.built}, с вариантами ${caps.hinted}, не получилось ${caps.missed}`,
-      pairs > 0 && `Запросил варианты в ${caps.asked} ${plural(caps.asked, 'паре', 'парах', 'парах')}`,
+      caps.made > 0 && `Капсулы · создано ${caps.made}, срок наступил у ${caps.due}, открыто ${caps.opened}, закончено ${caps.done}`,
+      caps.none > 0 && `Выбор «Сегодня без капсулы» · ${times(caps.none)}`,
+      caps.due > 0 && `На следующий день открыто ${caps.nextDay} из ${caps.due} ${plural(caps.due, 'доступной', 'доступных', 'доступных')}`,
+      caps.done > 0 && `Капсулы закончены в ${p.week.length} ${p.week.length === 1 ? 'день' : p.week.length > 1 && p.week.length < 5 ? 'разных дня' : 'разных дней'} первой недели`,
+      pairs > 0 && `Из ${pairs} ${plural(pairs, 'пары', 'пар', 'пар')} · без подсказки ${caps.built}, с вариантами ${caps.hinted}, не получилось ${caps.missed}`,
+      pairs > 0 && `Варианты понадобились в ${caps.asked} ${plural(caps.asked, 'паре', 'парах', 'парах')}`,
     ) },
     { id: 'train', title: 'Тренировка', lines: list(
-      fit.started === 0 ? 'Подбор не начинал' : `Подбор · начал ${fit.started} ${plural(fit.started, 'задание', 'задания', 'заданий')}, закончил ${fit.done}, принял ${fit.taken}`,
-      checked > 0 && `В игре проверил ${checked} · ${shares}`,
+      fit.started === 0 ? 'Подбора ещё не было' : `Подбор · начато ${fit.started} ${plural(fit.started, 'задание', 'задания', 'заданий')}, закончено ${fit.done}, принято ${fit.taken}`,
+      checked > 0 && `Проверено в игре ${checked} · ${shares}`,
       waiting > 0 && `Ждут проверки в игре · ${waiting}`,
-      fit.dropped > 0 && `Отменил до проверки · ${fit.dropped}`,
+      fit.dropped > 0 && `Отменено до проверки · ${fit.dropped}`,
       !!x.feel && checked + waiting > 0 && `По ощущениям · ${x.feel}`,
       trains ? `Тренировки · ${trains}` : 'Тренировок ещё не было',
-      p.review.started > 0 && `Разборы · завершил ${p.review.done} из ${p.review.started}`,
+      p.review.started > 0 && `Разборы · закончено ${p.review.done} из ${p.review.started}`,
     ) },
     { id: 'piggy', title: 'Копилка', lines: p.piggy.runs === 0 ? ['Занятий в Копилке не было'] : list(
       `Копилка · ${p.piggy.runs} ${plural(p.piggy.runs, 'занятие', 'занятия', 'занятий')}, в среднем ${minutes(p.piggy.secs / p.piggy.runs)}`,
@@ -218,7 +218,7 @@ export function message(p: Pilot, day: number, x: Extra = {}): string {
   return [
     p.over ? 'Mindloop · Итог за 14 дней' : `Mindloop · Промежуточный итог · идёт день ${d} из 14`,
     ...(p.gap ? ['Неполные данные: телефон сохранил не всё'] : []),
-    `Играл ${daysPlayed(p)}/${p.over ? PILOT_DAYS : d} ${p.over ? 'дней' : plural(d, 'дня', 'дней', 'дней')} · по неделям ${sum(p.days.slice(0, 7))} и ${sum(p.days.slice(7))}${second}`,
+    `Игра · ${daysPlayed(p)}/${p.over ? PILOT_DAYS : d} ${p.over ? 'дней' : plural(d, 'дня', 'дней', 'дней')} · по неделям ${sum(p.days.slice(0, 7))} и ${sum(p.days.slice(7))}${second}`,
     ...groups(p, d, x).flatMap((g) => g.lines),
     ...(x.again ? [`Хотелось повторить · ${x.again}`] : []),
     ...(x.duo ? [`С одним другом · ${x.duo}`] : []),
@@ -232,9 +232,9 @@ export function headLines(p: Pilot, day: number): string[] {
   const first = firstCapsuleText(p, d)
   const f = p.first
   return [
-    n === 0 ? 'Пока нет игровых ответов. Можно просто продолжить играть' : `Играл ${n} ${plural(n, 'день', 'дня', 'дней')} из ${p.over ? PILOT_DAYS : d}`,
+    n === 0 ? 'Пока нет игровых ответов. Можно просто продолжить играть' : `Дней с игрой: ${n} из ${p.over ? PILOT_DAYS : d}`,
     p.calls.started === 0 ? 'Вызова ещё не было' : p.stop === 'done' ? 'Первый вызов прошёл до конца' : `Первый вызов: ${STOP_AT[p.stop ?? 'start']}`,
-    !f ? 'Капсулу не собирал' : f.open && f.done === f.open ? `Первую капсулу ${first.replace('открыл и закончил', 'открыл и завершил')}` : `Первая капсула: ${first}`,
+    !f ? 'Капсулы ещё не было' : `Первая капсула: ${first}`,
   ]
 }
 export const untilText = (key: string): string => `${dayMonth(key)} включительно`

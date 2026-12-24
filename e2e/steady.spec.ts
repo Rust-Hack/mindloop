@@ -1,5 +1,6 @@
 // Задания стоят на месте: от вопроса к ответу ничего не прыгает и не уезжает за край, на обычном и на самом маленьком телефоне.
 import { expect, test } from '@playwright/test'
+import { COLORS, SHAPES, colorName, shapeName } from '../src/lib/glyphs.ts'
 import { open } from './helpers.ts'
 import { startBlock, withProbe } from './trainhelpers.ts'
 
@@ -97,3 +98,53 @@ for (const [w, h] of [[320, 568], [360, 640], [390, 780]] as const) test(`кап
   expect(new Set(seen.map((x) => x.top)).size).toBe(1)
   expect(Math.max(...seen.map((x) => x.over))).toBeLessThanOrEqual(0)
 })
+
+test('«Что дальше»: объяснение любого ряда фигур помещается в своё место и ничего не сдвигает', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await open(page, D)
+  const lines = (names: readonly string[], text: (x: string[]) => string) => names.flatMap((a) => names.filter((b) => b !== a).flatMap((b) => [[a, b], ...names.filter((c) => c !== a && c !== b).map((c) => [a, b, c])])).map(text)
+  // те же фразы, что в explainNext (их начало сторожит tasks-gen.test.ts)
+  const a = lines(SHAPES.map(shapeName), (x) => `Форма по кругу: ${x.join(', ')}.`)
+  const b = lines(COLORS.map(colorName), (x) => `Цвет по кругу: ${x.join(', ')}.`)
+  const m = await page.evaluate(([one, two]) => {
+    const root = document.createElement('div')
+    root.style.cssText = 'position:absolute;left:0;top:0;width:288px'
+    root.innerHTML = '<div class="task center" data-testid="next"><div class="explain-slot"><div class="explain"><p></p><p></p><button class="btn">Понятно, дальше</button></div></div></div>'
+    document.body.append(root)
+    const box = root.querySelector('.explain') as HTMLElement
+    const [p, q] = [...root.querySelectorAll('p')] as unknown as [HTMLElement, HTMLElement]
+    const longest = (el: HTMLElement, list: string[]) => list.map((t) => { el.textContent = t; return [el.offsetHeight, t] as const }).sort((x, y) => y[0] - x[0])[0]![1]
+    const [t1, t2] = [longest(p, one!), longest(q, two!)]
+    p.textContent = t1
+    q.textContent = t2
+    return { height: box.offsetHeight, room: parseFloat(getComputedStyle(root.querySelector('.explain-slot') as Element).minHeight), t1, t2 }
+  }, [a, b])
+  expect(m.height, `${m.t1} ${m.t2}`).toBeLessThanOrEqual(m.room)
+})
+
+const row = { kind: 'glyph', shown: ['hexagon-purple', 'triangle-orange', 'square-green', 'hexagon-purple', 'triangle-orange', 'square-green'], options: ['hexagon-purple', 'hexagon-red', 'star-purple', 'circle-blue'], answer: 'hexagon-purple', shapes: ['hexagon', 'triangle', 'square'], colors: ['purple', 'orange', 'green'] }
+const REVIEWS = { счёт: { level: 20, picked: '45', count: { terms: [86, 27, 14, 38], ops: ['−', '+', '−'], answer: 35, options: [35, 45, 36, 34] } }, фигуры: { level: 19, picked: 'hexagon-red', next: row } }
+for (const [w, h] of [[320, 568], [390, 780]] as const) for (const [name, miss] of Object.entries(REVIEWS)) {
+  test(`«Разобрать ошибку», ${name}, ${w}×${h}: после ответа пример и кнопки не сдвигаются`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h })
+    await open(page, D)
+    await page.evaluate(() => window.mindloop!.loadDemo(true))
+    await page.evaluate((m) => window.mindloop!.inject({ misses: [m] } as never), { id: 'm', date: D, from: 'day', late: false, ...miss })
+    await page.getByTestId('review-start').click()
+    await page.getByRole('button', { name: 'Попробовать похожий' }).click()
+    const top = () => page.evaluate(() => ({ row: document.querySelector('[data-testid=review-expr], .seq')!.getBoundingClientRect().top + window.scrollY, opts: document.querySelector('.opts2')!.getBoundingClientRect().top + window.scrollY, over: document.documentElement.scrollHeight - window.innerHeight }))
+    for (const right of [false, true, false]) {
+      const q = page.locator('[data-testid=review-q][data-answer]')
+      const ans = await q.getAttribute('data-answer')
+      const before = await top()
+      await page.locator(right ? `[data-option="${ans}"]` : `[data-option]:not([data-option="${ans}"])`).first().click()
+      const next = page.getByRole('button', { name: /^(Дальше|Итог)$/ })
+      await expect(next).toBeVisible()
+      const after = await top()
+      expect(Math.abs(after.row - before.row)).toBeLessThanOrEqual(1)
+      expect(Math.abs(after.opts - before.opts)).toBeLessThanOrEqual(1)
+      expect(after.over).toBeLessThanOrEqual(0)
+      await next.click()
+    }
+  })
+}

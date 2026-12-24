@@ -17,7 +17,7 @@ for (const [w, h, dark] of [[360, 640, false], [390, 844, true]] as const) {
     await page.getByRole('button', { name: 'Играть' }).click()
     await page.getByRole('button', { name: 'Сначала попробовать' }).click()
     await shot('try')
-    await page.getByRole('button', { name: 'Запомнил, прячь' }).click()
+    await page.getByRole('button', { name: 'Готово, прячь' }).click()
     const a = Number(await page.locator('.find-grid').getAttribute('data-answer'))
     await page.locator('.find-grid button').nth((a + 1) % 9).click()
     await shot('try-wrong')

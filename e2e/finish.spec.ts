@@ -130,7 +130,7 @@ test('двойные нажатия на «Запомнил», прогнозе 
   await inject(page, { seenHowTo, progress: atCapsule('2026-12-21') })
   await resume(page)
   for (const _ of [1, 2]) { await page.getByRole('button', { name: 'Дальше', exact: true }).click(); await page.waitForTimeout(80) }
-  await twice(page, 'Запомнил')
+  await twice(page, 'Готово')
   await expect(page.getByTestId('capsule-forecast')).toBeVisible()
   await twice(page, '2')
   await expect(page.getByTestId('blink')).toBeVisible()

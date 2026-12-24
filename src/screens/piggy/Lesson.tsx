@@ -68,7 +68,7 @@ export function Lesson({ day, met: met0, news: news0, items, onDone, onExit }: {
     body = (
       <section className="pcard" data-testid="piggy-pause">
         <h2>{met.length} {cardsWord(met.length)} позади</h2>
-        <p>Сам вспомнил {self} из {met.length}.{back === 1 ? ' К одному вопросу ещё вернёмся.' : back > 1 ? ` Вопросов, к которым вернёмся: ${back}.` : ''}</p>
+        <p>Без подсказки {self} из {met.length}.{back === 1 ? ' К одному вопросу ещё вернёмся.' : back > 1 ? ` Вопросов, к которым вернёмся: ${back}.` : ''}</p>
         <button className="btn pact" data-testid="piggy-more" onClick={() => once(() => go({ rested: met.length }))}>Ещё {n} {cardsWord(n)}</button>
         <button className="btn secondary" data-testid="piggy-enough" onClick={() => once(onDone)}>Закончить на сегодня</button>
       </section>

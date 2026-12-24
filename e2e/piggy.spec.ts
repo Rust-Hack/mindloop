@@ -110,12 +110,12 @@ test.describe('Копилка', () => {
       await reply(page, 'self')
       if (pair === 0) {
         await expect(page.getByTestId('piggy-pause')).toContainText('2 карточки позади')
-        await expect(page.getByTestId('piggy-pause')).toContainText('Сам вспомнил 2 из 2.')
+        await expect(page.getByTestId('piggy-pause')).toContainText('Без подсказки 2 из 2.')
         await page.getByTestId('piggy-more').click()
       }
     }
     await expect(page.getByTestId('piggy-done')).toBeVisible()
-    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Посмотрел 4 карточки. Все 4 с первого раза.')
+    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Новых карточек: 4. Все 4 с первого раза.')
     await expect(page.getByTestId('piggy-summary')).toHaveCount(0) // плановых повторений не было
     await expect(page.getByTestId('piggy-tomorrow')).toHaveText('Завтра попробуй назвать английское слово по переводу.')
     let s = await save(page)
@@ -190,15 +190,15 @@ test.describe('Копилка', () => {
       seen.push(await reply(page, 'self'))
     }
     expect(seen).toEqual([g, w])
-    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Посмотрел 4 карточки. Сам вспомнил 1 из 4, с подсказкой узнал ещё 1. Пока не вспомнил 2.')
-    await expect(page.getByTestId('piggy-second')).toHaveText('Со второй попытки вспомнил ещё 2.')
+    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Новых карточек: 4. Без подсказки 1 из 4, с подсказкой ещё 1. Пока не получилось: 2.')
+    await expect(page.getByTestId('piggy-second')).toHaveText('Со второй попытки получилось ещё 2.')
     const s = await save(page)
     expect(s.piggy).toMatchObject({ newDone: 4, revDone: 0, revOk: 0 })
     for (const c of s.cards) expect(Object.keys(c).sort()).toEqual(['box', 'due', 'id', 'last', 'seen', 'set'])
     await page.getByTestId('piggy-repeat-all').click()
     await expect(page.getByTestId('piggy-practice')).toBeVisible()
     for (let k = 0; k < 4; k++) await reply(page, 'miss')
-    await expect(page.getByTestId('piggy-practice-done')).toContainText('Сам вспомнил 0 из 4')
+    await expect(page.getByTestId('piggy-practice-done')).toContainText('Без подсказки 0 из 4')
     expect((await save(page)).cards).toEqual(s.cards)
     expect(errors).toEqual([])
   })
@@ -310,7 +310,7 @@ test.describe('Копилка', () => {
     await intro(page)
     await reply(page, 'miss')
     // другой карточки для разминки нет: сразу не переспрашиваем
-    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Познакомился с 1 карточкой. Давай попробуем ещё раз.')
+    await expect(page.getByTestId('piggy-lesson-sum')).toHaveText('Новых карточек: 1. Давай попробуем ещё раз.')
     await expect(page.getByTestId('piggy-retry')).toHaveText('Повторить трудные')
     await page.getByRole('button', { name: 'Назад' }).click()
     await page.getByTestId('set-words').click()
@@ -364,13 +364,13 @@ test.describe('Копилка', () => {
       ],
     }), D1)
     await expect(page.getByTestId('piggy-home-line')).toHaveText('Ждёт 5 карточек') // 1 повторение + 4 новых
-    await expect(page.getByTestId('piggy-home-recalled')).toHaveText('Вспомнил сам: 1')
+    await expect(page.getByTestId('piggy-home-recalled')).toHaveText('Без подсказки: 1')
     await page.getByRole('button', { name: 'Мой путь' }).click()
     await page.getByTestId('path-more').click()
     const block = page.getByTestId('path-piggy')
     await expect(block).toBeVisible()
-    await expect(page.getByTestId('path-met')).toHaveText('Познакомился с 4 карточками')
-    await expect(page.getByTestId('path-recalled')).toHaveText('Вспомнил сам после перерыва: слов 1, стран 0')
+    await expect(page.getByTestId('path-met')).toHaveText('Знакомых карточек: 4')
+    await expect(page.getByTestId('path-recalled')).toHaveText('Без подсказки после перерыва: слов 1, стран 0')
     await expect(block).toContainText('На пятой ступени: 3.')
     await expect(page.getByTestId('path-boxes').locator('li')).toHaveCount(5)
     await page.getByRole('button', { name: 'Назад' }).click()
@@ -526,12 +526,12 @@ test.describe('Копилка', () => {
     const right = async () => { const name = await front(page); const cap = COUNTRIES.find((c) => c[1] === name)![2]; await page.getByTestId('piggy-options').getByRole('button').filter({ hasText: new RegExp(`^${esc(cap)}$`) }).click(); return name }
     const guessedName = await right()
     expect((await page.getByTestId('piggy-guess').boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    await expect(page.getByTestId('piggy-card')).toContainText('Верно. Если угадал — спросим завтра, ступень останется прежней')
+    await expect(page.getByTestId('piggy-card')).toContainText('Верно. Если наугад — спросим завтра, ступень останется прежней')
     await page.getByTestId('piggy-guess').click() // выбрал верно, но наугад
     await right()
     await page.getByTestId('piggy-next').click()
     await expect(page.getByTestId('piggy-done')).toBeVisible() // новых не показали
-    await expect(page.getByTestId('piggy-summary')).toHaveText('Повторений: 2, вспомнил 1')
+    await expect(page.getByTestId('piggy-summary')).toHaveText('Повторений: 2, получилось 1')
     await expect(page.getByTestId('piggy-hard')).toContainText(guessedName)
     await expect(page.getByTestId('piggy-done')).toContainText('Повторения закончены')
     await expect(page.getByTestId('piggy-see-new')).toHaveText('Посмотреть 4 новые')

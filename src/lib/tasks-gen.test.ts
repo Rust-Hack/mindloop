@@ -56,7 +56,7 @@ describe('«Что дальше»', () => {
     expect(explainNext({ kind: 'num', shown: ['20', '16', '12', '8'], options: [], answer: '4', steps: [-4] })).toEqual(['Каждый раз −4.', 'После 8 шаг −4: получается 4.'])
     const fig = explainNext({ kind: 'glyph', shown: ['star-red', 'circle-blue', 'star-red', 'circle-blue'], options: [], answer: 'star-red', shapes: ['star', 'circle'], colors: ['red', 'blue'] })
     expect(fig[0]).toMatch(/^Форма по кругу: /)
-    expect(fig[1]).toMatch(/^Цвет по своему кругу: /)
+    expect(fig[1]).toMatch(/^Цвет по кругу: /)
     for (let L = 1; L <= 20; L++) for (const it of genNext(`e${L}`, L, 9).items) {
       const t = explainNext(it).join(' ')
       expect(t).not.toMatch(/undefined|NaN|\d\/|-\d/)

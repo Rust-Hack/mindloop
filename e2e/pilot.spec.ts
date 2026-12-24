@@ -98,17 +98,17 @@ test('первый вызов целиком, назавтра капсула: �
   const calls: string[] = []
   page.on('request', (r) => calls.push(r.url()))
   await toPilot(page)
-  await expect(page.getByTestId('pilot-head')).toHaveText('Играл 2 дня из 2Первый вызов прошёл до концаПервую капсулу открыл и завершил на следующий день')
+  await expect(page.getByTestId('pilot-head')).toHaveText('Дней с игрой: 2 из 2Первый вызов прошёл до концаПервая капсула: открыта и закончена на следующий день')
   await page.getByRole('button', { name: /Как идут две недели/ }).click()
-  await expect(page.getByTestId('pilot-capsules')).toContainText('На следующий день открыл 1 из 1 доступной')
+  await expect(page.getByTestId('pilot-capsules')).toContainText('На следующий день открыто 1 из 1 доступной')
   await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
-  await expect(page.getByTestId('pilot-ask').locator('legend')).toHaveText(['К первой капсуле ты вернулся сам?', 'Что хотелось повторить?', 'С одним и тем же другом вы оба проходили вызов одного дня?']) // про подбор не спрашиваем: его не было
-  await page.getByRole('button', { name: 'Сам', exact: true }).click()
+  await expect(page.getByTestId('pilot-ask').locator('legend')).toHaveText(['Как получилось вернуться к первой капсуле?', 'Что хотелось повторить?', 'С одним и тем же другом вы оба проходили вызов одного дня?']) // про подбор не спрашиваем: его не было
+  await page.getByRole('button', { name: 'Без напоминания', exact: true }).click()
   await page.getByRole('button', { name: 'Капсулу', exact: true }).click()
   await page.getByRole('button', { name: 'Посмотреть текст' }).click()
   const text = plain(await page.getByTestId('pilot-message').textContent())
   expect(text).toContain('Mindloop · Промежуточный итог · идёт день 2 из 14')
-  expect(text).toContain('Первая капсула · открыл и закончил на следующий день, сам')
+  expect(text).toContain('Первая капсула · открыта и закончена на следующий день, без напоминания')
   expect(text).toContain('Хотелось повторить · капсулу')
   for (const w of words) expect(text).not.toContain(w)
   await page.getByRole('button', { name: 'Скопировать итог' }).click()
@@ -118,7 +118,7 @@ test('первый вызов целиком, назавтра капсула: �
   // ответы жили только в черновике
   await page.getByRole('button', { name: 'Подготовить сообщение' }).click()
   await expect(page.locator('.ask-opts button[aria-pressed="true"]')).toHaveCount(0)
-  expect(JSON.stringify((await saved(page)).pilot)).not.toMatch(/сам|капсулу/)
+  expect(JSON.stringify((await saved(page)).pilot)).not.toMatch(/без напоминания|капсулу/)
   expect(calls).toEqual([]) // ни одного запроса
   expect(errors).toEqual([])
 })

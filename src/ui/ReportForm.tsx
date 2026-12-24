@@ -22,7 +22,7 @@ export function ReportForm({ onClose }: { onClose: () => void }) {
   return (
     <Modal onClose={onClose} testId="report-dialog">
       <h2 id="exit-title">Что не так?</h2>
-      <textarea className="note" aria-label="Что случилось" placeholder="Что ты делал и что пошло не так" rows={4} maxLength={NOTE_MAX} value={text} onChange={(e) => { draft = e.target.value; setText(draft) }} />
+      <textarea className="note" aria-label="Что случилось" placeholder="Что происходило и что пошло не так" rows={4} maxLength={NOTE_MAX} value={text} onChange={(e) => { draft = e.target.value; setText(draft) }} />
       <p className="hint small">Придёт только текст, версия игры и вид телефона. Имени и номера мы не увидим, поэтому ответить не сможем.</p>
       {(st === 'full' || st === 'fail') && <p role="alert">{FAIL[st]}</p>}
       <button className="btn" disabled={st === 'busy' || text.trim() === ''} onClick={() => { setSt('busy'); void sendNote(text).then((r) => { if (r === 'ok') draft = ''; setSt(r) }) }}>{st === 'busy' ? 'Отправляю…' : 'Отправить'}</button>

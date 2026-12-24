@@ -136,7 +136,7 @@ test('выбор: не больше двух, «Дворец» отдельно,
   await expect(row(page, 'count')).toContainText('самой сложной версии')
   await expect(row(page, 'next')).toBeDisabled()
   await expect(row(page, 'find')).toContainText('уровень 6')
-  await expect(row(page, 'blink')).toContainText('ещё не играл')
+  await expect(row(page, 'blink')).toContainText('ещё не было')
   await row(page, 'find').click()
   await row(page, 'blink').click()
   await row(page, 'shift').click()

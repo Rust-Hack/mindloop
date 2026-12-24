@@ -268,3 +268,27 @@ test('вернулся после перерыва: недоигранное с�
   await expect(page.getByRole('button', { name: 'Играть', exact: true })).toBeVisible()
   await expect(page.getByTestId('streak')).toHaveText('Серия: начнём сегодня')
 })
+
+test('следующий шаг внутри экрана открывается сверху, а не с середины', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 420 })
+  await open(page, '2026-12-16')
+  const down = async () => { await page.evaluate(() => window.scrollTo(0, 9999)); expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0) }
+  const click = (id: string) => page.getByTestId(id).evaluate((e) => (e as HTMLElement).click()) // без подкрутки к кнопке, как палец на видимой кнопке
+  await page.getByTestId('train-start').click()
+  await expect(page.getByTestId('train-choose')).toBeVisible()
+  await down()
+  await click('fit-open')
+  await expect(page.getByTestId('fit-pick')).toBeVisible()
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await down()
+  await page.getByTestId('fit-pick').getByRole('button', { name: 'Назад' }).evaluate((e) => (e as HTMLElement).click())
+  await expect(page.getByTestId('fit-pick')).toHaveCount(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+})
+
+test('знакомство на 320×568 помещается целиком, вместе со словами про напоминание', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('./?test=1&date=2026-12-16&welcome=1&net=mock')
+  await expect(page.getByTestId('welcome')).toContainText('Бот напомнит')
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+})

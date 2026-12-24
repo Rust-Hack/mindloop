@@ -24,6 +24,7 @@ import { PalaceTask } from './train/PalaceTask'
 import { ShiftTask } from './train/ShiftTask'
 import { Head } from '../ui/Head'
 import { Toast } from '../ui/Toast'
+import { useTop } from '../ui/top'
 
 const RULE: Record<string, string> = {
   count: 'Выбери ответ, пока идёт время.',
@@ -126,6 +127,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
   onTry: (next: FitNext | null) => void
 }) {
   const [phase, setPhase] = useState<Phase>('pick')
+  useTop(phase)
   const [picked, setPicked] = useState<string[]>(() => pre.filter((id) => !blockedBy(t, id)).slice(0, FIT_MAX))
   /** Что выбрали для подбора; `queue` — что играем сейчас: при «Повторить отдельно» только одно из них. */
   const [tasks, setTasks] = useState<string[]>([])
@@ -189,7 +191,7 @@ export function Fit({ t, pre, planned, back, onAccept, onTry }: {
             <li key={x}>
               <button className="fit-row" data-task={x} aria-pressed={picked.includes(x)} disabled={!!why} onClick={() => toggle(x)}>
                 <b>{TITLE[x]}</b>
-                <span>{base.fresh ? 'ещё не играл' : `уровень ${base.s}`}{t.trials[x] && !why ? `, на пробу ${t.trials[x].q}` : ''}{x === 'palace' ? ' · отдельно, около 3 минут' : ''}</span>
+                <span>{base.fresh ? 'ещё не было' : `уровень ${base.s}`}{t.trials[x] && !why ? `, на пробу ${t.trials[x].q}` : ''}{x === 'palace' ? ' · отдельно, около 3 минут' : ''}</span>
                 {why && <span className="fit-why">{why}</span>}
               </button>
             </li>

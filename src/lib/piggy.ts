@@ -94,12 +94,12 @@ export function guessed(c: CardState, prev: CardState, date: string): CardState 
 /** Что про карточку известно на самом деле. «old» — отвечал в старой версии, где формат ответа не записывался. */
 export type Stage = 'met' | 'pick' | 'self' | 'after14' | 'after30' | 'old'
 export const STAGES: { id: Stage; title: string }[] = [
-  { id: 'met', title: 'Познакомился' },
-  { id: 'pick', title: 'Узнал из вариантов' },
-  { id: 'self', title: 'Вспомнил сам' },
-  { id: 'after14', title: 'Вспомнил сам после 14 дней' },
-  { id: 'after30', title: 'Вспомнил сам после 30 дней' },
-  { id: 'old', title: 'Повторял раньше, как именно — не записано' },
+  { id: 'met', title: 'Знакомство' },
+  { id: 'pick', title: 'С подсказкой' },
+  { id: 'self', title: 'Без подсказки' },
+  { id: 'after14', title: 'Без подсказки после 14 дней' },
+  { id: 'after30', title: 'Без подсказки после 30 дней' },
+  { id: 'old', title: 'Повторения раньше, как именно — не записано' },
 ]
 export function stageOf(c: CardState): Stage {
   if ((c.gap ?? 0) >= 30) return 'after30'

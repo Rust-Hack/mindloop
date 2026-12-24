@@ -22,10 +22,10 @@ export function PiggyCard({ go }: { go: (r: Route) => void }) {
   const begun = left > 0 && (left < met.length || l.open !== undefined)
   const line = sets.length === 0 ? 'Английские слова и столицы'
     : begun ? `${plural(left, 'Остался', 'Осталось', 'Осталось')} ${left} ${plural(left, 'вопрос', 'вопроса', 'вопросов')}`
-    : total > 0 ? `Ждёт ${total} ${cardsWord(total)}`
+    : total > 0 ? `${plural(total, 'Ждёт', 'Ждут', 'Ждёт')} ${total} ${cardsWord(total)}`
     : next ? `На сегодня всё. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'На сегодня всё'
   return (
     <Row icon="cards" id="piggy-card-home" testId="piggy-open" title="Копилка" onClick={() => go('piggy')}
-      sub={<><span data-testid="piggy-home-line">{line}</span>{recalled > 0 && <span data-testid="piggy-home-recalled">Вспомнил сам: {recalled}</span>}</>} />
+      sub={<><span data-testid="piggy-home-line">{line}</span>{recalled > 0 && <span data-testid="piggy-home-recalled">Без подсказки: {recalled}</span>}</>} />
   )
 }

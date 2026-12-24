@@ -16,7 +16,7 @@ export function weekSummary(days: Record<string, DayRecord>, capsules: CapsuleDo
   if (size > 0) {
     const built = caps.reduce((s, c) => s + c.built, 0)
     const hinted = caps.reduce((s, c) => s + c.hinted, 0)
-    lines.push(`Из ${size} ${plural(size, 'пары', 'пар', 'пар')} собрал ${built}${hinted ? `, ещё ${hinted} узнал с подсказкой` : ''}.`)
+    lines.push(`Из ${size} ${plural(size, 'пары', 'пар', 'пар')} собрано ${built}${hinted ? `, ещё ${hinted} — с подсказкой` : ''}.`)
   }
   const late = misses.filter((m) => inWeek(m.date) && m.late && m.count)
   // считаем по сохранённым примерам, а их не больше сорока: точного числа за неделю здесь нет

@@ -92,7 +92,7 @@ test('пропуск дня: серия сбрасывается и честно
   await open(page, '2026-12-01')
   await page.evaluate(() => window.mindloop!.loadDemo())
   await page.evaluate(() => window.mindloop!.setDate('2026-12-20'))
-  await expect(page.getByTestId('streak')).toContainText('Серия сбросилась: было 12 дней')
+  await expect(page.getByTestId('streak')).toContainText('Прошлая серия: 12 дней')
 })
 
 test('«Мой путь» и «Как это работает» открываются', async ({ page }) => {

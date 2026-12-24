@@ -9,8 +9,8 @@ import { Glyph, ShapeMark } from '../ui/Glyph'
 import { CapsuleArt } from '../ui/Scene'
 import { Head } from '../ui/Head'
 
-const VERDICT: Record<Outcome, string> = { built: 'Точно!', hinted: 'Узнал верно!', missed: 'Вот эта пара' }
-const STATUS: Record<Outcome, string> = { built: 'собрал сам', hinted: 'узнал с подсказкой', missed: 'пока не получилось' }
+const VERDICT: Record<Outcome, string> = { built: 'Точно!', hinted: 'Верно!', missed: 'Вот эта пара' }
+const STATUS: Record<Outcome, string> = { built: 'без подсказки', hinted: 'с подсказкой', missed: 'пока не получилось' }
 
 /** Сборка значка: форма и цвет выбираются по отдельности, потом «Проверить». Без времени. */
 interface Pick { shape: Shape | null; color: Color | null }
@@ -59,7 +59,7 @@ export function CapsuleOpen({ onExit, onPlay }: { onExit: () => void; onPlay?: (
         <div className="score scene-card">
           <Mascot pose={sum.built === sum.size ? 'win' : sum.built + sum.hinted > 0 ? 'capsule' : 'oops'} size={96} className="mascot-result" />
           <div>
-            <h2>Собрал сам</h2>
+            <h2>Без подсказки</h2>
             <p className="total" data-testid="capsule-built">{sum.built} из {sum.size}</p>
           </div>
         </div>

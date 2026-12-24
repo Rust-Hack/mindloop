@@ -20,6 +20,7 @@ import { Lesson } from './piggy/Lesson'
 import { Practice } from './piggy/Practice'
 import { Scene } from '../ui/Scene'
 import { Head } from '../ui/Head'
+import { useTop } from '../ui/top'
 
 /** Плановое повторение: вспоминание или выбор из 4. */
 interface Entry { item: Item; dir: Dir; again: boolean; choice: ChoiceQuestion | null }
@@ -114,7 +115,7 @@ function Play({ queue, day, before, onDone, onExit }: { queue: Entry[]; day: str
   const answered = picked !== null
   return (
     <main className="screen piggy-play">
-      <Bar label={`Карточка ${before + i + 1} из ${before + queue.length}`} steps={before + queue.length} current={before + i} onExit={onExit} what="Копилки" note="Ответы сохраняются сразу: продолжишь с того места, где остановился." />
+      <Bar label={`Карточка ${before + i + 1} из ${before + queue.length}`} steps={before + queue.length} current={before + i} onExit={onExit} what="Копилки" note="Ответы сохраняются сразу: продолжишь с этого же места." />
       {saveLost() && <p className="notice" role="alert">Сейчас прогресс сохранится только до закрытия игры.</p>}
       <section className="pcard" data-testid="piggy-card" data-kind={e.choice ? 'choice' : 'self'} data-new="0" data-dir={e.dir}>
         <div className="pcard-top">
@@ -137,11 +138,11 @@ function Play({ queue, day, before, onDone, onExit }: { queue: Entry[]; day: str
             </ul>
             {answered && (
               <>
-                <p className="hint small" role="status">{picked === e.choice.correct ? 'Верно. Если угадал — спросим завтра, ступень останется прежней' : 'Не то. Повторим этот вопрос завтра'}</p>
+                <p className="hint small" role="status">{picked === e.choice.correct ? 'Верно. Если наугад — спросим завтра, ступень останется прежней' : 'Не то. Повторим этот вопрос завтра'}</p>
                 <Extra item={e.item} />
                 {e.item.iso && e.dir === 'rev' && <Flag iso={e.item.iso} />}
                 <div className={`pbuttons ${picked === e.choice.correct ? 'two' : ''}`}>
-                  {picked === e.choice.correct && <button className="btn secondary outlined" data-testid="piggy-guess" onClick={guess}>Угадал</button>}
+                  {picked === e.choice.correct && <button className="btn secondary outlined" data-testid="piggy-guess" onClick={guess}>Наугад</button>}
                   <button className="btn" data-testid="piggy-next" onClick={() => next(picked === (e.choice as ChoiceQuestion).correct)}>Дальше</button>
                 </div>
               </>
@@ -155,8 +156,8 @@ function Play({ queue, day, before, onDone, onExit }: { queue: Entry[]; day: str
             <Face item={e.item} dir={e.dir} back />
             <Extra item={e.item} />
             <div className="pbuttons">
-              <button className="btn" data-testid="piggy-know" onClick={() => selfAnswer(true)}>Вспомнил</button>
-              <button className="btn secondary outlined" data-testid="piggy-dont" onClick={() => selfAnswer(false)}>Не вспомнил</button>
+              <button className="btn" data-testid="piggy-know" onClick={() => selfAnswer(true)}>Помню</button>
+              <button className="btn secondary outlined" data-testid="piggy-dont" onClick={() => selfAnswer(false)}>Не помню</button>
             </div>
           </>
         )}
@@ -172,6 +173,7 @@ const TOMORROW: Record<SetId, string> = { words: 'английское слов�
 
 export function Piggy({ onExit }: { onExit: () => void }) {
   const [phase, setPhase] = useState<Phase>('hub')
+  useTop(phase)
   /** На какой день собрано занятие: наступила полночь — собираем заново. */
   const [day, setDay] = useState(today())
   const [decks, setDecks] = useState<Decks>({})
@@ -286,21 +288,21 @@ export function Piggy({ onExit }: { onExit: () => void }) {
     /** Не вспомнил или угадал сегодня — за весь день, а не только за этот заход. */
     const tough = [...save.cards.filter((c) => c.last === date && c.again && which.includes(c.set)).map((c) => c.id), ...hard].flatMap((id) => name(id) ?? [])
     const title = !onlyRepeat && t.met > 0 ? 'Итог урока' : total > 0 ? 'Повторения закончены' : 'Готово на сегодня'
-    const parts = [t.self > 0 ? `Сам вспомнил ${t.self} из ${t.asked}` : '', t.pick > 0 ? `${t.self > 0 ? 'с подсказкой узнал ещё' : 'С подсказкой узнал'} ${t.pick}${t.self > 0 ? '' : ` из ${t.asked}`}` : ''].filter(Boolean).join(', ')
+    const parts = [t.self > 0 ? `Без подсказки ${t.self} из ${t.asked}` : '', t.pick > 0 ? `${t.self > 0 ? 'с подсказкой ещё' : 'С подсказкой'} ${t.pick}${t.self > 0 ? '' : ` из ${t.asked}`}` : ''].filter(Boolean).join(', ')
     const lessonText = t.asked < t.met ? `Проверено ${t.asked} из ${t.met}.${parts ? ` ${parts}.` : ''}`
-      : t.self === t.met ? t.met === 1 ? 'Вспомнил с первого раза.' : `Все ${t.met} с первого раза.`
-      : parts ? `${parts}.${t.hard > 0 ? ` Пока не вспомнил ${t.hard}.` : ''}` : 'Давай попробуем ещё раз.'
+      : t.self === t.met ? t.met === 1 ? 'Получилось с первого раза.' : `Все ${t.met} с первого раза.`
+      : parts ? `${parts}.${t.hard > 0 ? ` Пока не получилось: ${t.hard}.` : ''}` : 'Давай попробуем ещё раз.'
     return (
       <main className="screen piggy" data-testid="piggy-done">
         <Head label="Копилка" onBack={hub} />
         <section className="result-card scene-card">
           <Mascot pose={share >= GOOD_SHARE ? 'wink' : 'oops'} size={112} className="mascot-result" />
           <h2>{title}</h2>
-          {d.revDone > 0 && <p className="vs" data-testid="piggy-summary">Повторений: {d.revDone}, вспомнил {d.revOk}</p>}
+          {d.revDone > 0 && <p className="vs" data-testid="piggy-summary">Повторений: {d.revDone}, получилось {d.revOk}</p>}
           {!onlyRepeat && t.met > 0 && (
             <>
-              <p className="vs" data-testid="piggy-lesson-sum">{t.asked > 0 && t.self + t.pick === 0 ? 'Познакомился с' : 'Посмотрел'} {t.met} {t.asked > 0 && t.self + t.pick === 0 ? plural(t.met, 'карточкой', 'карточками', 'карточками') : plural(t.met, 'карточку', 'карточки', 'карточек')}. {lessonText}</p>
-              {t.again > 0 && <p className="hint small" data-testid="piggy-second">Со второй попытки вспомнил ещё {t.again}.</p>}
+              <p className="vs" data-testid="piggy-lesson-sum">Новых карточек: {t.met}. {lessonText}</p>
+              {t.again > 0 && <p className="hint small" data-testid="piggy-second">Со второй попытки получилось ещё {t.again}.</p>}
             </>
           )}
           <p className="when" data-testid="piggy-tomorrow">{met2.length > 0 ? `${crowded ? 'С завтрашнего дня в повторении: попробуй' : 'Завтра попробуй'} назвать ${met2.map((s) => TOMORROW[s]).join(' и ')}.` : tomorrow > 0 ? `Завтра ${plural(tomorrow, 'вернётся', 'вернутся', 'вернутся')}: ${tomorrow} ${cardsWord(tomorrow)}` : next ? `Завтра повторять нечего. Дальше — ${longDate(next).replace(/,.*/, '')}` : 'Завтра повторять нечего, придут новые'}</p>
@@ -366,7 +368,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
         <div className={first ? 'today-box' : 'today-box scene-card'} data-testid="piggy-counts">
           <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
           <p className="hint small">{dayText}</p>
-          {recalled > 0 && <p className="hint small" data-testid="piggy-recalled">Вспомнил сам после перерыва: {recalled}</p>}
+          {recalled > 0 && <p className="hint small" data-testid="piggy-recalled">Без подсказки после перерыва: {recalled}</p>}
         </div>
       )}
       {other && <p className="notice" data-testid="piggy-other">Все новые карточки на сегодня были {other === 'words' ? 'со словами. Страны' : 'со странами. Слова'} начнутся завтра, если останется место после повторений.</p>}
@@ -390,7 +392,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   return (
     <main className="screen piggy" data-testid="piggy-hub">
       <Head label="Копилка" onBack={onExit} />
-      {first ? <Scene pose="cards" title="Вспоминай сам"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && <div className="piggy-day" ref={above}>{daily}</div>}
+      {first ? <Scene pose="cards" title="Вспоминай без подсказки"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && <div className="piggy-day" ref={above}>{daily}</div>}
 
       <h3 className="sub" ref={what}>Что учить</h3>
       <p className="hint small">Выбери один набор или сразу оба. Нажмёшь ещё раз — уберёшь.</p>
@@ -402,7 +404,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
               <button className="set-btn" data-testid={`set-${s}`} aria-pressed={sets.includes(s)} onClick={(e) => toggle(s, e.currentTarget)}>
                 <b>{SET_TITLE[s]}</b>
                 <span className="hint small">{setWord(s, SET_SIZE[s])}: {SET_HINT[s]}</span>
-                {n > 0 && <span className="hint small">Вспомнил сам после перерыва: {n}</span>}
+                {n > 0 && <span className="hint small">Без подсказки после перерыва: {n}</span>}
               </button>
             </li>
           )

@@ -131,7 +131,7 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   else if (step === 'capsule') body = <CapsuleMake day={date} onDone={onDone} onSkip={onSkip} />
   else if (step === 'blink') body = <BlinkTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
   else if (step === 'count') body = <CountTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} onMiss={(q, x) => addMiss({ date, from: 'day', level: levelForDate(date), late: x === null, picked: x === null ? null : String(x), count: q })} />
-  else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которую только что запоминал" startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else body = <PairsQuiz date={date} indices={[0]} title="Проверим пару, которая только что была" startAt={start} onAnswer={onAnswer} onDone={onDone} />
 
   return (
     <Play>
