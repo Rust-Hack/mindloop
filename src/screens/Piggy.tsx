@@ -209,7 +209,16 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   useLayoutEffect(() => {
     const h = held.current
     held.current = null
-    if (h?.el.isConnected) globalThis.scrollBy(0, h.el.getBoundingClientRect().top - h.y)
+    if (!h?.el.isConnected) return
+    const off = () => h.el.getBoundingClientRect().top - h.y
+    globalThis.scrollBy(0, off())
+    // Страница короткая, прокрутить некуда — делаем её выше ровно на столько, сколько не хватило.
+    const main = h.el.closest('main')
+    const lack = Math.ceil(off())
+    if (!main || lack < 1) return
+    const spare = globalThis.innerHeight - main.getBoundingClientRect().bottom
+    main.style.minHeight = `${main.offsetHeight + Math.max(0, Math.ceil(spare)) + lack}px`
+    globalThis.scrollBy(0, off())
   })
   useBack(at === 'done' ? hub : at === 'hub' || at === 'loading' ? onExit : null)
   usePiggyTime(at === 'lesson' && lesson.news.length > 0 ? `${save.cards.length}:${Object.keys(l.first).length}:${Object.keys(l.again).length}:${l.open?.id}` : '')
@@ -390,7 +399,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
     </>
   )
   return (
-    <main className="screen piggy" data-testid="piggy-hub">
+    <main key="hub" className="screen piggy" data-testid="piggy-hub">
       <Head label="Копилка" onBack={onExit} />
       {first ? <Scene pose="cards" title="Вспоминай без подсказки"><p>Посмотришь две карточки и сразу попробуешь вспомнить. Потом они вернутся через 1, 3, 7, 14 и 30 дней.</p></Scene> : !pickFirst && <div className="piggy-day" ref={above}>{daily}</div>}
 

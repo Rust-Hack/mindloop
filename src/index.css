@@ -4,7 +4,7 @@
   --hint: #465f62;
   --accent: #087670;
   --accent-text: #ffffff;
-  --coral: #d9482e;
+  --coral: #d9482e; --danger: #b93a22; /* красный текст темнее: читается на светлом */
   --card: #e1f1ed;
   --surface: #ffffff;
   --line: #c1d3d0;
@@ -28,7 +28,7 @@
   --hint: #b3cdca;
   --accent: #55decc;
   --accent-text: #092b2a;
-  --coral: #ff8a70;
+  --coral: #ff8a70; --danger: #ff8a70;
   --card: #1a373a;
   --surface: #152a2f;
   --line: #3b5659;
@@ -46,7 +46,7 @@
     --hint: #b3cdca;
     --accent: #55decc;
     --accent-text: #092b2a;
-    --coral: #ff8a70;
+    --coral: #ff8a70; --danger: #ff8a70;
     --card: #1a373a;
     --surface: #152a2f;
     --line: #3b5659;
@@ -324,7 +324,7 @@ p { margin: 0; }
 .name-edit { display: flex; flex-direction: column; gap: 6px; }
 .name-edit input { font: inherit; font-size: 18px; min-height: 48px; border-radius: 12px; border: 2px solid var(--hint); background: var(--bg); color: var(--text); padding: 0 12px; }
 .duo2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.link.danger { color: var(--coral); text-align: left; min-height: 44px; }
+.link.danger { color: var(--danger); text-align: left; min-height: 44px; }
 
 /* Пауза: открыто окно «Выйти?» или игру свернули. Условие спрятано, полоска времени стоит. */
 .play[data-paused] .task { visibility: hidden; }
@@ -540,7 +540,7 @@ button.fit-row { cursor: pointer; }
 .btn.secondary { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .result-card .btn.secondary, .capsule-card .btn.secondary { background: var(--surface); }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn.secondary.danger { color: var(--coral); }
+.btn.secondary.danger { color: var(--danger); }
 .opt, .set-btn, .fit-row, .rows li, .chart-card, .nav-rows, .frow, .today-box { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .chart-card .rows li { box-shadow: none; padding: 4px 0; background: none; }
 .set-btn[aria-pressed='true'], .fit-row[aria-pressed='true'], .build-row .opt[aria-pressed='true'] { background: var(--card); box-shadow: none; border-color: var(--accent); }
@@ -651,7 +651,6 @@ div.pact { display: flex; flex-direction: column; gap: 10px; }
 }
 @media (max-width: 340px) { .cover { display: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .btn, .opt, .nav-row, .find-cell, .set-btn { transition: background-color 120ms; }
   .result-card, .modal-card { animation: appear 140ms ease-out; }
   .switch::before { transition: margin-left 120ms; }
 }
@@ -666,7 +665,7 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 
 /* Сцена: одинаковая в обеих темах. Внутри свои цвета, поэтому кнопки и подписи подстраиваются сами. */
 .scene-card, .welcome {
-  --text: #ffffff; --hint: #c3e4e1; --accent: #55decc; --accent-text: #092b2a; --press: #42cdbc; --coral: #ff8a70;
+  --text: #ffffff; --hint: #c3e4e1; --accent: #55decc; --accent-text: #092b2a; --press: #42cdbc; --coral: #ff8a70; --danger: #ff8a70;
   --card: rgb(255 255 255 / 10%); --surface: rgb(255 255 255 / 12%); --line: rgb(255 255 255 / 22%); --cell: rgb(255 255 255 / 10%);
   color: var(--text);
   background: radial-gradient(circle at 82% 22%, rgb(85 222 204 / 34%), transparent 46%), linear-gradient(155deg, #11606a 0%, #0c4454 52%, #0b3049 100%);
@@ -918,3 +917,6 @@ p, .hint { text-wrap: pretty; }
 .review .expr { font-size: min(40px, calc((100vw - 32px) / 9.4)); white-space: nowrap; }
 .review .expr.long { font-size: min(36px, calc((100vw - 32px) / 12.2)); }
 @media (max-height: 620px) { .review-ask > .opts2 { gap: 8px; } .review-ask > .opts2:not(.glyphs) .opt { min-height: 48px; padding-block: 4px; } .task.center.review-ask > .expr { margin: 4px 0; } }
+
+/* Строка только для озвучки экрана. */
+.say { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }

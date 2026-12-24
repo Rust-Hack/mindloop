@@ -602,4 +602,25 @@ test.describe('Копилка', () => {
     expect(raw.probes).toHaveLength(1)
     expect(errors).toEqual([])
   })
+
+  for (const [w, h] of [[360, 640], [390, 900]] as const) test(`выбор набора на ${w}×${h}: плитка под пальцем не сдвигается, даже когда карточки на сегодня закончились`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h })
+    await open(page, D1)
+    const cards = met4(D1).map((c) => ({ ...c, id: c.set === 'words' ? { 'w:apple': 'c:it', 'w:bread': 'c:es' }[c.id] : c.id, set: 'countries' }))
+    await page.evaluate((c) => window.mindloop!.inject({ cards: c } as never), cards)
+    await openPiggy(page)
+    for (const s of ['countries', 'words', 'countries', 'words', 'words', 'countries']) {
+      const tile = page.getByTestId(`set-${s}`)
+      await tile.scrollIntoViewIfNeeded()
+      const y = () => tile.evaluate((el) => el.getBoundingClientRect().top)
+      const before = await y()
+      await tile.click()
+      expect(Math.abs((await y()) - before)).toBeLessThanOrEqual(1)
+    }
+  })
+
+  test('светлая тема: надпись на кнопке не сливается с фоном при смене шага (цвет меняется сразу)', async ({ page }) => {
+    await open(page, D1)
+    expect(await page.locator('.btn').first().evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0s')
+  })
 })

@@ -20,7 +20,10 @@ describe('контраст', () => {
   const dark = /prefers-color-scheme: dark\)\s*\{\s*:root[^{]*\{([^}]*)\}/.exec(css)?.[1] as string
   const forced = /:root\[data-theme='dark'\]\s*\{([^}]*)\}/.exec(css)?.[1] as string
   it('тёмная тема Telegram и тёмная тема телефона — одни и те же цвета', () => {
-    for (const n of ['--bg', '--text', '--hint', '--accent', '--accent-text', '--coral', '--card']) expect(token(forced, n)).toBe(token(dark, n))
+    for (const n of ['--bg', '--text', '--hint', '--accent', '--accent-text', '--coral', '--danger', '--card']) expect(token(forced, n)).toBe(token(dark, n))
+  })
+  it('красный текст («Удалить», «Начать с чистого листа») читается: ≥ 4,5:1', () => {
+    for (const t of [light, dark]) for (const on of ['--bg', '--card']) expect(ratio(token(t, '--danger'), token(t, on))).toBeGreaterThanOrEqual(4.5)
   })
   it('обводка значков и текст читаются на карточке (≥ 3:1) в обеих темах', () => {
     for (const t of [light, dark]) {

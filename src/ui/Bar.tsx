@@ -21,7 +21,7 @@ export function Bar({ label, steps, current, onExit, what = 'вызова', note
     <>
       <header className="bar">
         <button className="icon-btn" aria-label="Выйти" onClick={() => setOpen('exit')}><Icon id="close" /></button>
-        <span className="bar-label">{label}</span>
+        <span className="bar-label" role="heading" aria-level={1}>{label}</span>
         {pause && <button className="icon-btn bar-pause" aria-label="Пауза" onClick={() => setOpen('pause')}><Icon id="pause" /></button>}
       </header>
       <ol className="steps" aria-label={`Шаг ${current + 1} из ${steps}`}>

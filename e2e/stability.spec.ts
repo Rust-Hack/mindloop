@@ -292,3 +292,20 @@ test('знакомство на 320×568 помещается целиком, в
   await expect(page.getByTestId('welcome')).toContainText('Бот напомнит')
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
 })
+
+test('озвучка экрана: у разделов есть заголовок, итог ответа читается словом', async ({ page }) => {
+  await open(page, '2026-12-24')
+  await page.getByTestId('piggy-open').click()
+  await expect(page.getByRole('heading', { name: 'Копилка', level: 1 })).toBeVisible()
+  await open(page, '2026-12-24')
+  await page.evaluate(() => window.mindloop!.loadDemo(true))
+  await page.evaluate(() => window.mindloop!.inject({ misses: [{ id: 'm', date: '2026-12-24', from: 'day', late: false, level: 5, picked: '54', count: { terms: [62, 18], ops: ['−'], answer: 44, options: [44, 54, 45, 43] } }] } as never))
+  await page.getByTestId('review-start').click()
+  await page.getByRole('button', { name: 'Попробовать похожий' }).click()
+  for (const right of [true, false]) {
+    const ans = await page.locator('[data-testid=review-q][data-answer]').getAttribute('data-answer')
+    await page.locator(right ? `[data-option="${ans}"]` : `[data-option]:not([data-option="${ans}"])`).first().click()
+    await expect(page.locator('.say')).toHaveText(right ? 'Верно' : 'Неверно')
+    await page.getByRole('button', { name: /^(Дальше|Итог)$/ }).click()
+  }
+})
