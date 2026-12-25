@@ -56,6 +56,41 @@ describe('копия прогресса', () => {
     expect(b.bk.copyOffer()).toBeNull()
   })
 
+  it('новый телефон, плохая связь: облако сначала молчит или отвечает долго — копию всё равно предлагаем', async () => {
+    const a = await player(12)
+    await a.bk.turnOn()
+    const was = cs.getItem
+    vi.useFakeTimers()
+    try {
+      net.down = true
+      const b = await launch(phone())
+      let asked = 0
+      void b.bk.startBackup(() => { asked++ })
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(b.bk.copyOffer()).toBeNull()
+      net.down = false
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(b.bk.copyOffer()).toMatchObject({ days: 12 })
+      expect(asked).toBe(1)
+      // ответ идёт три секунды
+      cs.getItem = (k, cb) => { setTimeout(() => was(k, cb), 3000) }
+      const c = await launch(phone())
+      void c.bk.startBackup(() => {})
+      await vi.advanceTimersByTimeAsync(3500)
+      expect(c.bk.copyOffer()).toMatchObject({ days: 12 })
+      // начал играть, пока облако молчало: не мешаем
+      net.down = true
+      const d = await launch(phone())
+      void d.bk.startBackup(() => { asked++ })
+      await vi.advanceTimersByTimeAsync(3500)
+      d.st.patch({ days: days(1) } as never)
+      net.down = false
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(d.bk.copyOffer()).toBeNull()
+      expect(asked).toBe(1)
+    } finally { cs.getItem = was; vi.useRealTimers() }
+  })
+
   it('старый телефон после переезда копию не затирает и чужую при выключении не удаляет', async () => {
     const a = await player(3)
     await a.bk.turnOn()

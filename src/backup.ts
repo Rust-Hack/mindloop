@@ -11,6 +11,10 @@ const PART = 4000
 const PARTS_MAX = 100
 const WAIT_MS = 4000
 const RETRY_MS = 60_000
+/** Экран облака не ждёт, поэтому на медленной связи ждать ответа можно дольше обычного. */
+const READ_MS = 8000
+/** Новый телефон, облако не ответило: через сколько спросить снова. Иначе игрок решит, что прогресс пропал. */
+const ASK_AGAIN_MS = [2000, 5000, 15_000, 30_000]
 
 export interface CopyHead { v: 1; /** Чья копия: у каждого телефона свой номер. */ id: string; date: string; days: number; slot: 'a' | 'b'; n: number; size: number }
 const partKey = (slot: string, i: number): string => `${HEAD}_${slot}${i}`
@@ -44,7 +48,7 @@ export function parseHead(raw: string): CopyHead | null {
 
 /** Что лежит в облаке: null — копии нет, false — облако не ответило. */
 export async function readHead(): Promise<CopyHead | null | false> {
-  const r = await cloudRead(HEAD)
+  const r = await cloudRead(HEAD, READ_MS)
   return !r.ok ? false : r.value ? parseHead(r.value) : null
 }
 
@@ -79,7 +83,7 @@ async function write(force: boolean): Promise<WriteResult> {
 export async function readCopy(head: CopyHead): Promise<SaveData | null | 'old'> {
   let packed = ''
   for (let i = 0; i < head.n; i++) {
-    const r = await cloudRead(partKey(head.slot, i))
+    const r = await cloudRead(partKey(head.slot, i), READ_MS)
     if (!r.ok || !r.value) return null
     packed += r.value
   }
@@ -104,7 +108,7 @@ export async function turnOn(force = false): Promise<WriteResult> {
 async function clearSlot(slot: 'a' | 'b'): Promise<boolean> {
   let n = 0
   for (; n < PARTS_MAX; n++) {
-    const r = await cloudRead(partKey(slot, n))
+    const r = await cloudRead(partKey(slot, n), READ_MS)
     if (!r.ok) return false
     if (!r.value) break
   }
@@ -179,7 +183,12 @@ export async function startBackup(changed: () => void): Promise<void> {
   onStored(() => { if (getSave().backup) later(WAIT_MS) })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void flush() })
   if (getSave().backup) { later(WAIT_MS); return } // в прошлый раз могли закрыть игру раньше, чем копия дописалась
-  if (!isFresh()) return
-  const head = await readHead()
-  if (head && isFresh()) { offer = head; changed() }
+  for (const wait of [0, ...ASK_AGAIN_MS]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait))
+    if (!isFresh() || getSave().backup) return
+    const head = await readHead()
+    if (head === false) continue
+    if (head && isFresh() && !getSave().backup) { offer = head; changed() }
+    return
+  }
 }

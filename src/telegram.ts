@@ -296,12 +296,12 @@ export function tgFirstName(): string {
   return app()?.initDataUnsafe?.user?.first_name ?? ''
 }
 
-/** Облачное хранилище Telegram: одно и то же на телефоне и на компьютере. ok: false — хранилища нет, ошибка или 2 секунды тишины. */
-export function cloudRead(key: string): Promise<{ ok: true; value: string } | { ok: false }> {
+/** Облачное хранилище Telegram: одно и то же на телефоне и на компьютере. ok: false — хранилища нет, ошибка или тишина дольше `ms`. */
+export function cloudRead(key: string, ms = 2000): Promise<{ ok: true; value: string } | { ok: false }> {
   const cs = cloud()
   if (!cs) return Promise.resolve({ ok: false })
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ ok: false }), 2000)
+    const timer = setTimeout(() => resolve({ ok: false }), ms)
     try {
       cs.getItem(key, (err, value) => { clearTimeout(timer); resolve(err ? { ok: false } : { ok: true, value: value ?? '' }) })
     } catch {
