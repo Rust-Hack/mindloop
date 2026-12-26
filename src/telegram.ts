@@ -28,6 +28,7 @@ interface TgWebApp {
   addToHomeScreen?: () => void
   checkHomeScreenStatus?: (cb: (status: string) => void) => void
   openTelegramLink?: (url: string) => void
+  openInvoice?: (url: string, cb: (status: string) => void) => void
   setHeaderColor?: (c: string) => void
   setBackgroundColor?: (c: string) => void
   setBottomBarColor?: (c: string) => void
@@ -70,6 +71,13 @@ export const askWrite = (): Promise<boolean> => new Promise((done) => {
   const a = app()
   if (!a?.requestWriteAccess) return done(false)
   try { a.requestWriteAccess((ok) => done(ok === true)) } catch { done(false) }
+})
+
+/** Окно оплаты звёздами. Ответ Telegram: paid, cancelled, pending, failed. */
+export const openInvoice = (url: string): Promise<string> => new Promise((done) => {
+  const a = app()
+  if (!a?.openInvoice || !(a.isVersionAtLeast?.('6.1') ?? false)) return done('failed')
+  try { a.openInvoice(url, (s) => done(s)) } catch { done('failed') }
 })
 
 /** Можно ли поставить значок игры на главный экран телефона (Bot API 8.0). `unknown` — можно, но стоит ли уже, телефон не знает. */

@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.ts'
-import { streakText, ABOUT, APP, BUTTONS, INVITE, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
+import { streakText, ABOUT, APP, BUTTONS, INVITE, ITEMS, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
 
 const env = { token: '1:test', supabaseUrl: 'https://x.supabase.co', dbKey: 'service' }
 const URL_ = 'https://x.supabase.co/functions/v1/mindloop-bot'
 interface Call { method: string; body: Record<string, unknown> }
 /** Поддельный Telegram: запоминает вызовы, `bad` — какие методы и с каким кодом отказать. */
 function fake(bad: Record<string, number> = {}, username = 'mindloop_brain_bot', base: Record<string, unknown> = { mindloop_remind_off: 'off', mindloop_remind_set: 'on' }) {
-  base = { mindloop_notes_take: [], ...base }
+  base = { mindloop_notes_take: [], mindloop_pay_stats: null, mindloop_is_owner: false, ...base }
   const calls: Call[] = []
   const db: Call[] = []
   const f = async (url: string, init: RequestInit): Promise<Response> => {
@@ -17,7 +17,7 @@ function fake(bad: Record<string, number> = {}, username = 'mindloop_brain_bot',
     calls.push({ method, body: JSON.parse(init.body as string) as Record<string, unknown> })
     if (bad[method] === 0) throw new Error('нет сети')
     const code = bad[method] ?? 200
-    return new Response(JSON.stringify({ ok: code === 200, result: method === 'getMe' ? { username } : {} }), { status: code })
+    return new Response(JSON.stringify({ ok: code === 200, result: method === 'getMe' ? { username } : method === 'createInvoiceLink' ? 'https://t.me/$abc' : {} }), { status: code })
   }
   return { calls, db, f }
 }
@@ -41,6 +41,22 @@ describe('бот отвечает', () => {
     const t = fake()
     await post(msg('/start learn'), t.f); await post(msg('/START@mindloop_brain_bot'), t.f)
     expect(t.calls.map((c) => c.method)).toEqual(['sendPhoto', 'sendPhoto'])
+  })
+  it('/start с меткой источника: «Играть» передаёт её игре; приглашение и «learn» — не метки', async () => {
+    const urls = async (text: string) => { const t = fake(); await post(msg(text), t.f); return (t.calls[0]?.body as { reply_markup: { inline_keyboard: { url: string }[][] } }).reply_markup.inline_keyboard.map((r) => r[0]?.url) }
+    expect((await urls('/start Karaklik'))[0]).toBe(`${APP}=karaklik`)
+    expect((await urls('/start Karaklik'))[1]).toBe(`${APP}=learn`)
+    for (const x of ['/start', '/start learn', '/start fabcdef0123', '/start <b>', '/start a b']) expect((await urls(x))[0]).toBe(APP)
+  })
+  it('/stats — числа только автору, остальным обычная подсказка', async () => {
+    const rows = [{ day: '2026-12-29', event: 'new', source: 'karaklik', n: 40 }, { day: '2026-12-29', event: 'new', source: 'direct', n: 2 }, { day: '2026-12-29', event: 'open', source: 'karaklik', n: 45 }, { day: '2026-12-29', event: 'done', source: 'karaklik', n: 21 }]
+    const a = fake({}, undefined, { mindloop_counts_read: rows, mindloop_is_owner: true })
+    await post(msg('/stats'), a.f)
+    const text = a.calls[0]?.body.text as string
+    for (const s of ['Новых: 42', 'Прошли его: 21', '29.12: 45 / 42', 'karaklik: 40 / 21 / 0']) expect(text).toContain(s)
+    const b = fake({}, undefined, { mindloop_counts_read: [], mindloop_is_owner: false })
+    await post(msg('/stats'), b.f)
+    expect(b.calls[0]?.body.text).toBe(TEXTS.other)
   })
   it('картинка не открылась — приходит тот же текст с теми же кнопками; заблокирован, просят подождать, нет ответа — молчим', async () => {
     for (const code of [400, 500]) {
@@ -103,7 +119,7 @@ describe('включение', () => {
     expect(r).toEqual({ status: 'ok', commands: true, menu: true, description: true, short: true })
     expect(t.calls.map((c) => c.method)).toEqual(['getMe', 'setWebhook', 'setMyCommands', 'setChatMenuButton', 'setMyDescription', 'setMyShortDescription'])
     expect(t.calls[3]?.body).toEqual({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: CONFIG.link } } })
-    expect(t.calls[1]?.body).toMatchObject({ url: URL_, allowed_updates: ['message'], secret_token: await webhookSecret(env.token) })
+    expect(t.calls[1]?.body).toMatchObject({ url: URL_, allowed_updates: ['message', 'pre_checkout_query'], secret_token: await webhookSecret(env.token) })
     expect(await setup(t.f, env, 1_001_000)).toEqual({ status: 'wait' })
   })
   it('Telegram отказал в одном тексте — остальное включено, и видно, что не вышло', async () => {
@@ -214,5 +230,90 @@ describe('напоминания', () => {
   })
   it('склонение дней', () => {
     expect([1, 2, 5, 11, 21, 22, 112].map((n) => streakText(n).split('.')[0])).toEqual(['Серия — 1 день', 'Серия — 2 дня', 'Серия — 5 дней', 'Серия — 11 дней', 'Серия — 21 день', 'Серия — 22 дня', 'Серия — 112 дней'])
+  })
+
+  // ---------- «Плюс» за звёзды ----------
+  const shop = async (body: object, f: (u: string, i: RequestInit) => Promise<Response>) => (await handle(new Request(`${URL_}?shop=1`, { method: 'POST', body: JSON.stringify(body) }), env, f, NOW)).json() as Promise<unknown>
+  const pay = (x: object = {}) => ({ currency: 'XTR', total_amount: 500, invoice_payload: 'mindloop:forever', telegram_payment_charge_id: 'ch1', ...x })
+  const paid = (kind: string, x: object = {}) => ({ update_id: ++id, message: { chat: { id: 7, type: 'private' }, from: { id: 7 }, [kind]: pay(x) } })
+  it('магазин: состояние и счёт только по подписи; цену ставит база, а не игра', async () => {
+    const initData = await signed()
+    const s = { on: true, month: 100, forever: 500, thanks: 50, mine: false, until: null }
+    const t = fake({}, undefined, { mindloop_shop_state: s, mindloop_pay_check: { status: 'ok', stars: 500 } })
+    expect(await shop({ initData, act: 'state' }, t.f)).toEqual({ status: 'ok', shop: s })
+    expect(await shop({ initData, act: 'invoice', item: 'forever', stars: 1 }, t.f)).toEqual({ status: 'ok', link: 'https://t.me/$abc' })
+    expect(t.db.at(-1)?.body).toEqual({ p_tg: 42, p_item: 'forever' })
+    expect(t.calls).toEqual([{ method: 'createInvoiceLink', body: { title: ITEMS.forever.title, description: ITEMS.forever.about, payload: 'mindloop:forever', currency: 'XTR', prices: [{ label: ITEMS.forever.title, amount: 500 }] } }])
+    for (const x of ['on', 'toString', '', null]) expect(await shop({ initData, act: 'invoice', item: x }, t.f)).toEqual({ status: 'bad_item' })
+    expect(await shop({ initData: 'user=1', act: 'invoice', item: 'forever' }, t.f)).toEqual({ status: 'denied' })
+    const off = fake({}, undefined, { mindloop_pay_check: { status: 'off' } })
+    expect(await shop({ initData, act: 'invoice', item: 'month' }, off.f)).toEqual({ status: 'off' })
+    expect(off.calls).toEqual([])
+    expect(await shop({ initData, act: 'state' }, fake({ mindloop_shop_state: 500 }, undefined, { mindloop_shop_state: s }).f)).toEqual({ status: 'fail' })
+    // Telegram не примет длиннее: название 32 знака, описание 255
+    for (const i of Object.values(ITEMS)) { expect(i.title.length).toBeLessThanOrEqual(32); expect(i.about.length).toBeLessThanOrEqual(255) }
+  })
+  it('перед списанием сверяем с базой; не сошлось или база молчит — отказываем, звёзды остаются у игрока', async () => {
+    const q = (x: object = {}) => ({ update_id: ++id, pre_checkout_query: { id: 'q1', from: { id: 7 }, ...pay(x) } })
+    const answer = async (b: object, base: unknown, bad = {}) => { const t = fake(bad, undefined, { mindloop_pay_check: base }); await post(b, t.f); return { ...t.calls[0]?.body, asked: t.db[0]?.body } }
+    expect(await answer(q(), { status: 'ok', stars: 500 })).toEqual({ pre_checkout_query_id: 'q1', ok: true, asked: { p_tg: 7, p_item: 'forever', p_stars: 500 } })
+    for (const [b, base, bad] of [[q(), { status: 'bad_price' }], [q(), { status: 'owned' }], [q(), { status: 'off' }], [q({ currency: 'USD' }), { status: 'ok' }], [q({ invoice_payload: 'чужое' }), { status: 'ok' }], [q(), { status: 'ok' }, { mindloop_pay_check: 500 }]] as const) {
+      const a = await answer(b, base, bad) as unknown as { ok: boolean; error_message: string }
+      expect(a.ok).toBe(false)
+      expect(a.error_message).toBeTruthy()
+    }
+  })
+  it('оплата: выдаём по базе и благодарим один раз; база молчит — 500, чтобы Telegram прислал ещё раз', async () => {
+    const t = fake({}, undefined, { mindloop_pay_done: 'ok' })
+    expect((await post(paid('successful_payment'), t.f)).status).toBe(200)
+    expect(t.db[0]?.body).toEqual({ p_charge: 'ch1', p_tg: 7, p_item: 'forever', p_stars: 500 })
+    expect(t.calls[0]?.body.text).toBe(TEXTS.bought)
+    const again = fake({}, undefined, { mindloop_pay_done: 'repeat' })
+    expect((await post(paid('successful_payment'), again.f)).status).toBe(200)
+    expect(again.calls).toEqual([])
+    const same = paid('successful_payment')
+    expect((await post(same, fake({ mindloop_pay_done: 500 }, undefined, { mindloop_pay_done: 'ok' }).f)).status).toBe(500)
+    const second = fake({}, undefined, { mindloop_pay_done: 'ok' })
+    expect((await post(same, second.f)).status).toBe(200) // то же обновление во второй раз не считаем уже виденным
+    expect(second.db).toHaveLength(1)
+    const back = fake({}, undefined, { mindloop_pay_refund: 'ok' })
+    await post(paid('refunded_payment'), back.f)
+    expect(back.db[0]).toEqual({ method: 'mindloop_pay_refund', body: { p_charge: 'ch1' } })
+  })
+  it('без секрета вебхука оплату не принимаем', async () => {
+    const t = fake({}, undefined, { mindloop_pay_done: 'ok' })
+    expect((await handle(new Request(URL_, { method: 'POST', body: JSON.stringify(paid('successful_payment')) }), env, t.f, NOW)).status).toBe(401)
+    expect(t.db).toEqual([])
+  })
+  it('/refund, /shop и /reply слушаются только автора', async () => {
+    const mine = { mindloop_is_owner: true, mindloop_pay_who: 42, mindloop_pay_refund: 'ok', mindloop_shop_set: 'on' }
+    const a = fake({}, undefined, mine)
+    await post(msg('/refund ch1'), a.f)
+    expect(a.calls[0]).toEqual({ method: 'refundStarPayment', body: { user_id: 42, telegram_payment_charge_id: 'ch1' } })
+    expect(a.calls.map((c) => c.body.chat_id)).toEqual([undefined, 42, 7])
+    const fail = fake({ refundStarPayment: 400 }, undefined, mine)
+    await post(msg('/refund ch1'), fail.f)
+    expect(fail.db.map((c) => c.method)).not.toContain('mindloop_pay_refund')
+    const on = fake({}, undefined, mine)
+    await post(msg('/shop on'), on.f)
+    expect(on.db.at(-1)).toEqual({ method: 'mindloop_shop_set', body: { p_owner: 7, p_on: true } })
+    const re = fake({}, undefined, mine)
+    await post(msg('/reply 42 Плюс <открыт>'), re.f)
+    expect(re.calls[0]?.body).toMatchObject({ chat_id: 42, text: 'Ответ автора Mindloop:\n\nПлюс &lt;открыт&gt;' })
+    for (const [k, text] of ['/refund ch1', '/shop on', '/reply 42 привет'].entries()) {
+      const b = fake({}, undefined, { ...mine, mindloop_is_owner: false })
+      await post(msg(text, { id: 100 + k, type: 'private' }), b.f)
+      expect(b.calls.map((c) => c.body.text)).toEqual([TEXTS.other])
+      expect(b.db.map((c) => c.method)).toEqual(['mindloop_is_owner'])
+    }
+  })
+  it('/paysupport: вопрос уходит автору вместе с покупками, разметка игрока обезврежена, чаще раза в минуту — нет', async () => {
+    const base = { mindloop_owner_id: 1, mindloop_pay_list: [{ charge: 'ch1', tg_id: 7, item: 'forever', stars: 500, day: '2026-12-29', refunded: false }] }
+    const t = fake({}, undefined, base)
+    await post(msg('/paysupport'), t.f)
+    await post(msg('/paysupport Не <b>открылся'), t.f)
+    await post(msg('/paysupport ещё'), t.f)
+    expect(t.calls.map((c) => [c.body.chat_id, c.body.text])).toEqual([[7, TEXTS.support], [1, expect.stringContaining('/refund ch1')], [7, TEXTS.supportSent], [7, TEXTS.supportFail]])
+    expect(t.calls[1]?.body.text).toContain('Не &lt;b&gt;открылся')
   })
 })

@@ -18,8 +18,16 @@ export const build = () => header + '\n' + read('supabase/mindloop.sql') + '\n' 
 export const build2 = () =>
   header.replace('(версия 0.6)', '(версия 2.0)').replaceAll('mindloop.sql', 'mindloop-2.sql') + '\n' + read('supabase/mindloop-2.sql') + '\n' + read('tests/sql/selftest2-body.sql')
 
+/** То же для версии 1.9: безымянные счётчики. Стоят поверх mindloop-2.sql (нужна таблица автора). */
+export const build3 = () =>
+  header.replace('(версия 0.6)', '(версия 1.9)').replaceAll('mindloop.sql', 'mindloop-3.sql') + '\n' + read('supabase/mindloop-3.sql') + '\n' + read('tests/sql/selftest3-body.sql')
+
+/** То же для «Плюса»: покупки за звёзды. */
+export const build4 = () =>
+  header.replace('(версия 0.6)', '(Плюс)').replaceAll('mindloop.sql', 'mindloop-4.sql') + '\n' + read('supabase/mindloop-4.sql') + '\n' + read('tests/sql/selftest4-body.sql')
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const [file, make] of [['mindloop-selftest.sql', build], ['mindloop-2-selftest.sql', build2]]) {
+  for (const [file, make] of [['mindloop-selftest.sql', build], ['mindloop-2-selftest.sql', build2], ['mindloop-3-selftest.sql', build3], ['mindloop-4-selftest.sql', build4]]) {
     if (!process.argv.includes('--check')) { writeFileSync(join(root, 'supabase', file), make()); continue }
     let cur = ''
     try { cur = read(`supabase/${file}`) } catch { /* нет файла */ }

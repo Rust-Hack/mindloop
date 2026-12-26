@@ -31,7 +31,7 @@ function tipFor(day: DayRecord): string {
 
 export function Summary({ day, onReview, onAgain, quiet = false, fresh = false }: { fresh?: boolean; /** Главная кнопка экрана — другая. */ quiet?: boolean; day: DayRecord; onReview: (m: Miss) => void; /** Сыграть три игры ещё раз, без зачёта. */ onAgain: () => void }) {
   const [status, setStatus] = useState<'' | 'copy' | 'none'>('')
-  const info = streakInfo(Object.keys(getSave().days), day.date)
+  const info = streakInfo(Object.keys(getSave().days), day.date, getSave().shields)
   const link = gameLink() // результат — без приглашения в друзья: оно отдельно, в «Друзьях»
   const text = `${chatText(day, info.current)}\nСыграть тоже:`
   const mine = dayShare(day)

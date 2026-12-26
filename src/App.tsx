@@ -6,6 +6,9 @@ import { Challenge } from './screens/Challenge'
 import type { Miss } from './lib/misses'
 import type { DayRecord } from './lib/score'
 import { LateDay } from './screens/LateDay'
+import { Flags } from './screens/Flags'
+import { Past } from './screens/Past'
+import { Plus } from './screens/Plus'
 import { Path } from './screens/Path'
 import { Pilot } from './screens/Pilot'
 import { Probe } from './screens/Probe'
@@ -97,6 +100,8 @@ export default function App() {
     setLate(day && day.date < today() ? { day, saved } : null)
     home()
   }
+  /** Какой прошлый вызов сейчас играют. */
+  const [past, setPast] = useState('')
   const go = (r: Route) => {
     setFresh('')
     if (r === 'challenge') setChallengeDate(today())
@@ -118,12 +123,16 @@ export default function App() {
   const scrollBack = useRef<number | null>(null)
   const reviewDone = () => { scrollBack.current = miss?.y ?? 0; setRoute(miss?.from ?? 'today') }
   // Новый экран открывается сверху; только из разбора возвращаемся туда, где были.
-  useLayoutEffect(() => { globalThis.scrollTo(0, scrollBack.current ?? 0); scrollBack.current = null }, [route])
+  useLayoutEffect(() => { globalThis.scrollTo(0, scrollBack.current ?? 0); scrollBack.current = null }, [route, past])
   setScreen(route) // до самого экрана: сломается при открытии — в отчёте будет он, а не прошлый
   let screen
   if (route === 'challenge') screen = <Challenge date={challengeDate} onExit={home} onFinish={afterChallenge} />
   else if (route === 'old') screen = <Challenge date={challengeDate} counted={false} onExit={home} onFinish={home} />
   else if (route === 'again') screen = <Again onExit={home} />
+  else if (route === 'plus') screen = <Plus onBack={home} onPast={() => setRoute('past')} onFlags={() => setRoute('flags')} />
+  else if (route === 'past' && past) screen = <Again key={past} past={past} onExit={() => setPast('')} />
+  else if (route === 'past') screen = <Past onBack={() => setRoute('plus')} onPlay={setPast} />
+  else if (route === 'flags') screen = <Flags onExit={() => setRoute('plus')} />
   else if (route === 'capsule') screen = <CapsuleOpen onExit={home} onPlay={getSave().days[today()] ? undefined : () => go('challenge')} />
   else if (route === 'training') screen = <Training onExit={home} onReview={review} />
   else if (route === 'review' && miss) screen = <Review miss={miss.m} back={miss.from === 'training' ? 'К тренировке' : miss.from === 'path' ? 'К моему пути' : 'К итогу'} onExit={reviewDone} />

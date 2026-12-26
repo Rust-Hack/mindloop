@@ -56,6 +56,32 @@ describe('копия прогресса', () => {
     expect(b.bk.copyOffer()).toBeNull()
   })
 
+  it('после первого вызова копия включается сама; выключил — сама больше не включается', async () => {
+    const g = await launch(phone())
+    await g.bk.startBackup(() => {})
+    g.st.patch({ soundOn: false })
+    expect(g.st.getSave().backup).toBeNull()
+    g.st.patch({ days: days(1) } as never)
+    await vi.waitFor(() => expect(cloud.get('mindloop_copy')).toBeTruthy())
+    expect(g.bk.state.last).toBe('ok')
+    expect(await g.bk.turnOff()).toBe(true)
+    g.st.patch({ days: days(2) } as never)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(g.st.getSave().backup).toBeNull()
+    expect(cloud.get('mindloop_copy')).toBe('')
+  })
+
+  it('сама включается, но чужую копию в облаке не затирает', async () => {
+    const a = await player(12)
+    await a.bk.turnOn()
+    const head = cloud.get('mindloop_copy')
+    const b = await player(1)
+    await b.bk.startBackup(() => {})
+    await vi.waitFor(() => expect(b.bk.state.last).toBe('other'))
+    expect(cloud.get('mindloop_copy')).toBe(head)
+    expect(b.st.getSave().backup).toBeNull()
+  })
+
   it('новый телефон, плохая связь: облако сначала молчит или отвечает долго — копию всё равно предлагаем', async () => {
     const a = await player(12)
     await a.bk.turnOn()
@@ -87,7 +113,8 @@ describe('копия прогресса', () => {
       net.down = false
       await vi.advanceTimersByTimeAsync(120_000)
       expect(d.bk.copyOffer()).toBeNull()
-      expect(asked).toBe(1)
+      expect(d.bk.state.last).toBe('other') // своя копия сама включилась, но прежнюю в облаке не затёрла: игрок выберет
+      expect(cloud.get('mindloop_copy')).toContain('"days":12')
     } finally { cs.getItem = was; vi.useRealTimers() }
   })
 

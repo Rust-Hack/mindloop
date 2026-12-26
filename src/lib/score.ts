@@ -66,13 +66,15 @@ export interface StreakInfo {
   broken: { length: number; endedOn: string } | null
 }
 
-export function streakInfo(playedDates: Iterable<string>, today: string): StreakInfo {
+/** `shields` — пропущенные дни, которые прикрыл щит: серию не рвут, но и днём игры не считаются. */
+export function streakInfo(playedDates: Iterable<string>, today: string, shields: string[] = []): StreakInfo {
   const set = new Set(playedDates)
-  const sorted = [...set].sort()
+  const sorted = [...new Set([...set, ...shields])].sort()
   const runs: { length: number; end: string }[] = []
   for (const d of sorted) {
     const last = runs[runs.length - 1]
-    if (last && addDays(last.end, 1) === d) { last.length++; last.end = d } else runs.push({ length: 1, end: d })
+    const next = !!last && addDays(last.end, 1) === d
+    if (!set.has(d)) { if (next && last) last.end = d } else if (next && last) { last.length++; last.end = d } else runs.push({ length: 1, end: d })
   }
   const best = runs.reduce((m, r) => Math.max(m, r.length), 0)
   const playedToday = set.has(today)

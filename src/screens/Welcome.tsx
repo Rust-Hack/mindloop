@@ -1,5 +1,5 @@
 import { Mascot } from '../Mascot'
-import { canRemind } from '../remind'
+import { willRemind } from '../remind'
 import { Ring } from './BlinkTask'
 import { Glyph } from '../ui/Glyph'
 
@@ -15,7 +15,7 @@ export function Welcome({ onPlay, onLook }: { onPlay: () => void; onLook: () => 
         <li><span className="tile"><Ring gap={0} size={32} /></span>Поймай вспышку</li>
         <li><span className="tile"><b>7+5</b></span>Посчитай в уме</li>
       </ul>
-      <p className="hint">А ещё спрячешь три значка в капсулу. Завтра попробуешь их вспомнить.{canRemind() && ' Бот напомнит вечером, выключить это можно в «Настройках».'}</p>
+      <p className="hint">А ещё спрячешь три значка в капсулу. Завтра попробуешь их вспомнить.{willRemind() && ' Бот напомнит вечером, выключить это можно в «Настройках».'}</p>
       <div className="foot">
         <button className="btn" onClick={onPlay}>Начать вызов</button>
         <button className="btn secondary" onClick={onLook}>Сначала осмотреться</button>

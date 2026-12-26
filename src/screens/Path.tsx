@@ -27,7 +27,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
   const save = getSave()
   const [open, setOpen] = useState(false)
   const days = useMemo(() => Object.values(save.days), [save.days])
-  const info = streakInfo(Object.keys(save.days), today())
+  const info = streakInfo(Object.keys(save.days), today(), save.shields)
   const mine = sameRulesDays(days)
   const total = seriesPoints(mine, dayTotal)
   const best = mine.map((d) => ({ d, s: dayShare(d) })).filter((x) => x.s !== null).sort((a, b) => (b.s as number) - (a.s as number) || (a.d.date < b.d.date ? 1 : -1))[0]
@@ -44,7 +44,7 @@ export function Path({ onBack, onReview }: { onBack: () => void; onReview: (m: M
 
       <section className="path-block scene-card" data-testid="path-week" aria-labelledby="week-title">
         <h2 id="week-title">За семь дней</h2>
-        <WeekDots today={today()} played={new Set(Object.keys(save.days))} />
+        <WeekDots today={today()} played={new Set(Object.keys(save.days))} shields={save.shields} />
         <p className="lead small">{week.lines.join(' ')}</p>
         {total.points.length >= 4 && (
           <div className="chart-card" data-testid="path-total">

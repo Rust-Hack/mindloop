@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { probeStatus, weekCount, whenText } from '../lib/schedule'
+import { isTrainingDay, probeStatus, weekCount, whenText } from '../lib/schedule'
 import { dayMonth } from '../lib/dates'
 import { activeProbe, activeTrain } from '../lib/training'
 import { getSave, today } from '../state'
@@ -16,7 +16,9 @@ export function TrainRow({ go }: { go: (r: Route) => void }) {
   const t = getSave().training
   const date = today()
   const train = activeTrain(t)
-  return <Row icon="training" id="train-card" testId="train-start" title="Тренировка" subId="train-when" sub={train ? `Продолжить · блок ${train.block + 1} из ${train.plan.length}` : whenText(t.days, date, t.done.includes(date))} onClick={() => go('training')} />
+  /** Ещё не занимался: «Следующая — в среду» читается как «закрыто». */
+  const never = t.blocks.length === 0 && t.done.length === 0 && t.short.length === 0 && String(t.days) === '1,3,6' // дни сам ещё не выбирал
+  return <Row icon="training" id="train-card" testId="train-start" title="Тренировка" subId="train-when" sub={train ? `Продолжить · блок ${train.block + 1} из ${train.plan.length}` : never && !isTrainingDay(t.days, date) ? 'Попробуй короткую, около 5 минут' : whenText(t.days, date, t.done.includes(date))} onClick={() => go('training')} />
 }
 
 /** Строка «Контрольный замер»: видна, только когда его пора сделать или закончить. Он не тренировка и не ставит «Сегодня уже занимался». */

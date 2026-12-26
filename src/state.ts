@@ -16,6 +16,8 @@ import { changedOutside, emptySave, isPersistent, loadSave, pilotStored, setPers
 const q = new URLSearchParams(globalThis.location?.search ?? '')
 /** Тестовый режим: без сохранения и без Telegram, дату можно подставить. */
 export const TEST = q.get('test') === '1'
+/** Защита от второго касания: в проверках нажатия идут подряд быстрее пальца, поэтому там она включается отдельно (`&taps=1`). */
+export const TAPS = !TEST || q.get('taps') === '1'
 /** Проверка первого знакомства: в тестовом режиме оно само не показывается. */
 export const WELCOME = TEST && q.get('welcome') === '1'
 /** Тестовый режим: `&news=1` — показывать «Что нового» (в остальных проверках его нет). */
@@ -388,6 +390,8 @@ export function setFriends(f: FriendsData, notify = true): void {
 export const NET_MODE: 'mock' | 'real' | 'off' = TEST ? (q.get('net') === 'mock' ? 'mock' : q.get('net') === 'real' ? 'real' : 'off') : 'real'
 /** Тестовый режим: `&fit=5` — на каждое задание подбора 5 секунд вместо минуты-двух. */
 export const FIT_LIMIT_MS: number | null = TEST && Number(q.get('fit')) > 0 ? Number(q.get('fit')) * 1000 : null
+/** Тестовый режим: `&plus=on` — Плюс продаётся, `mine` — куплен навсегда, `month` — последний оплаченный день. */
+export const TEST_PLUS = TEST ? q.get('plus') : null
 export const TEST_CHAT = TEST ? q.get('chat') : null
 export const TEST_OFFLINE = TEST && q.get('offline') === '1'
 export const TEST_TGNAME = TEST ? q.get('tgname') : null
@@ -403,8 +407,14 @@ export function commitDay(rec: DayRecord): 'ok' | 'unsaved' | 'repeat' {
   return ok || !isPersistent() ? 'ok' : 'unsaved'
 }
 
+/** Прошлый вызов сыгран без зачёта: помним счёт за 60 последних дней. */
+export function setPast(date: string, r: TaskResult): void {
+  commit({ ...save, past: Object.fromEntries(Object.entries({ ...save.past, [date]: r }).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-60)) })
+  emit()
+}
+
 export const yesterdayRecord = (date = today()): DayRecord | undefined => save.days[addDays(date, -1)]
-export const getStreak = (): StreakInfo => streakInfo(Object.keys(save.days), today())
+export const getStreak = (): StreakInfo => streakInfo(Object.keys(save.days), today(), save.shields)
 
 export function demoDays(end: string, n: number): Record<string, DayRecord> {
   const days: Record<string, DayRecord> = {}

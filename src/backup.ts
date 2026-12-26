@@ -1,4 +1,4 @@
-// Копия прогресса в личном облаке Telegram этого игрока. Включает её он сам; наш сервер копию не видит.
+// Копия прогресса в личном облаке Telegram этого игрока. С первого пройденного вызова включается сама, выключить можно в «Настройках»; наш сервер копию не видит.
 // Пишем в свободное место и только потом меняем оглавление: оборвалась связь — прошлая копия цела.
 import { plural } from './lib/dates'
 import { applyCopy, getSave, isFresh, onStored, setBackup, today } from './state'
@@ -174,13 +174,26 @@ async function flush(): Promise<void> {
   if (state.last !== was) redraw()
 }
 
+let trying = false
+/** Первый вызов пройден — копию включаем сами, один раз: телефон меняют без предупреждения. Выключил сам — больше не включаем.
+ *  В облаке уже чужая копия — её не трогаем, на главном экране спросим, какую оставить. */
+async function autoCopy(): Promise<void> {
+  const s = getSave()
+  if (trying || s.backup || s.backupAsked || offer || !hasCloud() || Object.keys(s.days).length === 0) return
+  trying = true
+  await turnOn()
+  trying = false
+  redraw()
+}
+
 let started = false
 /** Запускается, когда Telegram подключён. `changed` — перерисовать экран, если нашлась копия или запись встала. */
 export async function startBackup(changed: () => void): Promise<void> {
   if (started || !hasCloud()) return
   started = true
   redraw = changed
-  onStored(() => { if (getSave().backup) later(WAIT_MS) })
+  onStored(() => { if (getSave().backup) later(WAIT_MS); else void autoCopy() })
+  void autoCopy()
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && timer) void flush() })
   if (getSave().backup) { later(WAIT_MS); return } // в прошлый раз могли закрыть игру раньше, чем копия дописалась
   for (const wait of [0, ...ASK_AGAIN_MS]) {

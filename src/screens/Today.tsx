@@ -1,6 +1,6 @@
 import { difficultyLabel } from '../lib/difficulty'
 import { useState } from 'react'
-import { dayMonth, daysBetween, plural, weekdayName } from '../lib/dates'
+import { addDays, dayMonth, daysBetween, plural, weekdayName } from '../lib/dates'
 import type { Miss } from '../lib/misses'
 import { streakText } from '../lib/score'
 import { storageWorks, wasBroken } from '../storage'
@@ -9,8 +9,8 @@ import { NEWS_KEY, NEWS_TEXT, hasNews } from '../lib/news'
 import { setSoundEnabled } from '../sound'
 import { pendingInvite, skipInvite } from '../social'
 import { copyDays, copyOffer, dropOffer, restore, state as copyState } from '../backup'
+import { hasPlus, plusShown } from '../plus'
 import { RESTORED } from '../lib/copyText'
-import { hasCloud } from '../telegram'
 import { Cover } from '../ui/Cover'
 import { Icon } from '../ui/Icon'
 import { Row, Rows } from '../ui/Rows'
@@ -21,7 +21,7 @@ import { PiggyCard } from './PiggyCard'
 import { Summary } from './Summary'
 import { ProbeRow, TrainRow } from './TrainCard'
 
-export type Route = 'today' | 'challenge' | 'again' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite' | 'settings'
+export type Route = 'today' | 'challenge' | 'again' | 'old' | 'capsule' | 'review' | 'path' | 'pilot' | 'about' | 'training' | 'probe' | 'piggy' | 'friends' | 'consent' | 'invite' | 'settings' | 'plus' | 'past' | 'flags'
 
 function SoundIcon({ on }: { on: boolean }) {
   return (
@@ -76,9 +76,9 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
 
       {wasBroken() && Object.keys(save.days).length === 0 && <p className="notice" role="alert" data-testid="save-broken">Прошлое сохранение не прочиталось, поэтому игра началась заново. Старая запись осталась на телефоне.</p>}
       <CopyOffer busy={loading} setBusy={setLoading} />
-      {save.backup && (copyState.last === 'other' || copyState.last === 'big') && (
+      {(copyState.last === 'other' || copyState.last === 'big') && (
         <div className="notice" data-testid="copy-stopped">
-          <p>{copyState.last === 'big' ? 'Копия прогресса больше не помещается в облако.' : 'Копия прогресса отсюда больше не пишется: её ведёт другой телефон.'}</p>
+          <p>{copyState.last === 'big' ? 'Копия прогресса не помещается в облако.' : save.backup ? 'Копия прогресса отсюда больше не пишется: её ведёт другой телефон.' : 'В твоём облаке Telegram уже есть копия с другого телефона. Выбери, какую оставить.'}</p>
           <button className="link" onClick={() => go('settings')}>В настройки</button>
         </div>
       )}
@@ -99,8 +99,9 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
         )}
         {newbie ? <p data-testid="first-note">Завтра попробуешь вспомнить значки из капсулы.</p> : (
           <>
-            <div className={fresh ? 'fresh' : undefined}><WeekDots today={date} played={played} /></div>
+            <div className={fresh ? 'fresh' : undefined}><WeekDots today={date} played={played} shields={save.shields} /></div>
             <p className="streak" data-testid="streak">{streakText(streak)}</p>
+            {save.shields.includes(addDays(date, -1)) && <p className="hint" data-testid="shield-note">Вчера был пропуск, но щит сохранил серию.</p>}
           </>
         )}
         {!done && waits && <p className="hint" data-testid="yesterday-note">Сначала спрошу вчерашние пять пар: ответ выберешь из вариантов.</p>}
@@ -142,22 +143,14 @@ export function Today({ go, onReview, fresh = false }: { go: (r: Route) => void;
         </div>
       )}
 
-      {!done && played.size >= 3 && hasCloud() && !save.backup && !save.backupAsked && (
-        <div className="notice" data-testid="copy-hint">
-          <p>Уже {copyDays(played.size)}. Сохранять копию в твоём облаке Telegram, чтобы прогресс не пропал?</p>
-          <div className="link-row">
-            <button className="link" onClick={() => go('settings')}>В настройки</button>
-            <button className="link" onClick={() => patch({ backupAsked: true })}>Не надо</button>
-          </div>
-        </div>
-      )}
-
       <Rows tiles>
         <TrainRow go={go} />
         <PiggyCard go={go} />
         <FriendsCard go={go} />
         <Row icon="journey" title="Мой путь" sub={streak.best > 0 ? `Лучшая серия: ${streak.best}\u00a0${plural(streak.best, 'день', 'дня', 'дней')}` : 'Результаты по дням'} onClick={() => go('path')} />
         <ProbeRow go={go} />
+        {/* первые три вызова ничего не предлагаем: человек ещё не знает, нравится ли ему игра */}
+        {plusShown() && (hasPlus() || played.size >= 3) && <Row icon="star" wide title="Mindloop Плюс" sub={hasPlus() ? 'Прошлые вызовы и флаги' : 'Прошлые вызовы, флаги и щит серии'} testId="plus-open" onClick={() => go('plus')} />}
       </Rows>
       <button className="link about-link" onClick={() => go('about')}><Icon id="help" size={20} />Как это работает</button>
     </main>

@@ -24,19 +24,18 @@ async function telegram(page: Page) {
   await expect(page.getByRole('heading', { name: 'Mindloop' })).toBeVisible()
 }
 
-test('копия в облаке: включил, телефон сменился — прогресс предлагают вернуть и возвращают', async ({ page }) => {
+test('копия в облаке: включается сама, телефон сменился — прогресс предлагают вернуть и возвращают', async ({ page }) => {
   await telegram(page)
   await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
   const key = 'mindloop.v1'
   await page.getByTestId('settings-open').click()
   await page.getByTestId('set-sound').click()
   const past = Object.fromEntries(['2026-11-01', '2026-11-02', '2026-11-03'].map((d) => [d, day(d)]))
-  await page.evaluate(([k, d]) => { const s = JSON.parse(localStorage.getItem(k as string) as string); localStorage.setItem(k as string, JSON.stringify({ ...s, days: d })) }, [key, past] as const)
+  await page.evaluate(([k, d]) => { const s = JSON.parse(localStorage.getItem(k as string) as string); localStorage.setItem(k as string, JSON.stringify({ ...s, days: d, seenHowTo: { welcome: true } })) }, [key, past] as const)
   await page.reload()
-  await expect(page.getByTestId('copy-hint')).toBeVisible() // три сыгранных дня — предлагаем один раз
-  await page.getByTestId('copy-hint').getByRole('button', { name: 'В настройки' }).click()
-  await page.getByTestId('set-copy').click()
-  await expect(page.getByRole('status')).toHaveText('Копия сохранена.')
+  await expect(page.getByTestId('whats-new')).toContainText('копируется') // играл до этой версии: говорим, что копия теперь сама
+  await page.getByTestId('settings-open').click()
+  await expect(page.getByTestId('set-copy')).toContainText('3 дня вызова')
   await expect(page.getByTestId('set-copy')).toHaveAttribute('aria-checked', 'true')
   await page.evaluate(() => localStorage.clear())
   await page.reload()
@@ -44,6 +43,22 @@ test('копия в облаке: включил, телефон сменилс�
   await page.getByTestId('copy-offer').getByRole('button', { name: 'Продолжить' }).click()
   await expect(page.getByTestId('copy-offer')).toHaveCount(0)
   expect(await page.evaluate((k) => Object.keys(JSON.parse(localStorage.getItem(k) as string).days).length, key)).toBe(3)
+})
+
+test('в облаке чужая копия: на главном экране спрашиваем, какую оставить', async ({ page }) => {
+  await telegram(page)
+  await page.getByRole('button', { name: 'Сначала осмотреться' }).click()
+  const put = (dates: string[]) => page.evaluate(([d]) => { const s = JSON.parse(localStorage.getItem('mindloop.v1') as string); localStorage.setItem('mindloop.v1', JSON.stringify({ ...s, days: d, backup: null, backupAsked: false })) }, [Object.fromEntries(dates.map((d) => [d, day(d)]))] as const)
+  await put(['2026-11-01', '2026-11-02', '2026-11-03'])
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('cloud:mindloop_copy'))).toContain('"days":3')
+  await put(['2026-11-05'])
+  await page.reload()
+  await expect(page.getByTestId('copy-stopped')).toContainText('Выбери, какую оставить')
+  await page.getByTestId('copy-stopped').getByRole('button').click()
+  await page.getByTestId('copy-other').getByRole('button', { name: 'Взять ту' }).click()
+  await expect(page.getByTestId('copy-other')).toHaveCount(0)
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mindloop.v1') as string).days).length)).toBe(3)
 })
 
 test('«Начать с чистого листа»: сначала вопрос, потом прогресса нет', async ({ page }) => {

@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from 'react'
 import { levelForDate } from '../lib/difficulty'
-import type { DayRecord } from '../lib/score'
-import { today } from '../state'
+import { dayMonth } from '../lib/dates'
+import { dayTotal, type DayRecord } from '../lib/score'
+import { setPast, today } from '../state'
 import { Bar } from '../ui/Bar'
 import { DayResult } from '../ui/DayResult'
 import { Play } from '../ui/Play'
@@ -15,10 +16,11 @@ const newSeed = () => `ещё-${Date.now()}-${Math.random()}`
 
 /** «Сыграть ещё» после вызова дня: те же три игры на сегодняшнем уровне, но с новыми заданиями.
  *  Нигде не хранится: день, серия, уровни, разбор ошибок и друзья от этого не меняются. */
-export function Again({ onExit }: { onExit: () => void }) {
-  const [seed, setSeed] = useState(newSeed)
+/** `past` — вызов прошлого дня (Плюс): те же задания, что были тогда, тоже без зачёта; запоминаем только счёт. */
+export function Again({ onExit, past }: { onExit: () => void; past?: string }) {
+  const [seed, setSeed] = useState(() => past ?? newSeed())
   const [n, setN] = useState(0)
-  const [date] = useState(today)
+  const [date] = useState(() => past ?? today())
   const [level] = useState(() => levelForDate(date))
   const [tasks, setTasks] = useState<DayRecord['tasks']>({})
   const got = useRef<boolean[]>([])
@@ -29,20 +31,23 @@ export function Again({ onExit }: { onExit: () => void }) {
     if (!step) return
     const r = got.current
     got.current = []
-    setTasks({ ...tasks, [step]: { correct: r.filter(Boolean).length, total: r.length } })
+    const all = { ...tasks, [step]: { correct: r.filter(Boolean).length, total: r.length } }
+    setTasks(all)
     setN(n + 1)
+    const sum = past && n + 1 === STEPS.length ? dayTotal({ date, memorized: false, tasks: all, yesterday: null }) : null
+    if (past && sum) setPast(past, sum)
   }
 
   if (!step) {
     return (
       <main className="screen" data-testid="again-result">
         <p className="eyebrow">Без зачёта</p>
-        <h2>Сыграно ещё раз</h2>
+        <h2>{past ? `Вызов за ${dayMonth(past)}` : 'Сыграно ещё раз'}</h2>
         <DayResult day={{ date, memorized: false, yesterday: null, tasks }} />
-        <p className="hint">Результат дня и серия остались прежними.</p>
+        <p className="hint">{past ? 'Серия и результат сегодняшнего вызова остались прежними.' : 'Результат дня и серия остались прежними.'}</p>
         <div className="foot">
-          <button className="btn" onClick={() => { setTasks({}); setSeed(newSeed()); setN(0) }}>Ещё раз</button>
-          <button className="btn secondary" onClick={onExit}>На главный экран</button>
+          {!past && <button className="btn" onClick={() => { setTasks({}); setSeed(newSeed()); setN(0) }}>Ещё раз</button>}
+          <button className={past ? 'btn' : 'btn secondary'} onClick={onExit}>{past ? 'К прошлым вызовам' : 'На главный экран'}</button>
         </div>
       </main>
     )

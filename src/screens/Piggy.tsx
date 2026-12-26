@@ -371,9 +371,7 @@ export function Piggy({ onExit }: { onExit: () => void }) {
   const daily = (
     <>
       {newDay && <p className="notice" role="status" data-testid="piggy-newday">Начался новый день. Карточки обновились.</p>}
-      {sets.length === 0 ? (
-        <div className="today-box"><p className="when">Сегодня пока пусто</p><p className="hint small">Выбери набор, и здесь появятся карточки на сегодня.</p></div>
-      ) : (
+      {sets.length > 0 && (
         <div className={first ? 'today-box' : 'today-box scene-card'} data-testid="piggy-counts">
           <p className="when" data-testid="piggy-today">{total > 0 ? `Сегодня ждёт: ${total} ${cardsWord(total)}` : 'На сегодня всё'}</p>
           <p className="hint small">{dayText}</p>

@@ -63,12 +63,16 @@ export interface SaveData {
   backupAsked: boolean
   /** Версия 1.8: напоминания бота включены (сам список — на сервере). */
   remind: boolean
+  /** Прошлые вызовы, сыгранные без зачёта (Плюс): счёт по дням. */
+  past: Record<string, TaskResult>
+  /** Пропущенные дни, которые прикрыл щит серии (Плюс). */
+  shields: string[]
 }
 
 export const emptySave = (): SaveData => ({
   v: 1, schema: SCHEMA, days: {}, progress: null, old: null, soundOn: true, seenHowTo: {},
   training: emptyTraining(), cards: [], piggy: emptyPiggy(), probes: [], capsule: null, capsules: [], carry: null, capsuleSize: 3, capsuleAsked: false, misses: [], friends: emptyFriends(), pilot: null,
-  hapticOn: true, backup: null, backupAsked: false, remind: false,
+  hapticOn: true, backup: null, backupAsked: false, remind: false, past: {}, shields: [],
 })
 
 let memory: SaveData | null = null
@@ -410,6 +414,8 @@ function parse(raw: string | null): SaveData | null {
       backup: isObj(x.backup) && typeof x.backup.id === 'string' && x.backup.id ? { id: x.backup.id } : null,
       backupAsked: x.backupAsked === true,
       remind: x.remind === true,
+      past: isObj(x.past) ? Object.fromEntries(Object.entries(x.past).flatMap(([k, v]) => { const r = isDateKey(k) ? parseResult(v) : null; return r ? [[k, r]] : [] })) : {},
+      shields: Array.isArray(x.shields) ? [...new Set(x.shields.filter((d): d is string => typeof d === 'string' && isDateKey(d)))] : [],
     }
   } catch {
     return null

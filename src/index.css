@@ -699,7 +699,7 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 .bar { gap: 4px; margin: 0 -10px; }
 .bar-label { flex: 1; min-width: 0; text-align: center; padding-right: 44px; color: var(--text); font-weight: 600; }
 .bar:has(.bar-pause) .bar-label { padding-right: 0; }
-.steps li.now { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
+.steps li.now { background: var(--hint); }
 .top h1 { margin-left: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 
 /* Главный */
@@ -789,7 +789,12 @@ h1, h2, h3, .btn, .total, .expr { letter-spacing: -0.01em; }
 /* Поле задания: спокойное. Когда можно нажимать, края клеток заметнее. */
 .find-cell, .order-cell, .shift-card, .stop-stage, .rule-cell, .seq li, .blink-spot.ask { background-color: var(--cell); }
 .find-cell, .order-cell { box-shadow: inset 0 0 0 1px var(--line); }
-.find-cell:not(:disabled), .order-cell:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hint) 62%, var(--cell)); }
+.find-cell:not(:disabled), .order-cell:not(:disabled) { box-shadow: inset 0 0 0 1px var(--hint); }
+/* Старый телефон (Chrome до 111, iOS до 16.2) color-mix не знает: без запасного цвета выше пропали бы рамки клеток и текущий шаг */
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .steps li.now { background: color-mix(in srgb, var(--accent) 45%, var(--card)); }
+  .find-cell:not(:disabled), .order-cell:not(:disabled) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hint) 62%, var(--cell)); }
+}
 .find-cell.good, .order-cell.good, .blink-spot.good { background-color: #35c46b; }
 .find-cell.bad, .order-cell.bad, .blink-spot.bad { background-color: #e5484d; }
 .order-cell.lit { background-color: var(--accent); }
@@ -920,3 +925,13 @@ p, .hint { text-wrap: pretty; }
 
 /* Строка только для озвучки экрана. */
 .say { position: fixed; top: 0; left: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }
+
+/* «Плюс» */
+.plus-card { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.plus-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; width: 100%; }
+.plus-list li, .plus-shield { display: flex; align-items: flex-start; gap: 12px; }
+.plus-list .icon, .plus-shield .icon { flex: none; }
+.plus-shield p { margin: 0; }
+.plus-buy { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
+.flag-big { font-size: 112px; line-height: 1.1; text-align: center; }
+@media (max-height: 620px) { .flag-big { font-size: 80px; } .plus-card .mascot { display: none; } }

@@ -37,7 +37,7 @@ export function Settings({ onBack, onPilot, onAbout }: { onBack: () => void; onP
   const on = !!save.backup
 
   useEffect(() => {
-    if (!on) return
+    if (!on && copy.last !== 'other') return
     let off = false
     void readHead().then((h) => { if (!off && h) { setHead(h); if (h.id !== getSave().backup?.id) setOther(h) } })
     return () => { off = true }

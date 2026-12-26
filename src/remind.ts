@@ -6,16 +6,19 @@ import { DB } from './net'
 import { client } from './social'
 import { isPersistent } from './storage'
 import { NET_MODE, getSave, hasConflict, patch, subscribe } from './state'
-import { askWrite, canWrite, initData, inTelegram } from './telegram'
+import { askWrite, canWrite, initData, inTelegram, isTelegramUrl } from './telegram'
 
 export interface RemindState { played: string | null; streak: number; capsule: string | null }
-export function remindState(days: string[], capsule: Pick<Capsule, 'madeOn' | 'openedAt' | 'answers' | 'hintNow'> | null): RemindState {
+export function remindState(days: string[], capsule: Pick<Capsule, 'madeOn' | 'openedAt' | 'answers' | 'hintNow'> | null, shields: string[] = []): RemindState {
   const played = days.reduce<string | null>((a, b) => (a !== null && a > b ? a : b), null)
-  return { played, streak: played ? streakInfo(days, played).current : 0, capsule: capsule && !isOpened(capsule as Capsule) ? capsule.madeOn : null }
+  return { played, streak: played ? streakInfo(days, played, shields).current : 0, capsule: capsule && !isOpened(capsule as Capsule) ? capsule.madeOn : null }
 }
-const now = (): RemindState => { const s = getSave(); return remindState(Object.keys(s.days), s.capsule) }
+const now = (): RemindState => { const s = getSave(); return remindState(Object.keys(s.days), s.capsule, s.shields) }
 
 export const canRemind = (): boolean => NET_MODE === 'mock' || (NET_MODE === 'real' && inTelegram() && initData() !== '')
+
+/** Первый экран рисуется раньше, чем загрузится Telegram: о напоминаниях предупреждаем уже по адресу. */
+export const willRemind = (): boolean => canRemind() || (NET_MODE === 'real' && isTelegramUrl(globalThis.location?.hash ?? '', globalThis.location?.search ?? ''))
 
 /** «Здесь ещё не играли, свой день не меняй»: давний день сервер не ставит поверх более свежего с другого телефона. Пустой день стёр бы его. */
 const LONG_AGO = '2020-01-01'

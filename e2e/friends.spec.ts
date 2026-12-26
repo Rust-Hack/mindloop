@@ -22,7 +22,7 @@ test('после вызова сразу итог, про друзей не сп
   await playDay(page, D)
   await expect(page.getByTestId('consent')).toHaveCount(0)
   await page.getByTestId('friends-open').click()
-  await expect(page.getByTestId('consent')).toContainText('процент верных ответов и цветные отметки за вызов дня')
+  await expect(page.getByTestId('consent')).toContainText('серию и результат вызова дня')
   await expect(page.getByTestId('consent')).toContainText('Прошлые дни не отправляем')
   expect(await page.evaluate(() => window.mindloop!.net)).toBeUndefined() // до согласия сеть не трогали
   await page.getByRole('button', { name: 'Включить' }).click()

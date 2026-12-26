@@ -190,7 +190,7 @@ async function run(): Promise<NetFail | null> {
   for (const d of unsentDays(save.days, getFriends().sent, date, addDays(date, -1), getFriends().since)) {
     const share = sharePercent(d)
     if (share === null) continue
-    const streak = streakInfo(Object.keys(save.days), d.date).current
+    const streak = streakInfo(Object.keys(save.days), d.date, save.shields).current
     const r = await c.submit(me, d.date, squaresCode(d), share, streak)
     if (lost(r)) return lost(r)
     if (r.ok && (r.data === 'ok' || r.data === 'exists' || r.data === 'bad_day' || r.data === 'bad_data')) upd({ sent: [...getFriends().sent, d.date].slice(-14) }, false)
