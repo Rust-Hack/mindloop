@@ -50,7 +50,7 @@ export function CapsuleMake({ day, onDone, onSkip }: { day: string; onDone: () =
         <div className="forecast">
           {Array.from({ length: pairs.length + 1 }, (_, n) => <button key={n} className="opt" data-forecast={n} onClick={() => choose(n)}>{n}</button>)}
         </div>
-        <button className="link" onClick={() => choose(null)}>Без прогноза</button>
+        <button className="link" onClick={() => choose(null)}>Пропустить</button>
         <p className="hint">Это догадка для себя: на счёт дня не влияет.</p>
       </div>
     )

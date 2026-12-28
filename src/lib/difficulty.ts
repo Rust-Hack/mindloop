@@ -8,5 +8,7 @@ import { weekdayNumber } from './dates'
 export const LEVEL_BY_WEEKDAY: Record<number, number> = { 1: 6, 2: 7, 3: 8, 4: 9, 5: 10, 6: 12, 0: 14 }
 export const LABEL_BY_WEEKDAY: Record<number, string> = { 1: 'лёгкий', 2: 'лёгкий', 3: 'средний', 4: 'средний', 5: 'непростой', 6: 'трудный', 0: 'очень трудный' }
 
+/** С этого уровня — суббота и воскресенье: новичку говорим, что день трудный, а понедельник легче. */
+export const WEEKEND_LEVEL = 12
 export const levelForDate = (date: string): number => LEVEL_BY_WEEKDAY[weekdayNumber(date)] as number
 export const difficultyLabel = (date: string): string => LABEL_BY_WEEKDAY[weekdayNumber(date)] as string

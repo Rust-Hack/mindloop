@@ -39,7 +39,7 @@ export interface Capsule {
   madeOn: string
   madeAt: number
   pairs: CapsulePair[]
-  /** Прогноз игрока; null — «Без прогноза»; нет поля — ещё не спросили. */
+  /** Прогноз игрока; null — «Пропустить»; нет поля — ещё не спросили. */
   forecast?: number | null
   answers: CapsuleAnswer[]
   /** По текущей паре уже показаны варианты. Пишется сразу: перезапуск подсказку не отменяет. */

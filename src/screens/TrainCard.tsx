@@ -18,7 +18,7 @@ export function TrainRow({ go }: { go: (r: Route) => void }) {
   const train = activeTrain(t)
   /** Ещё не занимался: «Следующая — в среду» читается как «закрыто». */
   const never = t.blocks.length === 0 && t.done.length === 0 && t.short.length === 0 && String(t.days) === '1,3,6' // дни сам ещё не выбирал
-  return <Row icon="training" id="train-card" testId="train-start" title="Тренировка" subId="train-when" sub={train ? `Продолжить · блок ${train.block + 1} из ${train.plan.length}` : never && !isTrainingDay(t.days, date) ? 'Попробуй короткую, около 5 минут' : whenText(t.days, date, t.done.includes(date))} onClick={() => go('training')} />
+  return <Row icon="training" id="train-card" testId="train-start" title="Тренировка" subId="train-when" sub={train ? `Продолжить · блок ${train.block + 1} из ${train.plan.length}` : never && !isTrainingDay(t.days, date) ? 'Попробуй короткую, около 5\u00a0минут' : whenText(t.days, date, t.done.includes(date))} onClick={() => go('training')} />
 }
 
 /** Строка «Контрольный замер»: видна, только когда его пора сделать или закончить. Он не тренировка и не ставит «Сегодня уже занимался». */

@@ -5,7 +5,7 @@ import { solveCount } from '../lib/explain'
 import { missToReview, type Miss } from '../lib/misses'
 import { poseFor, chatText, dayShare, dayTotal, streakInfo, type DayRecord } from '../lib/score'
 import { addDays, shortDate, weekdayName } from '../lib/dates'
-import { difficultyLabel } from '../lib/difficulty'
+import { WEEKEND_LEVEL, difficultyLabel, levelForDate } from '../lib/difficulty'
 import { gameLink } from '../lib/friends'
 import { sameLevel } from '../lib/series'
 import { Mascot } from '../Mascot'
@@ -56,6 +56,7 @@ export function Summary({ day, onReview, onAgain, quiet = false, fresh = false }
       <div className={fresh ? 'result-card scene-card fresh' : 'result-card scene-card'}>
         <DayResult day={day} hero={pose && <span className="cheer">{fresh && pose === 'wink' && <Burst />}<Mascot pose={fresh && pose === 'wink' ? 'win' : pose} size={96} className="mascot-result" /></span>} />
         {same && was && <p className="hint">{shortDate(same.from.date)}, такая же сложность: {was.correct} из {was.total}</p>}
+        {!same && levelForDate(day.date) >= WEEKEND_LEVEL && <p className="hint" data-testid="weekend-hint">День трудный, в понедельник легче.</p>}
         <p className="warm" data-testid="day-tip">{tip}</p>
         {miss && <button className="btn secondary" data-testid="review-start" onClick={() => onReview(miss)}>Попробовать похожий пример</button>}
         {tomorrow && <p className="tomorrow" data-testid="capsule-tomorrow">{tomorrow}</p>}

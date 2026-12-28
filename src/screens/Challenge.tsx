@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { warmStart } from '../lib/daily'
 import { addDays, dayMonth } from '../lib/dates'
 import { levelForDate } from '../lib/difficulty'
 import { STEP_TOTAL, comeBack, completeStep, currentStep, recordAnswer, skipForOld, startProgress, stepsFor, toDayRecord, type Progress, type StepId } from '../lib/progress'
@@ -126,7 +127,7 @@ export function Challenge({ date, counted = true, onExit, onFinish }: { date: st
   const start = p.done
   let body
   if (step === 'yq') body = <PairsQuiz date={addDays(date, -1)} indices={[0, 1, 2, 3, 4]} title="Вчерашнее" startAt={start} onAnswer={onAnswer} onDone={onDone} />
-  else if (step === 'find') body = <FindTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
+  else if (step === 'find') body = <FindTask warm={warmStart(date)} swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />
   else if (step === 'pairs') body = <PairsShow date={date} onDone={onDone} />
   else if (step === 'capsule') body = <CapsuleMake day={date} onDone={onDone} onSkip={onSkip} />
   else if (step === 'blink') body = <BlinkTask swap={swap} date={date} startAt={start} onAnswer={onAnswer} onDone={onDone} />

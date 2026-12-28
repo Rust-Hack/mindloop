@@ -10,11 +10,11 @@ import { TaskTop } from '../ui/TaskTop'
 
 type Phase = 'show' | 'ask' | 'result'
 
-export function FindTask({ date, level, rounds, startAt, onAnswer, onDone, swap }: { swap?: Swap | undefined; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
+export function FindTask({ date, level, rounds, startAt, onAnswer, onDone, swap, warm = false }: { /** Вызов дня: первые раунды легче. */ warm?: boolean; swap?: Swap | undefined; date: string; level?: number; rounds?: number; startAt: number; onAnswer: (ok: boolean) => void; onDone: () => void }) {
   const set = useMemo(() => {
-    const s = genFind(date, level, rounds)
-    return { ...s, rounds: withSwap(s.rounds, swap, (x) => genFind(x, level ?? levelForDate(date), rounds).rounds, date) }
-  }, [date, level, rounds, swap])
+    const s = genFind(date, level, rounds, warm)
+    return { ...s, rounds: withSwap(s.rounds, swap, (x) => genFind(x, level ?? levelForDate(date), rounds, warm).rounds, date) }
+  }, [date, level, rounds, swap, warm])
   const [round, setRound] = useState(startAt)
   const [phase, setPhase] = useState<Phase>('show')
   const [picked, setPicked] = useState(-1)

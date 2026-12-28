@@ -65,18 +65,26 @@ export interface FindRound {
 }
 export interface FindSet { grid: number; showMs: number; rounds: FindRound[] }
 
-export function genFind(date: string, L: number = levelForDate(date), n: number = CONFIG.rounds.find): FindSet {
+/** Плавное начало вызова дня: первые раунды легче, последние труднее, всего значков за задание столько же (5·6 = 3+4+5+6+6+6).
+ *  Поэтому сравнение с прошлым днём той же сложности остаётся честным. Тренировка идёт на своём уровне без разгона. */
+const WARM = [-2, -1, 0, 1, 1, 1]
+/** С этой даты. Прежние дни можно пройти ещё раз, и они должны остаться такими, какими были. */
+export const WARM_FROM = '2026-12-29'
+export const warmStart = (date: string): boolean => date >= WARM_FROM
+
+export function genFind(date: string, L: number = levelForDate(date), n: number = CONFIG.rounds.find, warm = false): FindSet {
   const r = rngFor(date, 'find')
   const count = Math.round(atLevel(3, 6, 10, L))
   const grid = Math.round(atLevel(3, 4, 5, L))
   const showMs = Math.round(atLevel(4000, 2500, 1500, L))
   const rounds: FindRound[] = []
   for (let k = 0; k < n; k++) {
-    const glyphs = shuffle(ALL_GLYPHS, r).slice(0, count)
-    const spots = shuffle(Array.from({ length: grid * grid }, (_, i) => i), r).slice(0, count)
+    const c = count + (warm ? WARM[k] ?? 0 : 0)
+    const glyphs = shuffle(ALL_GLYPHS, r).slice(0, c)
+    const spots = shuffle(Array.from({ length: grid * grid }, (_, i) => i), r).slice(0, c)
     const cells: (string | null)[] = Array(grid * grid).fill(null)
     glyphs.forEach((g, i) => (cells[spots[i] as number] = g))
-    const q = int(r, count)
+    const q = int(r, c)
     rounds.push({ cells, ask: glyphs[q] as string, answer: spots[q] as number })
   }
   return { grid, showMs, rounds }

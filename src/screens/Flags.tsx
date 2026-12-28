@@ -41,7 +41,7 @@ export function Flags({ onExit }: { onExit: () => void }) {
         <section className="result-card scene-card">
           <Mascot pose={poseFor(ok / round.length) ?? 'wink'} size={112} className="mascot-result" />
           <h2>Верно {ok} из {round.length}</h2>
-          <p className="vs">{missed.length === 0 ? 'Все флаги угаданы.' : 'Эти флаги покажу первыми в следующий раз.'}</p>
+          <p className="vs">{missed.length === 0 ? 'Все флаги угаданы.' : 'Нажми «Ещё 10 флагов» — начнём с тех, где была ошибка.'}</p>
         </section>
         {missed.length > 0 && <ul className="chips" data-testid="flags-missed">{missed.map((m) => <li key={m.id}>{flagEmoji(m.iso ?? '')} <b>{m.a}</b></li>)}</ul>}
         <div className="foot">

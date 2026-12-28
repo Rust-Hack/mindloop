@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
+import { warmStart } from '../lib/daily'
 import { levelForDate } from '../lib/difficulty'
 import { dayMonth } from '../lib/dates'
 import { dayTotal, type DayRecord } from '../lib/score'
@@ -56,7 +57,7 @@ export function Again({ onExit, past }: { onExit: () => void; past?: string }) {
   return (
     <Play>
       <Bar label={`${LABEL[step]} · без зачёта`} steps={STEPS.length} current={n} onExit={onExit} title="Выйти?" note="Эта игра без зачёта: результат дня не изменится." timed />
-      {step === 'find' ? <FindTask key={seed} {...p} /> : step === 'blink' ? <BlinkTask key={seed} {...p} /> : <CountTask key={seed} {...p} />}
+      {step === 'find' ? <FindTask key={seed} warm={warmStart(date)} {...p} /> : step === 'blink' ? <BlinkTask key={seed} {...p} /> : <CountTask key={seed} {...p} />}
     </Play>
   )
 }

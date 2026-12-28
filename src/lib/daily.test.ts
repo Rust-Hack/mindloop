@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COUNT_GEN, genBlink, genCount, genFind, tensOptions, hashString, minskDateKey, mulberry32, pairQuestion, pairsFor } from './daily'
+import { COUNT_GEN, WARM_FROM, genBlink, genCount, genFind, tensOptions, hashString, minskDateKey, mulberry32, pairQuestion, pairsFor, warmStart, withSwap } from './daily'
 import { CONFIG } from '../config'
 import { levelForDate } from './difficulty'
 
@@ -127,6 +127,35 @@ describe('сложность по дням недели', () => {
     expect(b[6]!.rounds[0]!.others.length).toBeGreaterThan(b[0]!.rounds[0]!.others.length)
     const maxTerm = (s: ReturnType<typeof genCount>) => Math.max(...s.problems.flatMap((p) => p.terms))
     expect(maxTerm(c[6]!)).toBeGreaterThan(maxTerm(c[0]!))
+  })
+
+  it('плавное начало: первый раунд легче, последний труднее, всего значков за задание столько же', () => {
+    for (const d of week) {
+      const sizes = (warm: boolean) => genFind(d, undefined, undefined, warm).rounds.map((r) => r.cells.filter(Boolean).length)
+      const flat = sizes(false), warm = sizes(true), c = flat[0] as number
+      expect(new Set(flat).size).toBe(1)
+      expect(warm).toEqual([c - 2, c - 1, c, c + 1, c + 1, c + 1])
+      expect(warm.reduce((a, b) => a + b)).toBe(flat.reduce((a, b) => a + b))
+      for (const r of genFind(d, undefined, undefined, true).rounds) {
+        expect(r.cells[r.answer]).toBe(r.ask)
+        expect(r.cells.filter((x) => x === r.ask)).toHaveLength(1)
+      }
+    }
+  })
+
+  it('плавное начало только с 29.12.2026: прежние дни остаются прежними', () => {
+    expect([warmStart('2026-12-28'), warmStart(WARM_FROM), warmStart('2027-01-03')]).toEqual([false, true, true])
+    expect(genFind('2026-12-28', undefined, undefined, warmStart('2026-12-28'))).toEqual(genFind('2026-12-28'))
+  })
+
+  it('вышел во время показа: вместо увиденного раунда другой, но с тем же числом значков', () => {
+    const d = '2026-12-29', of = (s: string) => genFind(s, levelForDate(d), undefined, true).rounds
+    const was = of(d)
+    was.forEach((r, at) => {
+      const now = withSwap(was, { at, k: 1 }, of, d)
+      expect(now[at]).not.toEqual(r)
+      expect(now.map((x) => x.cells.filter(Boolean).length)).toEqual(was.map((x) => x.cells.filter(Boolean).length))
+    })
   })
 
   it('«Счёт на лету»: два действия в будни, варианты ответа рядом с верным', () => {

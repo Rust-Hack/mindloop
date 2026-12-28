@@ -36,7 +36,7 @@ export async function andTaken(el: Locator, act: () => Promise<unknown>) {
 export const countTaken = (page: Page, shown: string) => page.waitForFunction((x) => document.querySelector('[data-testid=expr]')?.textContent !== x || !document.querySelector('.opts2 button:enabled'), shown)
 
 /** Ответ в «Найди на месте» принят: поле закрылось или уже следующий раунд. На занятом маке закрытое поле проскакивает между проверками. */
-export const findTaken = (page: Page, n: number) => page.waitForFunction((x) => !document.querySelector('[data-testid=find-grid][data-answer]') || !document.querySelector('.task-n')?.textContent?.startsWith(`${x} из`), n)
+export const findTaken = (page: Page, n: number) => page.waitForFunction((x) => !document.querySelector('[data-testid=find-grid][data-answer]') || parseInt(document.querySelector('.task-n')?.textContent ?? '') !== x, n)
 
 /** «Где мигнуло»: ответить на открытую попытку. Верно — только если верны и знак, и место. */
 export async function answerBlink(page: Page, wrong: 'sign' | 'place' | false = false) {
@@ -124,7 +124,7 @@ export async function playDay(page: Page, _date: string, opts: { /** «Как и
   await flipPairs(page)
   await expect(page.getByTestId('capsule-forecast')).toBeVisible()
   await step?.('capsule-forecast')
-  if (opts.forecast === undefined || opts.forecast === null) await page.getByRole('button', { name: 'Без прогноза' }).click()
+  if (opts.forecast === undefined || opts.forecast === null) await page.getByRole('button', { name: 'Пропустить', exact: true }).click()
   else await page.locator(`[data-forecast="${opts.forecast}"]`).click()
   // Где мигнуло: знак и место
   await howto(page, first, step, 'blink')
