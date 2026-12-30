@@ -2,8 +2,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
-import { initTelegram } from './telegram'
-import { redraw, TAPS, TEST } from './state'
+import { reportKaraklikOpen } from './karaklikOpen'
+import { initData, initTelegram } from './telegram'
+import { NET_MODE, redraw, TAPS, TEST } from './state'
 import { guardTaps } from './ui/tap'
 import { startBackup } from './backup'
 import { Crash } from './ui/Crash'
@@ -20,7 +21,10 @@ import { warmMascots } from './mascots'
 watchCrashes()
 if (TAPS) guardTaps()
 captureInvite()
-const connected = () => { captureInvite(); globalThis.dispatchEvent(new Event('mindloop-start')); void adoptFromCloud(); startCount(); void startBackup(redraw); startReminders(); startPlus() }
+const connected = () => {
+  if (NET_MODE === 'real') reportKaraklikOpen(initData())
+  captureInvite(); globalThis.dispatchEvent(new Event('mindloop-start')); void adoptFromCloud(); startCount(); void startBackup(redraw); startReminders(); startPlus()
+}
 if (TEST) { startCount(); void startBackup(redraw); startReminders(); startPlus() }
 else void initTelegram(undefined, undefined, connected) // в тестовом режиме (?test=1) Telegram не подключаем
 unlockOnFirstTouch()
