@@ -329,6 +329,8 @@ test.describe('Копилка', () => {
       const cbs = []; window.__back = { shown: false, press: () => cbs.slice().forEach((f) => f()) }
       window.Telegram = { WebApp: { initData: 'x', initDataUnsafe: { start_param: 'learn' }, platform: 'ios', version: '8.0', colorScheme: 'light', themeParams: {}, isVersionAtLeast: () => true, ready() {}, expand() {}, onEvent() {}, offEvent() {},
         BackButton: { show() { window.__back.shown = true }, hide() { window.__back.shown = false }, onClick(f) { cbs.push(f) }, offClick(f) { cbs.splice(cbs.indexOf(f), 1) } } } }` }))
+    // Игра здесь не в тестовом режиме: без подмены она отправила бы свои счётчики в настоящую базу
+    await page.route('**/*supabase.co/**', (r) => r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: r.request().url().includes('/rpc/') ? '"ok"' : '{"status":"bad"}' }))
     await page.goto('./?tgWebAppStartParam=learn#tgWebAppData=x&tgWebAppPlatform=ios&tgWebAppVersion=8.0&tgWebAppStartParam=learn')
     await expect(page.getByTestId('piggy-hub')).toBeVisible()
     const shown = () => page.evaluate(() => (window as unknown as { __back: { shown: boolean } }).__back.shown)

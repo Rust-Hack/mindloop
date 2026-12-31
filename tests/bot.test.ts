@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CONFIG } from '../src/config.ts'
-import { streakText, ABOUT, APP, BUTTONS, INVITE, ITEMS, PHOTO, SHARE, TEXTS, forget, handle, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
+import { streakText, ABOUT, APP, BUTTONS, INVITE, ITEMS, PHOTO, SHARE, TEXTS, forget, handle, statsText, webhookSecret } from '../supabase/functions/mindloop-bot/index.ts'
 
 const env = { token: '1:test', supabaseUrl: 'https://x.supabase.co', dbKey: 'service' }
 const URL_ = 'https://x.supabase.co/functions/v1/mindloop-bot'
@@ -48,12 +48,46 @@ describe('бот отвечает', () => {
     expect((await urls('/start Karaklik'))[1]).toBe(`${APP}=learn`)
     for (const x of ['/start', '/start learn', '/start fabcdef0123', '/start <b>', '/start a b']) expect((await urls(x))[0]).toBe(APP)
   })
+  describe('Сводка с пробами команды', () => {
+    const trial = 'bot_mindloop_test'
+    const rows = (source: string, values: Record<string, number>, day = '2026-12-29') =>
+      Object.entries(values).map(([event, n]) => ({ source, day, event, n }))
+    const events = { open: 2, new: 2, start: 1, done: 1 }
+    it('вход прежнего игрока остаётся, пробы исключены из итогов, дней и источников', () => {
+      const [people, team] = statsText([...rows('bot_mindloop_ig', events), ...rows(trial, events), ...rows('old', { open: 1 })]).split('Пробы команды')
+      for (const s of ['Новых телефонов: 2', 'Начали первый вызов: 1', 'Прошли его: 1', '29.12: 3 / 2', 'bot_mindloop_ig: 2 / 1 / 0']) expect(people).toContain(s)
+      expect(people).not.toContain(trial)
+      expect(team).toContain('bot_mindloop_test: 2 / 1 / 0')
+      expect(team).toContain('Входов за все дни: 2 · начали: 1')
+    })
+    it('только пробы и полностью пустой ответ различаются', () => {
+      const report = statsText(rows(trial, events))
+      expect(report).toContain('Новых телефонов: 0')
+      expect(report).not.toMatch(/Откуда|По дням|29\.12/)
+      expect(report).toContain('bot_mindloop_test: 2 / 1 / 0')
+      expect(statsText([])).toBe('За неделю пока ничего не посчитано.')
+    })
+    it('возврат пробы без нового телефона не теряется', () => {
+      const [people, team] = statsText([...rows('direct', { open: 1, new: 1 }), ...rows(trial, { open: 3, next: 1, week: 2 }, '2026-12-28')]).split('Пробы команды')
+      expect(people).not.toContain('28.12')
+      expect(people).toContain('Вернулись на следующий день: 0\nВернулись через неделю: 0')
+      expect(team).toContain('bot_mindloop_test: 0 / 0 / 1')
+      expect(team).toContain('Входов за все дни: 3 · начали: 0 · вернулись через неделю: 2')
+    })
+    it('только точная метка Воро отделяет пробы', () => {
+      const text = statsText(['bot_mindloop_test2', 'direct'].flatMap(s => rows(s, { open: 1, new: 1 })))
+      expect(text).toContain('Новых телефонов: 2')
+      expect(text).toContain('bot_mindloop_test2: 1 / 0 / 0')
+      expect(text).toContain('direct: 1 / 0 / 0')
+      expect(text).not.toContain('Пробы команды')
+    })
+  })
   it('/stats — числа только автору, остальным обычная подсказка', async () => {
     const rows = [{ day: '2026-12-29', event: 'new', source: 'karaklik', n: 40 }, { day: '2026-12-29', event: 'new', source: 'direct', n: 2 }, { day: '2026-12-29', event: 'open', source: 'karaklik', n: 45 }, { day: '2026-12-29', event: 'done', source: 'karaklik', n: 21 }]
     const a = fake({}, undefined, { mindloop_counts_read: rows, mindloop_is_owner: true })
     await post(msg('/stats'), a.f)
     const text = a.calls[0]?.body.text as string
-    for (const s of ['Новых: 42', 'Прошли его: 21', '29.12: 45 / 42', 'karaklik: 40 / 21 / 0']) expect(text).toContain(s)
+    for (const s of ['Новых телефонов: 42', 'Прошли его: 21', '29.12: 45 / 42', 'karaklik: 40 / 21 / 0']) expect(text).toContain(s)
     const b = fake({}, undefined, { mindloop_counts_read: [], mindloop_is_owner: false })
     await post(msg('/stats'), b.f)
     expect(b.calls[0]?.body.text).toBe(TEXTS.other)

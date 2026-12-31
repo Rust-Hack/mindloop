@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countNext, readCount, sourceOf, type CountState } from './count'
 
-const at = (day: string, x: Partial<{ fresh: boolean; n: number; began: boolean; param: string | null }> = {}) => ({ day, fresh: false, n: 0, began: false, param: null, ...x })
+const at = (day: string, x: Partial<{ fresh: boolean; n: number; began: boolean; param: string | null; copied: boolean }> = {}) => ({ day, fresh: false, n: 0, began: false, param: null, ...x })
 const sent = (s: CountState): CountState => ({ ...s, wait: [] })
 
 describe('безымянные счётчики', () => {
@@ -22,6 +22,19 @@ describe('безымянные счётчики', () => {
     const s = sent(countNext(null, at('2026-12-29', { fresh: true })))
     expect(countNext(s, at('2026-12-31')).wait).toEqual(['open'])
     expect(countNext(null, at('2026-12-29', { n: 12 }))).toMatchObject({ first: '', src: 'old', wait: ['open'] })
+  })
+  it('копия на втором телефоне: вход и новый телефон считаем, прохождение с первого — нет', () => {
+    const s = sent(countNext(null, at('2026-12-29', { fresh: true, param: 'bot_mindloop_ig' })))
+    const c = countNext(s, at('2026-12-29', { n: 3, copied: true }))
+    expect(c).toMatchObject({ src: 'bot_mindloop_ig', seen: ['new', 'start', 'done'], wait: [] })
+    expect(countNext(c, at('2026-12-29', { n: 4, began: true }))).toBe(c) // сыграл здесь следующий вызов: первый у него уже был
+    expect(countNext(c, at('2026-12-30', { n: 4 })).wait).toEqual(['open', 'next']) // а вот вход на другой день настоящий
+  })
+  it('в копии вызов начат, но не пройден: начало второй раз не считаем, прохождение здесь — считаем', () => {
+    const s = sent(countNext(null, at('2026-12-29', { fresh: true })))
+    const c = countNext(s, at('2026-12-29', { began: true, copied: true }))
+    expect(c.wait).toEqual([])
+    expect(countNext(c, at('2026-12-29', { n: 1 })).wait).toEqual(['done'])
   })
   it('нечитаемая запись — начинаем заново, а не падаем', () => {
     for (const x of [null, '', '{', '[]', '{"first":"вчера"}']) expect(readCount(x)).toBeNull()

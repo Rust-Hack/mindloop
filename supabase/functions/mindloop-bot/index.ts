@@ -72,14 +72,25 @@ export const sourceOf = (text: string): string => { const s = SOURCE.exec(text)?
 
 export interface Count { day: string; event: string; source: string; n: number }
 /** Сводка для автора: всего за неделю, по дням и откуда пришли. */
-export function statsText(rows: Count[]): string {
-  if (rows.length === 0) return 'За неделю пока ничего не посчитано.'
+export function statsText(all: Count[]): string {
+  if (all.length === 0) return 'За неделю пока ничего не посчитано.'
+  const rows: Count[] = []
+  const trials: Count[] = []
+  for (const r of all) (r.source === 'bot_mindloop_test' ? trials : rows).push(r)
+  const trial = (event: string) => trials.reduce((s, r) => s + (r.event === event ? r.n : 0), 0)
   const sum = (event: string, f: (r: Count) => boolean = () => true) => rows.reduce((s, r) => s + (r.event === event && f(r) ? r.n : 0), 0)
   const days = [...new Set(rows.map((r) => r.day))].sort().reverse()
   const from = [...new Set(rows.filter((r) => r.event === 'new').map((r) => r.source))].map((s) => ({ s, n: sum('new', (r) => r.source === s), done: sum('done', (r) => r.source === s), next: sum('next', (r) => r.source === s) })).sort((a, b) => b.n - a.n).slice(0, 10)
-  return [`Mindloop за 7 дней`, `Новых: ${sum('new')}\nНачали первый вызов: ${sum('start')}\nПрошли его: ${sum('done')}\nВернулись на следующий день: ${sum('next')}\nВернулись через неделю: ${sum('week')}`,
-    `По дням (заходили / новых)\n${days.map((d) => `${d.slice(8, 10)}.${d.slice(5, 7)}: ${sum('open', (r) => r.day === d)} / ${sum('new', (r) => r.day === d)}`).join('\n')}`,
-    ...(from.length ? [`Откуда (новых / прошли / вернулись)\n${from.map((x) => `${x.s}: ${x.n} / ${x.done} / ${x.next}`).join('\n')}`] : [])].join('\n\n')
+  const parts = ['Mindloop за 7 дней', `Новых телефонов: ${sum('new')}\nНачали первый вызов: ${sum('start')}\nПрошли его: ${sum('done')}\nВернулись на следующий день: ${sum('next')}\nВернулись через неделю: ${sum('week')}`]
+  if (days.length) parts.push(`По дням (заходили / новых)\n${days.map((d) => `${d.slice(8, 10)}.${d.slice(5, 7)}: ${sum('open', (r) => r.day === d)} / ${sum('new', (r) => r.day === d)}`).join('\n')}`)
+  if (from.length) parts.push(`Откуда (новых / прошли / вернулись)\n${from.map((x) => `${x.s}: ${x.n} / ${x.done} / ${x.next}`).join('\n')}`)
+  if (trials.length) parts.push([
+    'Пробы команды · отдельно от зрителей',
+    'Новых телефонов / прошли / вернулись на следующий день',
+    `bot_mindloop_test: ${trial('new')} / ${trial('done')} / ${trial('next')}`,
+    `Входов за все дни: ${trial('open')} · начали: ${trial('start')} · вернулись через неделю: ${trial('week')}`,
+  ].join('\n'))
+  return parts.join('\n\n')
 }
 const COMMANDS = [
   { command: 'start', description: 'Начать' }, { command: 'help', description: 'Как играть' },

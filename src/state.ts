@@ -120,10 +120,14 @@ export function patch(p: Partial<Omit<SaveData, 'v'>>): void {
 /** На этом телефоне ещё ничего не сыграно: только тогда предлагаем вернуть копию. */
 export const isFresh = (): boolean => Object.keys(save.days).length === 0 && save.cards.length === 0 && save.training.blocks.length === 0 && save.probes.length === 0 && !save.capsule && !(save.progress && isStarted(save.progress))
 export const setBackup = (backup: SaveData['backup']): void => patch({ backup, backupAsked: true })
+let copied = false
+/** Прогресс прямо сейчас приезжает копией: пройденное в нём сыграно на другом телефоне. */
+export const fromCopy = (): boolean => copied
 /** Играть дальше с копии. Не сохранилось — всё остаётся как было. */
 export function applyCopy(next: SaveData): boolean {
   const ok = commitOrBack(settled(next))
-  emit()
+  copied = ok
+  try { emit() } finally { copied = false }
   return ok
 }
 /** Начать с чистого листа: остаются друзья и настройки, прогресса нет. */

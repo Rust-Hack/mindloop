@@ -56,6 +56,17 @@ describe('копия прогресса', () => {
     expect(b.bk.copyOffer()).toBeNull()
   })
 
+  it('«Продолжить» с копии: счётчики один раз видят, что прогресс приехал с другого телефона', async () => {
+    const a = await player(2)
+    await a.bk.turnOn()
+    const b = await launch(phone()), seen: boolean[] = []
+    b.st.subscribe(() => { seen.push(b.st.fromCopy()) })
+    expect(await b.bk.restore((await b.bk.readHead()) as never)).toBe('ok')
+    b.st.patch({ soundOn: false })
+    expect(seen.filter(Boolean)).toHaveLength(1)
+    expect(seen.at(-1)).toBe(false)
+  })
+
   it('после первого вызова копия включается сама; выключил — сама больше не включается', async () => {
     const g = await launch(phone())
     await g.bk.startBackup(() => {})

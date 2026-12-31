@@ -2,7 +2,7 @@
 // Кто это был, сервер не знает: ни номера, ни имени не отправляем. Нет связи — досылаем при следующем входе.
 import { addDays, isDateKey } from './lib/dates'
 import { client } from './social'
-import { getSave, isFresh, NET_MODE, subscribe, today } from './state'
+import { fromCopy, getSave, isFresh, NET_MODE, subscribe, today } from './state'
 import { isPersistent } from './storage'
 import { inTelegram, inviteFromParam, startParam } from './telegram'
 
@@ -18,20 +18,21 @@ export function sourceOf(param: string | null): string {
   return /^[a-z0-9_]{1,24}$/.test(s) ? s : 'other'
 }
 
-/** Что прибавить сейчас. `n` — сколько вызовов пройдено, `began` — первый вызов начат. */
-export function countNext(was: CountState | null, now: { day: string; fresh: boolean; n: number; began: boolean; param: string | null }): CountState {
+/** Что прибавить сейчас. `n` — сколько вызовов пройдено, `began` — первый вызов начат.
+ *  `copied` — прогресс приехал копией с другого телефона: там его и посчитали. Отмечаем, что первый вызов уже был, но не прибавляем. */
+export function countNext(was: CountState | null, now: { day: string; fresh: boolean; n: number; began: boolean; param: string | null; copied?: boolean }): CountState {
   const s: CountState = was ?? { first: now.fresh ? now.day : '', src: now.fresh ? sourceOf(now.param) : 'old', opened: '', seen: [], wait: [] }
-  const add: CountEvent[] = []
+  const add: CountEvent[] = [], known: CountEvent[] = []
   if (s.opened !== now.day) add.push('open')
-  const once = (e: CountEvent, yes: boolean) => { if (yes && !s.seen.includes(e)) add.push(e) }
+  const once = (e: CountEvent, yes: boolean, to = add) => { if (yes && !s.seen.includes(e)) to.push(e) }
   if (s.first) {
     once('new', true)
-    once('start', now.began || now.n > 0)
-    once('done', now.n > 0)
+    once('start', now.began || now.n > 0, now.copied ? known : add)
+    once('done', now.n > 0, now.copied ? known : add)
     once('next', now.day === addDays(s.first, 1))
     once('week', now.day >= addDays(s.first, 7))
   }
-  return add.length ? { ...s, opened: now.day, seen: [...s.seen, ...add.filter((e) => e !== 'open')], wait: [...s.wait, ...add].slice(-12) } : s
+  return add.length + known.length ? { ...s, opened: now.day, seen: [...s.seen, ...known, ...add.filter((e) => e !== 'open')], wait: [...s.wait, ...add].slice(-12) } : s
 }
 
 const KEY = 'mindloop-count'
@@ -62,7 +63,7 @@ async function send(): Promise<void> {
 
 function step(): void {
   const s = getSave()
-  const next = countNext(state, { day: today(), fresh: isFresh(), n: Object.keys(s.days).length, began: s.progress !== null, param: startParam() })
+  const next = countNext(state, { day: today(), fresh: isFresh(), n: Object.keys(s.days).length, began: s.progress !== null, param: startParam(), copied: fromCopy() })
   if (next === state) return
   keep(next)
   void send()
